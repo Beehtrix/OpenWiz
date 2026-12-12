@@ -24,7 +24,7 @@ commands are the reference that agent runs.
   install preflight
       Reads this machine only: Python, the supported target, free disk space,
       on Linux the glibc version (from ldd --version; 2.34 or later), and
-      whether room-cli, gh and git are on PATH. It runs none of those three.
+      whether awk, room-cli, gh and git are on PATH. It runs none of those tools.
   install download --target TARGET --dir PRIVATE_DIR [--version vX.Y.Z] [--early]
       Fetches a release's checksum file, manifest and archive from
       github.com/openwizdev/OpenWiz/releases into a new private folder, within
@@ -157,6 +157,9 @@ def preflight(host, which, disk):
                    else 'Free at least 512 MB in your home folder.'})
     if host[0] == 'Linux':
         checks.append(glibc_check(which))
+    if target and which('awk') is None:
+        checks.append({'id': 'awk', 'state': 'refused',
+                       'next': 'The first fleet needs awk. Install awk or restore it on PATH, then rerun preflight.'})
     for tool, missing in TOOLS:
         found = which(tool) is not None
         checks.append({'id': tool, 'state': 'ok' if found else 'missing',
