@@ -54,7 +54,14 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
 
    `install` prints `"activated": true`, the version, and the `build` and `state_root` folders, written below as `<build>` and `<state>`. `download --version "$tag"` reads `https://github.com/openwizdev/OpenWiz/releases/download/$tag/` (`v0.1.1`); if it refuses with "could not be completed safely", check the [releases page](https://github.com/openwizdev/OpenWiz/releases). The same three files are under `https://github.com/openwizdev/OpenWiz/releases/download/v0.1.1/`: `openwiz-<target>.sha256`, `openwiz-<target>.manifest.json` and `openwiz-0.1.1-<target>.tar.gz`. Put them in a new private folder (mode 700, files 600), verify `openwiz-<target>.manifest.json` names `"version": "0.1.1"` before activation, and run `install install --assets` on it; it checks every hash the same way.
 
-   Then it proves the build: `<root>/current/openwiz --build-identity` prints the version (`0.1.1`) and the source commit. The `openwiz` program lives there, not on your `PATH`: typing `openwiz` alone says "command not found".
+   Then it proves the build: `<root>/current/openwiz --build-identity` prints the version (`0.1.1`) and the source commit. The `openwiz` program lives at `<root>/current/openwiz`, not on your `PATH` by default. To run `openwiz` by name, preview and create an opt-in `~/.local/bin/openwiz` symlink (never replacing an existing file):
+
+   ```sh no-run: needs an installed build
+   python3 -I "$openwiz"/tools/install/install link --root <root>
+   python3 -I "$openwiz"/tools/install/install link --root <root> --yes
+   ```
+
+   If `~/.local/bin` is not yet on your `PATH`, `install link` says so; until you link it or add `~/.local/bin` to `PATH`, run `<root>/current/openwiz` directly.
 
    **Early builds (OpenWiz Pro, opt-in):** with no extra flag, `install download` reads only public releases from `openwizdev/OpenWiz` and installs on the `packaged` channel. Because step 1's `$openwiz` clone is pinned to `v0.1.1` (which does not accept `--early`), OpenWiz Pro members first clone the current default branch into a separate private temporary folder (or use an installer from `0.2.0` or later once released), then pass `--early` to `install download`:
 

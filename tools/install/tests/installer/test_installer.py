@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.machinery import SourceFileLoader
 import shlex
 import shutil
+import subprocess
 import importlib.util
 import errno
 import io
@@ -422,6 +423,68 @@ class Path_(Installer):
         self.assertEqual((code, value['outcome']), (0, 'linked'), value)
         self.assertEqual(os.readlink(link), str(self.root / 'current/openwiz'))
         self.assertEqual(self.run_entry('link', '--root', str(self.root), '--yes')[1]['outcome'], 'linked')
+
+    def sh_finds_openwiz(self, path_value):
+        # The real lookup: a POSIX shell that receives PATH exactly as written, run from a folder
+        # with no `~` entry so a literal tilde stays a (missing) relative folder.
+        return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(self.base), capture_output=True,
+                              env={'PATH': path_value, 'HOME': str(self.home)}).returncode == 0
+
+    def test_link_on_path_matches_what_the_shell_can_find(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        bin_dir.mkdir(parents=True)
+        (bin_dir / 'inner').mkdir()
+        elsewhere = self.base / 'elsewhere'
+        (elsewhere / 'deep').mkdir(parents=True)
+        (self.home / '.local/alias').symlink_to(elsewhere / 'deep')
+        (self.home / 'binlink').symlink_to(bin_dir)
+        (self.home / 'sub').symlink_to(bin_dir / 'inner')
+        for label, extra_path, expected in (
+            ('exact', f'{bin_dir}', True),
+            ('trailing-slash', f'{bin_dir}/', True),
+            ('dot-segment', f'{bin_dir}/.', True),
+            ('symlink', f'{self.home}/binlink', True),
+            ('parent-after-symlink-physical', f'{self.home}/sub/..', True),
+            ('literal-tilde', '~/.local/bin', False),
+            ('parent-after-symlink-lexical-only', f'{self.home}/.local/alias/../bin', False),
+            ('parent-of-missing-folder', f'{self.home}/.local/missing/../bin', False),
+            ('absent', '/usr/bin', False),
+        ):
+            with self.subTest(label=label):
+                path_value = f'{extra_path}{os.pathsep}/usr/bin:/bin'
+                os.environ['PATH'] = path_value
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', expected), value)
+                self.assertEqual(self.sh_finds_openwiz(path_value), expected, label)
+                self.assertEqual(value['next'], 'Run openwiz from any terminal.' if expected else
+                                 'Add %s to PATH to run openwiz by name.' % bin_dir)
+
+    def test_link_preview_reports_on_path_before_the_bin_folder_exists(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        self.assertFalse(bin_dir.exists())
+        for label, extra_path, expected in (
+            ('exact', f'{bin_dir}', True),
+            ('trailing-slash', f'{bin_dir}/', True),
+            ('dot-segment', f'{bin_dir}/./', True),
+            ('literal-tilde', '~/.local/bin', False),
+            ('parent-segment', f'{bin_dir}/..', False),
+            ('absent', '/usr/bin', False),
+        ):
+            with self.subTest(label=label):
+                os.environ['PATH'] = f'{extra_path}{os.pathsep}/usr/bin:/bin'
+                code, value = self.run_entry('link', '--root', str(self.root))
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'preview', expected), value)
+                self.assertFalse(bin_dir.exists())
+
+    def test_readme_and_install_guide_match_unlinked_first_run_and_install_link(self):
+        readme = (INSTALL.parents[1] / 'README.md').read_text(encoding='utf-8')
+        guide = (INSTALL.parents[1] / 'docs/install.md').read_text(encoding='utf-8')
+        self.assertIn('~/.local/lib/openwiz/current/openwiz --help', readme)
+        self.assertNotIn('\nopenwiz --help\n', readme)
+        self.assertIn('tools/install/install link --root <root>', guide)
+        self.assertIn('tools/install/install link --root <root> --yes', guide)
 
     def test_the_printed_link_commands_carry_a_custom_state_root(self):
         state = self.base / 'synthetic state'
