@@ -4,17 +4,17 @@ Tell your coding agent (Claude Code, Codex, Cursor or another):
 
 > Install OpenWiz
 
-That phrase is the whole install instruction. The agent follows [Install OpenWiz](../AGENTS.md#install-openwiz). The numbered steps below are the command reference for OpenWiz 0.1.1. `<tag>` in them is `v0.1.1`. They are not the steps for 0.1.0, and not the steps for a later release. This page says what that install does, the commands it runs, what it may change, and how to recover or remove it.
+That phrase is the whole install instruction. The agent follows [Install OpenWiz](../AGENTS.md#install-openwiz). The numbered steps below are the command reference for OpenWiz 0.1.2. `<tag>` in them is `v0.1.2`. They are not the steps for 0.1.0, and not the steps for a later release. This page says what that install does, the commands it runs, what it may change, and how to recover or remove it.
 
 Using Grok Bot? See [Grok Bot + OpenWiz](grok-bot.md).
 
 Running your factory from one always-on machine? See [Set up your Wiz home](home.md).
 
-**Status:** this is the install for OpenWiz 0.1.1 ("OpenWiz 0.02"), the current release, published 2026-12-01. CloudRoom is optional: setup is done when GitHub's sign-in is verified, and CloudRoom's sign-in too only if you pick CloudRoom. Installing the previous release, OpenWiz 0.1.0? Follow [OpenWiz 0.1.0](#openwiz-010) at the end.
+**Status:** this is the install for OpenWiz 0.1.2, the release after OpenWiz 0.1.1 ("OpenWiz 0.02", published 2026-12-01). Until 0.1.2 is GitHub's Latest release, an agent installs 0.1.1 by the guide in its own `v0.1.1` tag. Updating from an earlier release? See [Update to a new release](#update-to-a-new-release). CloudRoom is optional: setup is done when GitHub's sign-in is verified, and CloudRoom's sign-in too only if you pick CloudRoom. Installing the previous release, OpenWiz 0.1.0? Follow [OpenWiz 0.1.0](#openwiz-010) at the end.
 
 ## Platforms
 
-These platform levels apply to OpenWiz 0.1.1.
+These platform levels apply to OpenWiz 0.1.2.
 
 - **Supported.** macOS on Apple silicon and Intel, and Linux on x86_64 and aarch64 with glibc 2.34 or later. The release bar is a clean-machine install and first fleet on both operating systems.
 - **Community.** Windows through WSL uses the corresponding Linux build and requirements. It works for some users. The project does not test WSL.
@@ -22,7 +22,7 @@ These platform levels apply to OpenWiz 0.1.1.
 
 ## Before you start
 
-- **A supported computer:** macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later (`ldd --version` shows it). **An Intel Mac installs with no CloudRoom,** on 0.1.1 and on 0.1.0 alike: preflight reads it ready. CloudRoom has no Intel Mac build and no ARM64 Linux build, so on an Intel Mac or on ARM64 Linux, agents run on this computer or on boat.dev. On ARM64 Linux, install from the [0.1.1 install guide](https://github.com/openwizdev/OpenWiz/blob/v0.1.1/docs/install.md#what-the-agent-does) for now, because the install skill your agent follows still turns ARM Linux away. On x86_64 Linux older than glibc 2.39, `openwiz` may print a `GLIBC_2.39` warning and still work. On ARM64 Linux the package has to be built for glibc 2.34; a hard `GLIBC_2.39` requirement does not start.
+- **A supported computer:** macOS on Apple silicon or Intel, or Linux on x86_64 or ARM64 (aarch64) with glibc 2.34 or later (`ldd --version` shows it). **An Intel Mac installs with no CloudRoom,** on 0.1.2, 0.1.1 and 0.1.0 alike: preflight reads it ready. CloudRoom has no Intel Mac build and no ARM64 Linux build, so on an Intel Mac or on ARM64 Linux, agents run on this computer or on boat.dev. On ARM64 Linux, install from the [0.1.2 install guide](https://github.com/openwizdev/OpenWiz/blob/v0.1.2/docs/install.md#what-happens-in-order) for now, because the install skill your agent follows still turns ARM Linux away. On x86_64 Linux older than glibc 2.39, `openwiz` may print a `GLIBC_2.39` warning and still work. On ARM64 Linux the package has to be built for glibc 2.34; a hard `GLIBC_2.39` requirement does not start.
 - **Python 3.9 or later, `git`, and the GitHub CLI** (`gh`, signed in with `gh auth login`).
 - **Where your agents run,** asked first, before anything else: this computer, boat.dev or CloudRoom. CloudRoom is optional: only the CloudRoom choice needs it installed.
   - **This computer:** the Claude Code or Codex you're signed in to, and your `gh` login. Nothing else to sign in to.
@@ -40,21 +40,21 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
    python3 -I "$openwiz"/tools/install/install preflight
    ```
 
-2. **Verified download and install.** Before downloading or activating anything, check that the selected `<tag>` is `v0.1.1` (`<version>` is `0.1.1`, the version this guide expects); if not, stop without downloading or activating. Pass `--version "$tag"` so `download` fetches that exact release tag from GitHub (not GitHub's Latest release, which may have moved), checks the manifest against its checksum and the package's SHA-256 hash against the manifest and `SHA256SUMS`, and writes nothing to `<root>`. No Rust, Node or source build is needed. A hash proves the files are the release's files; it is not a publisher signature. A failed check changes nothing, and an earlier install keeps working.
+2. **Verified download and install.** Before downloading or activating anything, check that the selected `<tag>` is `v0.1.2` (`<version>` is `0.1.2`, the version this guide expects); if not, stop without downloading or activating. Pass `--version "$tag"` so `download` fetches that exact release tag from GitHub (not GitHub's Latest release, which may have moved), checks the manifest against its checksum and the package's SHA-256 hash against the manifest and `SHA256SUMS`, and writes nothing to `<root>`. No Rust, Node or source build is needed. A hash proves the files are the release's files; it is not a publisher signature. A failed check changes nothing, and an earlier install keeps working.
 
    ```sh no-run: needs release downloads and a selected target
    python3 -I "$openwiz"/tools/install/install download --target <target> --dir <new private folder> --version "$tag"
    ```
 
-   Check before activation that `download` printed `"outcome": "downloaded"` and `"version"` equal to `<version>` (`0.1.1`), and that `<that folder>/openwiz-<target>.manifest.json` reports `"version"` equal to `<version>` (`0.1.1`); if either differs, stop and do not run `install install`. Only after that check passes, activate the verified build:
+   Check before activation that `download` printed `"outcome": "downloaded"` and `"version"` equal to `<version>` (`0.1.2`), and that `<that folder>/openwiz-<target>.manifest.json` reports `"version"` equal to `<version>` (`0.1.2`); if either differs, stop and do not run `install install`. Only after that check passes, activate the verified build:
 
    ```sh no-run: needs previously downloaded release assets and an install destination
    python3 -I "$openwiz"/tools/install/install install --assets <that folder> --target <target> --root <root>
    ```
 
-   `install` prints `"activated": true`, the version, and the `build` and `state_root` folders, written below as `<build>` and `<state>`. `download --version "$tag"` reads `https://github.com/openwizdev/OpenWiz/releases/download/$tag/` (`v0.1.1`); if it refuses with "could not be completed safely", check the [releases page](https://github.com/openwizdev/OpenWiz/releases). The same three files are under `https://github.com/openwizdev/OpenWiz/releases/download/v0.1.1/`: `openwiz-<target>.sha256`, `openwiz-<target>.manifest.json` and `openwiz-0.1.1-<target>.tar.gz`. Put them in a new private folder (mode 700, files 600), verify `openwiz-<target>.manifest.json` names `"version": "0.1.1"` before activation, and run `install install --assets` on it; it checks every hash the same way.
+   `install` prints `"activated": true`, the version, and the `build` and `state_root` folders, written below as `<build>` and `<state>`. `download --version "$tag"` reads `https://github.com/openwizdev/OpenWiz/releases/download/$tag/` (`v0.1.2`); if it refuses with "could not be completed safely", check the [releases page](https://github.com/openwizdev/OpenWiz/releases). The same three files are under `https://github.com/openwizdev/OpenWiz/releases/download/v0.1.2/`: `openwiz-<target>.sha256`, `openwiz-<target>.manifest.json` and `openwiz-0.1.2-<target>.tar.gz`. Put them in a new private folder (mode 700, files 600), verify `openwiz-<target>.manifest.json` names `"version": "0.1.2"` before activation, and run `install install --assets` on it; it checks every hash the same way.
 
-   Then it proves the build: `<root>/current/openwiz --build-identity` prints the version (`0.1.1`) and the source commit. The `openwiz` program lives at `<root>/current/openwiz`, not on your `PATH` by default. To run `openwiz` by name, preview and create an opt-in `~/.local/bin/openwiz` symlink (never replacing an existing file):
+   Then it proves the build: `<root>/current/openwiz --build-identity` prints the version (`0.1.2`) and the source commit. The `openwiz` program lives at `<root>/current/openwiz`, not on your `PATH` by default. To run `openwiz` by name, preview and create an opt-in `~/.local/bin/openwiz` symlink (never replacing an existing file):
 
    ```sh no-run: needs an installed build
    python3 -I "$openwiz"/tools/install/install link --root <root>
@@ -63,7 +63,7 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
 
    If `~/.local/bin` is not yet on your `PATH`, `install link` says so; until you link it or add `~/.local/bin` to `PATH`, run `<root>/current/openwiz` directly.
 
-   **Early builds (OpenWiz Pro, opt-in):** with no extra flag, `install download` reads only public releases from `openwizdev/OpenWiz` and installs on the `packaged` channel. Because step 1's `$openwiz` clone is pinned to `v0.1.1` (which does not accept `--early`), OpenWiz Pro members first clone the current default branch into a separate private temporary folder (or use an installer from `0.2.0` or later once released), then pass `--early` to `install download`:
+   **Early builds (OpenWiz Pro, opt-in):** with no extra flag, `install download` reads only public releases from `openwizdev/OpenWiz` and installs on the `packaged` channel. Installers from `v0.1.2` accept `--early`, so OpenWiz Pro members can pass it to step 1's `$openwiz` clone; an older clone, such as `v0.1.1`, does not accept it. The commands below clone the current default branch into a separate private temporary folder instead, which works from any release, then pass `--early` to `install download`:
 
    ```sh no-run: needs network access to fetch the pinned OpenWiz source tree
    openwiz_early=$(mktemp -d)/OpenWiz
@@ -93,7 +93,7 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
    python3 -I "$openwiz"/tools/install/install skills --root <root>
    ```
 
-   By default, your agent reads its installed copy of `install/SKILL.md` by path and carries on at step 5 in the same session. It also gives you the continuation message for your host (`continue the OpenWiz install with host local and release v0.1.1` for this computer, `with host boat and release v0.1.1` for boat.dev, or `with host cloud and release v0.1.1` for CloudRoom) if this chat ends early, or as a fallback when your agent cannot read files outside the project and must restart into a new session.
+   By default, your agent reads its installed copy of `install/SKILL.md` by path and carries on at step 5 in the same session. It also gives you the continuation message for your host (`continue the OpenWiz install with host local and release v0.1.2` for this computer, `with host boat and release v0.1.2` for boat.dev, or `with host cloud and release v0.1.2` for CloudRoom) if this chat ends early, or as a fallback when your agent cannot read files outside the project and must restart into a new session.
 
 5. **Explain.** A few sentences on ideas, grills, specs, tickets, builders, independent review and merges.
 6. **First fleet.** The same agent continues through the install skill's onboarding road when you want to try it:
@@ -102,7 +102,7 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
    - It makes the private brain (`openwiz init`): in your repository if it is private, or in a new private companion repository if it is public. On this computer it asks you once, outside the defaults block, for each harness's permission mode, and never picks one for you. While the brain's pull request (`openwiz/brain`) is open in the repository, `first_fleet.py setting` adds the Models table, `docs/agents/host.md` and the mode rows to that same pull request so you merge one setup pull request; for a companion brain or an already-merged brain pull request it opens one `openwiz/host-setting` pull request instead.
    - It grills you briefly and steers the plan to about three small tickets with no blockers between them and no shared owned paths. You confirm the grill's summary; the plan then checks itself and records its own approval, so you are asked for no spec or plan approval.
    - It shows the start, naming the host and what it can cost. Only your yes to that starts anything.
-   - In 0.1.1 the automatic fleet runs on this computer, on boat.dev or in CloudRoom. **With CloudRoom,** it runs in one fleet thread with its own loop, which starts the approved tickets' builders and their reviewers, and your yes covers its Cloud Credits. **With this computer,** the first fleet starts in this chat session through `launch-fleet`'s session runner (`session.py run`) with no timer and no heartbeat, stopping at an approved, green pull request or any "needs you" (and resuming with `first_fleet.py launch --spec <N> --carry-on`); the local heartbeat is offered as an opt-in only after a session that did not finish the spec. **With boat.dev** (or on this computer once you opt in), a local heartbeat runs it: a scheduled job on this computer (launchd on macOS, a systemd user timer or cron on Linux), shown first and installed on your yes. It checks GitHub from this computer every ten minutes and starts or wakes the fleet's orchestrator only when work is due, on the host you chose: here, or in a boat.dev sandbox, billed per second. Saying "run the fleet now" runs the same check at once while the job is active; a paused job skips it until `resume`. The orchestrator starts builders, and reviewers through the same driver: a reviewer from the other family when you have both Claude Code and Codex, and with only one, a review by the same family, marked "same-family review".
+   - In 0.1.2, as in 0.1.1, the automatic fleet runs on this computer, on boat.dev or in CloudRoom. **With CloudRoom,** it runs in one fleet thread with its own loop, which starts the approved tickets' builders and their reviewers, and your yes covers its Cloud Credits. **With this computer,** the first fleet starts in this chat session through `launch-fleet`'s session runner (`session.py run`) with no timer and no heartbeat, stopping at an approved, green pull request or any "needs you" (and resuming with `first_fleet.py launch --spec <N> --carry-on`); the local heartbeat is offered as an opt-in only after a session that did not finish the spec. **With boat.dev** (or on this computer once you opt in), a local heartbeat runs it: a scheduled job on this computer (launchd on macOS, a systemd user timer or cron on Linux), shown first and installed on your yes. It checks GitHub from this computer every ten minutes and starts or wakes the fleet's orchestrator only when work is due, on the host you chose: here, or in a boat.dev sandbox, billed per second. Saying "run the fleet now" runs the same check at once while the job is active; a paused job skips it until `resume`. The orchestrator starts builders, and reviewers through the same driver: a reviewer from the other family when you have both Claude Code and Codex, and with only one, a review by the same family, marked "same-family review".
 
 ## What it may change, and when
 
@@ -118,6 +118,12 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
 Start a new session of your agent and say "continue the OpenWiz install": every step checks what is already done before doing anything. A repeated install reuses the verified build. A refused install or update leaves the last good build in use. Setup, sign-in, App and brain steps remember their operation, so an interrupted step is finished or replaced, never done twice; an unclear result is checked before anything is retried.
 
 `install status --root <root>` checks the installed build against its manifest. If it reports `installed asset mismatch`, a file in the build was changed. To repair it and keep your settings, rerun step 2's `install install` with the same release assets, `--target`, and `--root` (plus `--state-root` if you gave one): the installer replaces the damaged build in place (`"repaired": true`) and keeps your settings. If a connection shows a code that is not ready, follow its step above, then run `setup.py check` again.
+
+## Update to a new release
+
+There is no separate update command: updating is the same install. Say "Install OpenWiz" again, or run steps 1, 2 and 4 with the new `<tag>` and the same `<root>` (plus `--state-root` if you gave one). `install install` verifies and activates the new build, keeps the previous build on disk, and leaves your settings, channel and logins as they are.
+
+**Re-run `install skills` after updating** (step 4). Until you do, your agents keep the previous release's skills, without the newer skills and privacy guards of WizSkills 0.5.1 that this release pins in `wizskills.lock`.
 
 ## Remove it
 
