@@ -54,7 +54,11 @@ impl UsageHome {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(fixture_cli());
+        self.command_at(fixture_cli(), args)
+    }
+
+    fn command_at(&self, cli: &Path, args: &[&str]) -> Command {
+        let mut command = Command::new(cli);
         command
             .args(args)
             .env_clear()
@@ -105,8 +109,7 @@ cat > request.json
 printf '%s\n' "$HOME" "$PATH" "$CLAUDE_CONFIG_DIR" "$CODEX_HOME" "$TMPDIR" "$XDG_CONFIG_HOME" "$TZ" > inputs
 printf '%s\n' "${OPENWIZ_GITHUB_APP_KEY+x}${OPENWIZ_GITHUB_APP_ID+x}${GH_TOKEN+x}${GITHUB_TOKEN+x}${GH_ENTERPRISE_TOKEN+x}${GITHUB_ENTERPRISE_TOKEN+x}${SYNTHETIC_UNLISTED_INPUT+x}" > presence
 "#;
-    let reply = r#"{"schema":"openwiz.usage.v1","lanes":[{"lane":"local:claude:demo","label":"demo","driver":"local","source":"claude /usage","status":"signed-in","windows":[{"label":"Weekly","used_percent":0,"resets_at":null}],"checked_at":"2099-01-01T00:00:00Z"}]}"#;
-    let success = format!("{probe}printf '%s\\n' '{reply}'\n");
+    let success = format!("{probe}printf '%s\\n' '{SIGNED_IN}'\n");
     let failure = format!(
         "{probe}printf '%s\\n' 'synthetic-meter-error'\nprintf '%s\\n' 'synthetic-meter-stderr' >&2\nexit 7\n"
     );
@@ -161,6 +164,57 @@ printf '%s\n' "${OPENWIZ_GITHUB_APP_KEY+x}${OPENWIZ_GITHUB_APP_ID+x}${GH_TOKEN+x
             assert!(!text.contains("synthetic-meter-"));
         }
     }
+}
+
+const SIGNED_IN: &str = r#"{"schema":"openwiz.usage.v1","lanes":[{"lane":"local:claude:demo","label":"demo","driver":"local","source":"claude /usage","status":"signed-in","windows":[{"label":"Weekly","used_percent":0,"resets_at":null}],"checked_at":"2099-01-01T00:00:00Z"}]}"#;
+
+#[test]
+fn usage_hardening_installed_current_selector() {
+    let mut home = UsageHome::new();
+    usage_settings(&home);
+    let root = home.root.join("home/.local/lib/openwiz");
+    let builds = root.join("state/service/builds");
+    let build = builds.join("a".repeat(40));
+    let current = root.join("current");
+    let cli = current.join("openwiz");
+    home.adapters = build.join("runtime/adapters");
+    home.install("local", &json_driver(SIGNED_IN));
+    fs::copy(fixture_cli(), build.join("openwiz")).unwrap();
+    symlink(&build, &current).unwrap();
+    home.adapters = current.join("runtime/adapters");
+    let args = ["usage", "--json"];
+    let check = |cmd: &mut Command, expected: &str| {
+        let out = cmd.output().unwrap();
+        assert!(out.status.success());
+        let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(reply["lanes"][0]["status"], expected);
+        if expected == "unavailable" {
+            assert_eq!(reply["lanes"][0]["reason"], "probe-failed");
+        }
+    };
+    let mut installed = home.command_at(&cli, &args);
+    check(&mut installed, "signed-in");
+    check(installed.env_remove("OPENWIZ_ADAPTERS"), "signed-in");
+    let refused = || check(&mut home.command(&args), "unavailable");
+    let alias = builds.join("b".repeat(40));
+    symlink(&build, &alias).unwrap();
+    for target in [alias, build.strip_prefix(&root).unwrap().to_owned()] {
+        fs::remove_file(&current).unwrap();
+        symlink(target, &current).unwrap();
+        refused();
+    }
+    fs::remove_file(&current).unwrap();
+    symlink(&build, &current).unwrap();
+    for path in [&root, &builds, &build] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o777)).unwrap();
+        refused();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let malformed = builds.join("not-a-source");
+    fs::rename(&build, &malformed).unwrap();
+    fs::remove_file(&current).unwrap();
+    symlink(malformed, current).unwrap();
+    refused();
 }
 
 #[test]

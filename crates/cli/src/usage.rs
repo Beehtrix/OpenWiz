@@ -493,7 +493,7 @@ fn parse_driver_reply(
 
 fn adapter_directory() -> Option<PathBuf> {
     if let Some(directory) = std::env::var_os("OPENWIZ_ADAPTERS").map(PathBuf::from) {
-        return directory.is_absolute().then_some(directory);
+        return selected_adapters(directory);
     }
     if let Some(folder) = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -505,12 +505,65 @@ fn adapter_directory() -> Option<PathBuf> {
     {
         return Some(folder);
     }
-    Some(
+    selected_adapters(
         std::env::current_exe()
             .ok()?
             .parent()?
             .join("runtime/adapters"),
     )
+}
+
+fn selected_adapters(directory: PathBuf) -> Option<PathBuf> {
+    if !directory.is_absolute() || directory.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    if !directory.ends_with("current/runtime/adapters") {
+        return Some(directory);
+    }
+    // SECURITY: Read only the install selector, after checking the path to its parent.
+    let uid = usage_owner()?;
+    let current = directory.parent()?.parent()?;
+    let install_root = current.parent()?;
+    if !driver_root_is_trusted(install_root, uid) {
+        return None;
+    }
+    let link = fs::symlink_metadata(current).ok()?;
+    if !link.is_symlink() {
+        return Some(directory);
+    }
+    if link.uid() != uid || fs::symlink_metadata(install_root).ok()?.mode() & 0o077 != 0 {
+        return None;
+    }
+    let build = fs::read_link(current).ok()?;
+    let source = build.file_name()?.to_str()?;
+    let builds = build.parent()?;
+    if !build.is_absolute()
+        || build.components().any(|c| c == Component::ParentDir)
+        || !builds.ends_with("service/builds")
+        || source.len() != 40
+        || !source
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    let state = builds.parent()?.parent()?;
+    if state != install_root.join("state")
+        && state
+            != crate::state::default_state_dir_for_exe(&|key| std::env::var_os(key), None).ok()?
+    {
+        return None;
+    }
+    if !driver_root_is_trusted(&build, uid) {
+        return None;
+    }
+    for path in [state, &build] {
+        let meta = fs::symlink_metadata(path).ok()?;
+        if meta.uid() != uid || meta.mode() & 0o077 != 0 {
+            return None;
+        }
+    }
+    Some(build.join("runtime/adapters"))
 }
 
 fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf> {
