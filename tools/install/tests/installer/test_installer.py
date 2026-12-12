@@ -289,8 +289,20 @@ class Preflight(Installer):
             (folder / tool).chmod(0o755)
         os.environ['PATH'] = str(folder)
 
+    def test_missing_awk_stops_before_first_fleet(self):
+        self.tools('gh', 'git', 'ldd')
+        folder = Path(os.environ['PATH'])
+        (folder / 'ldd').write_text('#!/bin/sh\necho "ldd (GNU libc) 2.36"\n')
+        code, report = self.run_entry('preflight', host=('Linux', 'x86_64'))
+        self.assertEqual((code, report['ready']), (5, False))
+        check = next(c for c in report['checks'] if c['id'] == 'awk')
+        self.assertEqual(check['state'], 'refused')
+        self.assertIn('awk', check['next'])
+        self.assertIn('PATH', check['next'])
+        self.assertFalse(self.root.exists())
+
     def test_an_intel_mac_without_room_cli_reads_ready_and_says_where_agents_run(self):
-        self.tools('gh', 'git')
+        self.tools('gh', 'git', 'awk')
         code, value = self.run_entry('preflight', host=('Darwin', 'x86_64'))
         self.assertEqual((code, value['ready'], value['target']), (0, True, 'x86_64-apple-darwin'), value)
         target = [c for c in value['checks'] if c['id'] == 'target']
@@ -324,7 +336,7 @@ class Preflight(Installer):
                   [python, refused] + linux[1:] + found, ', running only ldd --version'))
         for host, tools, code, target, checks, ldd in cases:
             with self.subTest(host=host, tools=tools):
-                self.tools(*tools)
+                self.tools('awk', *tools)
                 if 'ldd' in tools:
                     (Path(os.environ['PATH']) / 'ldd').write_text(
                         '#!/bin/sh\necho "ldd (Debian GLIBC 2.36-9) 2.36"\n')

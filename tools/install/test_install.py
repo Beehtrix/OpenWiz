@@ -427,7 +427,7 @@ class LinuxArm(Bundles):
         tools = self.base / ('tools-' + host[0] + '-' + host[1] + '-' + str(self.counter))
         self.counter += 1
         tools.mkdir()
-        for tool in ('gh', 'git'):
+        for tool in ('gh', 'git', 'awk'):
             (tools / tool).write_text('#!/bin/sh\nexit 0\n')
             (tools / tool).chmod(0o755)
         (tools / 'ldd').write_text('#!/bin/sh\necho "%s"\n' % ldd_line)
