@@ -1345,5 +1345,97 @@ class Local(unittest.TestCase):
         self.assertEqual(len([line for line in lines if line.startswith('- **Cap:** ')]), 1)
 
 
+PROMPT_TEXT = re.compile(r'Build the ticket|You were woken')
+PRESENCE_TEXT = re.compile(r'orchestrated by|run card|run-card|presence|append-system-prompt|system-prompt', re.I)
+PROMPT_BUILDERS = {
+    'boat': '0fb295872ef6235c718ee2cc993a84aeb0effaf6b78ab14fdd71bde8ffe7cb75',
+    'capy': 'b7a7ce2718fcb63ec668bc29d990e04933e62fb25930052f35555f66fbde3ef2',
+    'cloudroom': '860e2d2759781ec1f3022be53d46443c8fb2f5ab1d6c339357b7cce2850fdc03',
+    'codespaces': '80fed928f78826590731adaa23e6c5e7e392e243daecda78d13f26047aff533e',
+    'conductor': '0625d0c16a26e15c78fa43bb1111c8ae1ffd743673d675b63dc24af17681185a',
+    'cursor': 'f7e375615e48595ebaf33bbbc2c3d382f8b7e269b31ea5ffd70366a3d7e20008',
+    'devin': '2ce2417bde5c35b744026cacaf321d4fae82bf45ea5cc46b332e8b712f46bbd9',
+    'factory': '15dd277af2a742167e68aceae2cd7a1bc6d5711ab0279fde6771ef879917200b',
+    'hermes': '3e8a12aaa358cbfea8ead6a724c1865d53c783b6886cb1c762893dfd66a4d126',
+    'local': '3c8646bd38f083d28145e120c594fb42b8645d6265f336ed4e5468d8dcdd4129',
+    'ona': '79946e85ce8bb212ed8f5ca8144b18de22e0044803c7d28eb14a43db8c28613c',
+    'openclaw': 'fc53964c57b5fbaac45146471211b6b872a1977d06e71336c24fed4946efc730',
+    'openhands': '2770af164580407f740ec52df43e0164514a43097991defe30b5ef04dd0ea513',
+    'pane': '2701bfdeb81aadbcf39d2ee1210b1cea49c803e64dc2348345deacee2c7fd179',
+    'sprites': '273f6b82a8ee100b50184066142cecade278ecc8bd5624f5363b906ef24bca86',
+    'ssh': '60b3e099b1576af77a1dc5c701cfb30cd662c66295c8f6eb39f6c69c8a5de617',
+    'tembo': '622f3bcd5c554a19831462d554e575c449565ff7612679e5b13b87599417316b',
+    'template': '42d1e99d86d911a8df15a2cb9ec3785f7dff8f8916c18cd62374dfb23690c863',
+    'warp-oz': '2ce2417bde5c35b744026cacaf321d4fae82bf45ea5cc46b332e8b712f46bbd9',
+}
+
+
+def prompt_builders(text):
+    import ast
+    found = {}
+
+    def walk(node, inside):
+        for child in ast.iter_child_nodes(node):
+            here = child if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else inside
+            if isinstance(child, ast.Constant) and isinstance(child.value, str) and PROMPT_TEXT.search(child.value):
+                found[inside.name if inside else '<module>'] = (ast.get_source_segment(text, inside) if inside
+                                                                else child.value)
+            walk(child, here)
+    walk(ast.parse(text), None)
+    return found
+
+
+def prompt_pin(text):
+    import hashlib
+    return hashlib.sha256('\n'.join('%s\n%s' % pair for pair in sorted(prompt_builders(text).items()))
+                          .encode('utf-8')).hexdigest()
+
+
+class PromptPin(unittest.TestCase):
+    REPIN = ('a prompt changed: check that no presence, branding or reporting text entered it '
+             '(contracts/presence.v1.md, rule P1), then move this pin in the same pull request')
+
+    def local(self):
+        spec = importlib.util.spec_from_loader('local', importlib.machinery.SourceFileLoader('local', DRIVER))
+        drv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(drv)
+        return drv
+
+    def test_the_local_driver_s_two_prompt_strings_are_pinned_byte_for_byte(self):
+        req = {'repository': 'synthetic-owner/synthetic-repo', 'ticket': 7, 'skill': 'build-ticket',
+               'harness': 'claude', 'model': 'synthetic-model'}
+        drv = self.local()
+        self.assertEqual(drv.prompt(req, False), 'Build the ticket: synthetic-owner/synthetic-repo#7, with the '
+                         'build-ticket skill. Keep one status note there.', self.REPIN)
+        self.assertEqual(drv.prompt(req, True), 'You were woken: take up synthetic-owner/synthetic-repo#7 again, '
+                         'with the build-ticket skill. Edit your own status note there; post no second one.',
+                         self.REPIN)
+        for extra in ({'effort': 'high'}, {'OPENWIZ_RUN_CARD': 'on'}, {'presence': 'OpenWiz 0.1.3'}):
+            self.assertEqual(drv.prompt(dict(req, **extra), False), drv.prompt(req, False))
+            self.assertEqual(drv.prompt(dict(req, **extra), True), drv.prompt(req, True))
+
+    def test_every_shipped_driver_s_prompt_builder_is_pinned_and_carries_no_presence_text(self):
+        adapters = os.path.join(HERE, '..')
+        seen = {}
+        for name in sorted(os.listdir(adapters)):
+            path = os.path.join(adapters, name, 'driver')
+            if os.path.isfile(path):
+                text = read(path)
+                if PROMPT_TEXT.search(text):
+                    seen[name] = prompt_pin(text)
+                    for where, source in prompt_builders(text).items():
+                        self.assertIsNone(PRESENCE_TEXT.search(source), '%s: %s' % (name, where))
+        self.assertEqual(seen, PROMPT_BUILDERS, self.REPIN)
+
+    def test_a_one_byte_change_to_a_prompt_fails_the_pin(self):
+        text = read(DRIVER)
+        self.assertEqual(prompt_pin(text), PROMPT_BUILDERS['local'])
+        for old, new in (('Keep one status note there.', 'Keep one status note there. '),
+                         ('Build the ticket: %s', 'OpenWiz run: build the ticket: %s'),
+                         ('post no second one.', 'post no second one,')):
+            self.assertEqual(text.count(old), 1, old)
+            self.assertNotEqual(prompt_pin(text.replace(old, new)), PROMPT_BUILDERS['local'], old)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
