@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -23,6 +23,16 @@ use crate::{EXIT_NOT_FOUND, EXIT_OK, EXIT_READ_FAILED, EXIT_USAGE, SystemClock, 
 const SETTINGS_FILE: &str = ".openwiz/settings.json";
 const DEFAULT_DRIVER_TIMEOUT: Duration = Duration::from_secs(95);
 const MAX_DRIVER_STDOUT: usize = 1_048_576;
+// PRIVACY: Copy only the inputs used to find signed-in tools and profiles.
+const DRIVER_USAGE_ENV: &[&str] = &[
+    "PATH",
+    "HOME",
+    "TMPDIR",
+    "TZ",
+    "XDG_CONFIG_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+];
 
 enum Failure {
     Missing,
@@ -483,17 +493,19 @@ fn parse_driver_reply(
 
 fn adapter_directory() -> Option<PathBuf> {
     if let Some(directory) = std::env::var_os("OPENWIZ_ADAPTERS").map(PathBuf::from) {
-        return directory.is_absolute().then_some(directory);
+        return selected_adapters(directory);
     }
     if let Some(folder) = std::env::var_os("HOME")
         .map(PathBuf::from)
         .filter(|home| home.is_absolute())
         .map(|home| home.join(".local/lib/openwiz/drivers"))
-        .filter(|path| path.is_dir())
+        .filter(|path| {
+            !matches!(fs::symlink_metadata(path), Err(e) if e.kind() == io::ErrorKind::NotFound)
+        })
     {
         return Some(folder);
     }
-    Some(
+    selected_adapters(
         std::env::current_exe()
             .ok()?
             .parent()?
@@ -501,26 +513,132 @@ fn adapter_directory() -> Option<PathBuf> {
     )
 }
 
+fn selected_adapters(directory: PathBuf) -> Option<PathBuf> {
+    if !directory.is_absolute() || directory.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    if !directory.ends_with("current/runtime/adapters") {
+        return Some(directory);
+    }
+    // SECURITY: Read only the install selector, after checking the path to its parent.
+    let uid = usage_owner()?;
+    let current = directory.parent()?.parent()?;
+    let install_root = current.parent()?;
+    if !driver_root_is_trusted(install_root, uid) {
+        return None;
+    }
+    let link = fs::symlink_metadata(current).ok()?;
+    if !link.is_symlink() {
+        return Some(directory);
+    }
+    if link.uid() != uid || fs::symlink_metadata(install_root).ok()?.mode() & 0o077 != 0 {
+        return None;
+    }
+    let build = fs::read_link(current).ok()?;
+    let source = build.file_name()?.to_str()?;
+    let builds = build.parent()?;
+    if !build.is_absolute()
+        || build.components().any(|c| c == Component::ParentDir)
+        || !builds.ends_with("service/builds")
+        || source.len() != 40
+        || !source
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    let state = builds.parent()?.parent()?;
+    if state != install_root.join("state")
+        && state
+            != crate::state::default_state_dir_for_exe(&|key| std::env::var_os(key), None).ok()?
+    {
+        return None;
+    }
+    if !driver_root_is_trusted(&build, uid) {
+        return None;
+    }
+    for path in [state, &build] {
+        let meta = fs::symlink_metadata(path).ok()?;
+        if meta.uid() != uid || meta.mode() & 0o077 != 0 {
+            return None;
+        }
+    }
+    Some(build.join("runtime/adapters"))
+}
+
 fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf> {
-    if !is_driver_name(driver) {
+    if !is_driver_name(driver)
+        || !root.is_absolute()
+        || root.components().any(|part| part == Component::ParentDir)
+    {
+        return None;
+    }
+    let uid = usage_owner()?;
+    if !driver_root_is_trusted(root, uid) {
         return None;
     }
     let dir = root.join(driver);
     let dir_meta = fs::symlink_metadata(&dir).ok()?;
-    if !dir_meta.is_dir() || dir_meta.file_type().is_symlink() {
+    if !dir_meta.is_dir() || !owned_driver_entry(&dir_meta, uid) {
         return None;
     }
     let path = dir.join("driver");
     let meta = fs::symlink_metadata(&path).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() || meta.permissions().mode() & 0o111 == 0 {
+    if !meta.is_file() || !owned_driver_entry(&meta, uid) || meta.permissions().mode() & 0o111 == 0
+    {
         return None;
     }
     Some(path)
 }
 
+fn usage_owner() -> Option<u32> {
+    // External: A pipe's stat reports the filesystem UID on Linux and the effective UID on macOS.
+    // https://github.com/torvalds/linux/blob/15e8f9651c2027eaee7a0db01a8a219876f47287/fs/pipe.c#L865-L892
+    // https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/sys_pipe.c#L469-L479
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return None;
+    }
+    let (reader, _writer) = io::pipe().ok()?;
+    Some(rustix::fs::fstat(&reader).ok()?.st_uid)
+}
+
+fn driver_root_is_trusted(root: &Path, uid: u32) -> bool {
+    // SECURITY: Check each prefix from the filesystem root before crossing it.
+    let ancestors: Vec<_> = root.ancestors().collect();
+    for path in ancestors.into_iter().rev() {
+        let Ok(meta) = fs::symlink_metadata(path) else {
+            return false;
+        };
+        if !meta.is_dir() {
+            return false;
+        }
+        if path == root {
+            return owned_driver_entry(&meta, uid);
+        }
+        // SECURITY: Root-owned system prefixes are allowed. A sticky system directory
+        // such as /tmp protects the next component, whose owner we also check.
+        if (meta.uid() != uid && meta.uid() != 0)
+            || (meta.mode() & 0o022 != 0 && (meta.uid() != 0 || meta.mode() & 0o1000 == 0))
+        {
+            return false;
+        }
+    }
+    false
+}
+
+fn owned_driver_entry(meta: &fs::Metadata, uid: u32) -> bool {
+    meta.uid() == uid && meta.mode() & 0o022 == 0
+}
+
 fn spawn_driver_usage(driver_path: &Path) -> io::Result<Child> {
     Command::new(driver_path)
         .arg("usage")
+        .env_clear()
+        .envs(
+            DRIVER_USAGE_ENV
+                .iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (*name, value))),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

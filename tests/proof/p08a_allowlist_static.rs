@@ -2280,11 +2280,20 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
             ("locate_driver", 2),
             ("spawn_driver_usage", 2),
             ("run_driver_usage", 2),
+            ("DRIVER_USAGE_ENV", 2),
+            (
+                &l3_compact(
+                    r#"const DRIVER_USAGE_ENV: &[&str] = &[
+                    "PATH", "HOME", "TMPDIR", "TZ", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
+                ];"#,
+                ),
+                1,
+            ),
             (".arg(", 1),
             (".args(", 0),
             (".env(", 0),
-            (".envs(", 0),
-            (".env_clear(", 0),
+            (".envs(", 1),
+            (".env_clear(", 1),
             (".env_remove(", 0),
             (".current_dir(", 0),
             (".output(", 0),
@@ -2307,13 +2316,25 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
         &code,
         "fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf>",
         r#"fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf> {
-    if !is_driver_name(driver) { return None; }
+    if !is_driver_name(driver)
+        || !root.is_absolute()
+        || root.components().any(|part| part == Component::ParentDir)
+    {
+        return None;
+    }
+    let uid = usage_owner()?;
+    if !driver_root_is_trusted(root, uid) {
+        return None;
+    }
     let dir = root.join(driver);
     let dir_meta = fs::symlink_metadata(&dir).ok()?;
-    if !dir_meta.is_dir() || dir_meta.file_type().is_symlink() { return None; }
+    if !dir_meta.is_dir() || !owned_driver_entry(&dir_meta, uid) {
+        return None;
+    }
     let path = dir.join("driver");
     let meta = fs::symlink_metadata(&path).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() || meta.permissions().mode() & 0o111 == 0 {
+    if !meta.is_file() || !owned_driver_entry(&meta, uid) || meta.permissions().mode() & 0o111 == 0
+    {
         return None;
     }
     Some(path)
@@ -2322,9 +2343,65 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
     l3_exact_function(
         &mut problems,
         &code,
+        "fn usage_owner() -> Option<u32>",
+        r#"fn usage_owner() -> Option<u32> {
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return None;
+    }
+    let (reader, _writer) = io::pipe().ok()?;
+    Some(rustix::fs::fstat(&reader).ok()?.st_uid)
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn driver_root_is_trusted(root: &Path, uid: u32) -> bool",
+        r#"fn driver_root_is_trusted(root: &Path, uid: u32) -> bool {
+    let ancestors: Vec<_> = root.ancestors().collect();
+    for path in ancestors.into_iter().rev() {
+        let Ok(meta) = fs::symlink_metadata(path) else {
+            return false;
+        };
+        if !meta.is_dir() {
+            return false;
+        }
+        if path == root {
+            return owned_driver_entry(&meta, uid);
+        }
+        if (meta.uid() != uid && meta.uid() != 0)
+            || (meta.mode() & 0o022 != 0 && (meta.uid() != 0 || meta.mode() & 0o1000 == 0))
+        {
+            return false;
+        }
+    }
+    false
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn owned_driver_entry(meta: &fs::Metadata, uid: u32) -> bool",
+        r#"fn owned_driver_entry(meta: &fs::Metadata, uid: u32) -> bool {
+    meta.uid() == uid && meta.mode() & 0o022 == 0
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
         "fn spawn_driver_usage(driver_path: &Path) -> io::Result<Child>",
         r#"fn spawn_driver_usage(driver_path: &Path) -> io::Result<Child> {
-    Command::new(driver_path).arg("usage").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+    Command::new(driver_path)
+        .arg("usage")
+        .env_clear()
+        .envs(
+            DRIVER_USAGE_ENV
+                .iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (*name, value))),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
 }"#,
     );
     l3_exact_function(
@@ -2383,9 +2460,19 @@ fn bg2_usage_driver_exception_rejects_planted_widening() {
         (".spawn()", ".output()"),
         ("if !is_driver_name(driver)", "if false"),
         (
-            "if !meta.is_file() || meta.file_type().is_symlink() || meta.permissions().mode() & 0o111 == 0",
+            "if !meta.is_file() || !owned_driver_entry(&meta, uid) || meta.permissions().mode() & 0o111 == 0",
             "if false",
         ),
+        (".env_clear()", ""),
+        (r#""CODEX_HOME","#, r#""CODEX_HOME", "SYNTHETIC_TOKEN","#),
+        ("!root.is_absolute()", "false"),
+        ("!driver_root_is_trusted(root, uid)", "false"),
+        ("!owned_driver_entry(&dir_meta, uid)", "false"),
+        (
+            "let Ok(meta) = fs::symlink_metadata(path) else",
+            "let Ok(meta) = fs::metadata(path) else",
+        ),
+        ("meta.uid() == uid && meta.mode() & 0o022 == 0", "true"),
         ("if Instant::now() >= deadline", "if false"),
         (
             "if !enabled { collected.extend(off_lanes(driver, &accounts, &current_budgets, &now_utc)); continue; }",
