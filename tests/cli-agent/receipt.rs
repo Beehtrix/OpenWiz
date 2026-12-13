@@ -56,6 +56,12 @@ fn note(from: &str, to: &str, role: &str, state: &str, who: (&str, &str, &str)) 
     )
 }
 
+fn linked(mut note: Value, pr: &str) -> Value {
+    let body = format!("{}\npr: {pr}", note["body"].as_str().unwrap());
+    note["body"] = json!(body);
+    note
+}
+
 struct Ticket {
     number: u64,
     pull: u64,
@@ -69,6 +75,7 @@ struct World {
     approved: Vec<u64>,
     broken: Vec<Vec<String>>,
     twin: Option<u64>,
+    hidden: usize,
 }
 
 fn argv(words: &[&str]) -> Vec<String> {
@@ -197,6 +204,7 @@ impl World {
             approved: vec![413, 414, 415, 416],
             broken: vec![],
             twin: None,
+            hidden: 0,
         }
     }
 
@@ -276,10 +284,12 @@ impl World {
                 ]),
                 fleet_md.to_owned(),
             ),
-            (
-                argv(&["issue", "view", "412", "--json", ISSUE_FIELDS]),
-                issue("Synthetic spec", false, &numbers, &[]),
-            ),
+            (argv(&["issue", "view", "412", "--json", ISSUE_FIELDS]), {
+                let mut spec: Value =
+                    serde_json::from_str(&issue("Synthetic spec", false, &numbers, &[])).unwrap();
+                spec["subIssues"]["totalCount"] = json!(numbers.len() + self.hidden);
+                spec.to_string()
+            }),
             (comments_argv(412), json!([self.approval()]).to_string()),
         ];
         for t in &self.tickets {
@@ -726,4 +736,116 @@ fn receipt_contract_fixtures_validate_and_each_invalid_one_is_refused_for_its_re
             case["case"]
         );
     }
+}
+
+#[test]
+fn receipt_reads_grouped_credit_totals_and_role_figures_with_a_token_count() {
+    let mut world = World::metered();
+    world.tickets[0].comments.push(record(
+        "11:00:00",
+        "cost: Ticket #413 cost (PR #421): builder 1,000.00 credits, 120,000 tokens; reviewer 234.5 credits, unknown tokens; CI 4.2 runner minutes; total 1,234.50 credits, 120,000 tokens, 4.2 runner minutes",
+    ));
+    world.tickets[1].comments.push(record(
+        "11:00:00",
+        "cost: Ticket #414 cost (PR #422): builder 12.10 credits, 98000 tokens; reviewer 2 credits, 1,500 tokens; CI unknown; total 14.10 credits, unknown tokens, unknown runner minutes",
+    ));
+    let receipt = world.json("grouped-cost");
+    let tickets = receipt["tickets"].as_array().unwrap();
+    assert_eq!(tickets[0]["cost"]["credits"], json!(1234.5));
+    assert_eq!(tickets[1]["cost"]["credits"], json!(14.1));
+    let agents = receipt["agents"].as_array().unwrap();
+    let credits: Vec<&Value> = agents[..4].iter().map(|a| &a["spend"]["credits"]).collect();
+    assert_eq!(
+        credits,
+        [&json!(1000.0), &json!(234.5), &json!(12.1), &json!(2.0)]
+    );
+    assert!(agents.iter().all(|a| a["spend"]["tokens"].is_null()));
+    assert!(tickets.iter().all(|t| t["cost"]["tokens"].is_null()));
+}
+
+#[test]
+fn receipt_a_ticket_list_read_in_part_leaves_every_counted_proof_line_unknown() {
+    let mut world = World::local();
+    world.hidden = 1;
+    let receipt = world.json("hidden-ticket");
+    assert_eq!(receipt["coverage"]["state"], "partial");
+    for name in [
+        "duplicate_starts",
+        "unapproved_agents",
+        "caught_before_merge",
+        "left_running",
+        "refused_starts",
+    ] {
+        assert_eq!(
+            metric(&receipt, name),
+            ("unknown".to_owned(), Value::Null),
+            "{name}"
+        );
+        assert_eq!(
+            receipt["proof"][name]["reason"], "the spec's ticket list was read only in part",
+            "{name}"
+        );
+    }
+    let (code, text, _, _) = world.run("hidden-ticket-text", &["412"]);
+    assert_eq!(code, 0);
+    assert!(text.contains("\nnot all proven\n"), "{text}");
+    assert!(!text.contains("0 duplicate starts"), "{text}");
+}
+
+#[test]
+fn receipt_a_note_linked_to_another_pull_request_takes_neither_its_outcome_nor_its_cost() {
+    let link = |n: u64| format!("https://github.com/synthetic-owner/example-repo/pull/{n}");
+    let review = |pr: &str| {
+        linked(
+            note("09:44:00", "09:56:10", "reviewer", "done", REVIEWER),
+            pr,
+        )
+    };
+    let mut world = World::metered();
+    world.tickets[0].comments[2] = review(&link(420));
+    let receipt = world.json("linked-elsewhere");
+    let reviewer = &receipt["agents"][1];
+    assert_eq!(reviewer["role"], "reviewer");
+    assert_eq!(reviewer["pull_request"], 420);
+    assert_eq!(reviewer["purpose"], "review PR #420");
+    assert_eq!(reviewer["outcome"], "unknown");
+    assert_eq!(reviewer["spend"]["credits"], Value::Null);
+    assert_eq!(
+        reviewer["spend"]["reason"],
+        "its status note names PR #420; the cost record covers PR #421"
+    );
+    assert_eq!(receipt["agents"][0]["spend"]["credits"], json!(12.1));
+    assert_eq!(receipt["tickets"][0]["cost"]["credits"], json!(18.4));
+    let mut other = World::metered();
+    other.tickets[0].comments[2] = review("https://github.com/synthetic-owner/other-repo/pull/421");
+    let reviewer = &other.json("linked-other-repo")["agents"][1];
+    assert_eq!(reviewer["pull_request"], Value::Null);
+    assert_eq!(reviewer["outcome"], "unknown");
+    assert_eq!(reviewer["spend"]["credits"], Value::Null);
+    let mut same = World::metered();
+    same.tickets[0].comments[2] = review(&link(421));
+    let reviewer = &same.json("linked-same")["agents"][1];
+    assert_eq!(reviewer["pull_request"], 421);
+    assert_eq!(reviewer["outcome"], "approved");
+    assert_eq!(reviewer["spend"]["credits"], json!(6.3));
+}
+
+#[test]
+fn receipt_a_role_cost_goes_to_one_agent_only_when_all_its_notes_were_read() {
+    let mut world = World::metered();
+    world.broken.push(comments_argv(421));
+    let receipt = world.json("unread-pull-cost");
+    assert_eq!(receipt["coverage"]["state"], "partial");
+    assert_eq!(receipt["tickets"][0]["cost"]["credits"], json!(18.4));
+    for agent in &receipt["agents"].as_array().unwrap()[..2] {
+        assert_eq!(agent["ticket"], 413);
+        assert_eq!(agent["spend"]["state"], "unmetered", "{agent}");
+        assert_eq!(agent["spend"]["credits"], Value::Null, "{agent}");
+        assert_eq!(
+            agent["spend"]["reason"],
+            "not every record of its ticket was read, so another agent may share this role's cost",
+            "{agent}"
+        );
+    }
+    assert_eq!(receipt["agents"][2]["spend"]["credits"], json!(20.0));
 }
