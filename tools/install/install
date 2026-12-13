@@ -347,12 +347,42 @@ def link_state(root):
     return program, path, 'taken' if path.exists() or path.is_symlink() else 'free'
 
 
+def same_folder(entry, directory):
+    directory = Path(directory)
+    try:
+        found, wanted = os.stat(entry), os.stat(str(directory))
+        return (found.st_dev, found.st_ino) == (wanted.st_dev, wanted.st_ino)
+    except OSError:
+        if directory.exists() or directory.is_symlink() or directory.parent == directory:
+            return False
+    while entry.endswith('/.') or (entry.endswith('/') and entry.strip('/')):
+        entry = entry[:-2] if entry.endswith('/.') else entry[:-1]
+    head, tail = os.path.split(entry)
+    return tail == directory.name and same_folder(head or '.', directory.parent)
+
+
+def path_reach(directory, env_path=None):
+    raw = os.environ.get('PATH', '') if env_path is None else env_path
+    found = [entry for entry in raw.split(os.pathsep) if same_folder(entry or '.', directory)]
+    if any(entry.startswith('/') for entry in found):
+        return True, None
+    return bool(found), (found[0] or '.') if found else None
+
+
+def linked_next(directory):
+    on_path, relative = path_reach(directory)
+    if relative is not None:
+        return on_path, ('openwiz runs by name only from %s, through the relative PATH entry %s; to run it '
+                         'elsewhere, add %s to PATH.' % (os.getcwd(), relative, directory))
+    return on_path, 'Run openwiz from any terminal.' if on_path else 'Add %s to PATH to run openwiz by name.' % directory
+
+
 def link(root, yes, state_root=None):
     selected(root, state_root)
     program, path, state = link_state(root)
     installer.require(state != 'taken', '%s already exists and is not a link to %s; it was left as it is'
                       % (path, program))
-    on_path = str(path.parent) in os.environ.get('PATH', '').split(os.pathsep)
+    on_path = path_reach(path.parent)[0]
     value = {'schema': 'openwiz.install-link.v1', 'link': str(path), 'to': str(program), 'on_path': on_path}
     if state == 'free' and not yes:
         return dict(value, outcome='preview', effects=['Make %s a link to %s, creating its folder if missing.'
@@ -361,8 +391,8 @@ def link(root, yes, state_root=None):
     if state == 'free':
         prepare_parent(path)
         os.symlink(str(program), path)
-    return dict(value, outcome='linked', next='Run openwiz from any terminal.' if on_path else
-                'Add %s to PATH to run openwiz by name.' % path.parent)
+    on_path, after = linked_next(path.parent)
+    return dict(value, outcome='linked', on_path=on_path, next=after)
 
 
 def installed(root):

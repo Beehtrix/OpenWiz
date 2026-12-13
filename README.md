@@ -11,8 +11,8 @@
 
 **Install in one line** — tell your coding agent (Claude Code, Codex, Cursor or another) `Install OpenWiz`, then check your first run:
 
-```sh
-openwiz --help
+```sh no-run: needs an installed OpenWiz release
+~/.local/lib/openwiz/current/openwiz --help
 ```
 
 If OpenWiz is useful to you, starring this repository helps other developers find it.
