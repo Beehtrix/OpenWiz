@@ -144,6 +144,7 @@ fn executables_these_tests_run_are_placed_by_a_child_cp_not_in_process() {
             include_str!("models_forms.rs"),
         ),
         ("tests/cli-agent/loop_plan.rs", include_str!("loop_plan.rs")),
+        ("tests/cli-agent/usage.rs", include_str!("usage.rs")),
         (
             "tests/harness_eval/main.rs",
             include_str!("../harness_eval/main.rs"),
