@@ -4,9 +4,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use openwiz_adapter_github::fleets::GitHubFleets;
-use openwiz_adapter_github::plan::{
-    Reader as PlanReader, Request as PlanRequest, strict as plan_strict,
-};
 use openwiz_adapter_github::process::Executor;
 use openwiz_adapter_github::tick::TickReads;
 use openwiz_core::fleet::fleets::FleetsSource;
@@ -128,27 +125,6 @@ fn checks_payload(count: usize) -> Vec<u8> {
     out.into_bytes()
 }
 
-fn plan_issues_connection_payload(count: usize) -> Vec<u8> {
-    let mut out = String::with_capacity(count * 1000);
-    out.push_str(r#"{"nodes":["#);
-    for i in 1..=count {
-        if i > 1 {
-            out.push(',');
-        }
-        let state = if i % 5 == 0 { "CLOSED" } else { "OPEN" };
-        let a = i + 10_000;
-        let _ = write!(
-            out,
-            r#"{{"number":{i},"title":"Synthetic plan ticket {i}","url":"https://github.invalid/syn-owner/syn-repo/issues/{i}","state":"{state}","milestone":{{"number":1,"title":"0.2.0"}},"parent":{{"number":1,"url":"https://github.invalid/syn-owner/syn-repo/issues/1"}},"labels":{{"totalCount":2,"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[{{"name":"ready-for-agent"}},{{"name":"area:github"}}]}},"subIssues":{{"totalCount":1,"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[{{"number":{a},"url":"https://github.invalid/syn-owner/syn-repo/issues/{a}"}}]}},"blockedBy":{{"totalCount":0,"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[]}},"closedByPullRequestsReferences":{{"totalCount":1,"pageInfo":{{"hasNextPage":false,"endCursor":null}},"nodes":[{{"number":{a},"url":"https://github.invalid/syn-owner/syn-repo/pull/{a}"}}]}}}}"#
-        );
-    }
-    let _ = write!(
-        out,
-        r#"],"totalCount":{count},"pageInfo":{{"hasNextPage":false,"endCursor":null}}}}"#
-    );
-    out.into_bytes()
-}
-
 fn supplied(bytes: Vec<u8>) -> Executor {
     let bytes = Arc::new(bytes);
     Executor::supplied(Arc::new(move |_, _| Ok((*bytes).clone())))
@@ -191,13 +167,4 @@ fn main() {
         black_box(got);
     });
     report("tick_pull_requests_1000", prs_len, ns);
-
-    let plan_bytes = plan_issues_connection_payload(500);
-    let plan_reader = PlanReader::new("/synthetic/unused");
-    let ns = median_ns(|| {
-        let page = plan_strict(black_box(&plan_bytes)).unwrap();
-        let got = plan_reader.connection(PlanRequest::Issues, Some(page), deadline);
-        black_box(got);
-    });
-    report("plan_strict_and_connection_500", plan_bytes.len(), ns);
 }

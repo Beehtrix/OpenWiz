@@ -2,7 +2,7 @@ use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 use std::fmt;
 
-pub(crate) fn parse(bytes: &[u8], refuse_fraction: bool) -> Result<Value, serde_json::Error> {
+pub fn parse(bytes: &[u8], refuse_fraction: bool) -> Result<Value, serde_json::Error> {
     if refuse_fraction {
         serde_json::from_slice::<Once<true>>(bytes).map(|once| once.0)
     } else {
@@ -85,22 +85,22 @@ impl<'de, const REFUSE_FRACTION: bool> Visitor<'de> for OnceVisitor<REFUSE_FRACT
     }
 }
 
-#[cfg(test)]
-pub(crate) mod oracle {
+pub mod oracle {
+    #[cfg(test)]
     use super::parse;
     use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
     use serde_json::Value;
     use std::fmt;
 
     #[derive(Debug, PartialEq, Eq)]
-    pub(crate) enum Pass {
+    pub enum Pass {
         First,
         Second,
     }
 
-    pub(crate) fn two_pass(refuse_fraction: bool, bytes: &[u8]) -> Result<Value, Pass> {
+    pub fn two_pass(refuse_fraction: bool, bytes: &[u8]) -> Result<Value, Pass> {
         if refuse_fraction {
-            serde_json::from_slice::<openwiz_core::new_thread::read::StrictJson>(bytes)
+            serde_json::from_slice::<crate::new_thread::read::StrictJson>(bytes)
                 .map_err(|_| Pass::First)?;
         } else {
             serde_json::from_slice::<OldKeysOnce>(bytes).map_err(|_| Pass::First)?;
@@ -108,7 +108,7 @@ pub(crate) mod oracle {
         serde_json::from_slice(bytes).map_err(|_| Pass::Second)
     }
 
-    pub(crate) fn samples() -> Vec<Vec<u8>> {
+    pub fn samples() -> Vec<Vec<u8>> {
         let mut out = vec![
             b"null".to_vec(),
             b"true".to_vec(),

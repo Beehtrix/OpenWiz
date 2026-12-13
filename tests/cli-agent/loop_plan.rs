@@ -437,6 +437,7 @@ fn plan_of_the_accounts_own_files_shows_no_difference() {
     assert!(text.ends_with("Nothing was changed.\n"), "{text}");
 }
 
+#[cfg(target_os = "linux")]
 fn files_under(dir: &Path) -> Vec<(String, Vec<u8>)> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
         for entry in fs::read_dir(dir).unwrap() {

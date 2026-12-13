@@ -1,5 +1,5 @@
 use openwiz_adapter_github::allowlist::allowed;
-use openwiz_adapter_github::{fleets, writes};
+use openwiz_adapter_github::fleets;
 
 const ISSUE_FIELDS: &str = "blockedBy,body,id,labels,milestone,number,state,subIssues,title";
 const PR_FIELDS: &str = "baseRefName,closingIssuesReferences,headRefName,headRefOid,isDraft,mergeCommit,mergedAt,number,state,title";
@@ -256,8 +256,7 @@ fn it_refuses_every_write_and_every_near_miss() {
         &["pr", "comment", "952", "--body", "synthetic"],
     ] {
         assert!(!(fleets::ALLOWLIST.allows)(argv), "{argv:?}");
-        assert!((writes::ALLOWLIST.allows)(argv), "{argv:?}");
-        assert!(allowed(argv), "{argv:?}");
+        assert!(!allowed(argv), "{argv:?}");
     }
 }
 
