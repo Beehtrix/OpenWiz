@@ -10,6 +10,7 @@ pub mod loop_files;
 pub mod loops;
 pub mod models;
 pub mod persona;
+pub mod receipt;
 pub mod response;
 mod settings;
 pub mod state;
@@ -92,7 +93,7 @@ Usage:
   openwiz models list [--save] [--json]
   openwiz models set <role> <provider> <model> <effort> [--json] [--host NAME]
   openwiz models set <small-builder|fixer> follows-builder [--json] [--host NAME]
-{fleets_usage}{fleet_usage}{tick_usage}{loops_usage}{loop_files_usage}{init_usage}{github_usage}  openwiz help --agent
+{fleets_usage}{fleet_usage}{tick_usage}{receipt_usage}{loops_usage}{loop_files_usage}{init_usage}{github_usage}  openwiz help --agent
   openwiz help
   openwiz --help
 
@@ -135,7 +136,7 @@ models show|list|set
   follows-builder form skips the catalogue. Roles: orchestrator, builder,
   reviewer, small-builder, fixer. --json prints openwiz.models-show.v1,
   openwiz.models-list.v1 or openwiz.models-set.v1.
-{loops_help}{loop_files_help}{fleets_help}{fleet_help}{tick_help}{github_help}
+{loops_help}{loop_files_help}{fleets_help}{fleet_help}{tick_help}{receipt_help}{github_help}
 Exit codes:
   0  a result was printed, complete or partial
   1  a read failed
@@ -147,7 +148,7 @@ Exit codes:
   13 models: nothing can be offered right now; the report says why
   1  models show|list|set: fleet.md missing, unreadable or refused, or a failed write
   5  models set: not offered, or not writable to the Models table; nothing was changed
-{fleets_exit_codes}{fleet_exit_codes}On an error, stdout is empty unless ls, show or a help command fails to write or
+{fleets_exit_codes}{fleet_exit_codes}{receipt_exit_codes}On an error, stdout is empty unless ls, show or a help command fails to write or
 flush output, when some of it may already be on stdout, or unless --json was given.
 With --json, a handled failure with no outcome report of its own prints
 openwiz.cli-error.v1 on stdout; a failed write or flush is the exception and
@@ -172,6 +173,9 @@ prints no JSON error. Diagnostics may appear on stderr either way.
         tick_help = fleet::tick::HELP,
         fleets_exit_codes = fleets::EXIT_CODES,
         fleet_exit_codes = fleet::EXIT_CODES,
+        receipt_usage = receipt::USAGE,
+        receipt_help = receipt::HELP,
+        receipt_exit_codes = receipt::EXIT_CODES,
     )
 }
 

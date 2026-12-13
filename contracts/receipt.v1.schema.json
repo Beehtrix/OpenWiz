@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openwiz:schema:receipt:v1",
+  "title": "openwiz.receipt.v1",
+  "description": "What one fleet's agents did, projected from records the fleet already wrote. See contracts/receipt.v1.md. A fixture proves shape, never a receipt on a real fleet.",
+  "$ref": "#/$defs/receipt",
+  "$defs": {
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "utc_or_null": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/utc"}]},
+    "number": {"type": "integer", "minimum": 1},
+    "number_or_null": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/number"}]},
+    "count": {"type": "integer", "minimum": 0},
+    "text": {"type": "string", "minLength": 1, "maxLength": 300},
+    "coverage": {
+      "type": "object",
+      "required": ["state", "gaps"],
+      "additionalProperties": false,
+      "properties": {
+        "state": {"enum": ["complete", "partial"]},
+        "gaps": {"type": "array", "items": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "metric": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["state", "value", "known_count", "total_count", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {"const": "known"},
+            "value": {"$ref": "#/$defs/count"},
+            "known_count": {"$ref": "#/$defs/count"},
+            "total_count": {"$ref": "#/$defs/count"},
+            "reason": {"type": "null"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["state", "value", "known_count", "total_count", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {"const": "unknown"},
+            "value": {"type": "null"},
+            "known_count": {"$ref": "#/$defs/count"},
+            "total_count": {"$ref": "#/$defs/count"},
+            "reason": {"$ref": "#/$defs/text"}
+          }
+        }
+      ]
+    },
+    "spend": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["state", "credits", "tokens", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {"const": "metered"},
+            "credits": {"type": "number", "minimum": 0},
+            "tokens": {"type": "null"},
+            "reason": {"type": "null"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["state", "credits", "tokens", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {"const": "unmetered"},
+            "credits": {"type": "null"},
+            "tokens": {"type": "null"},
+            "reason": {"$ref": "#/$defs/text"}
+          }
+        }
+      ]
+    },
+    "agent": {
+      "type": "object",
+      "required": ["ticket", "role", "purpose", "harness", "model", "skills", "started_at", "last_step_at", "elapsed_seconds", "state", "outcome", "pull_request", "spend"],
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {"$ref": "#/$defs/number"},
+        "role": {"enum": ["builder", "reviewer", "unknown"]},
+        "purpose": {"$ref": "#/$defs/text"},
+        "harness": {"type": ["string", "null"], "maxLength": 60},
+        "model": {"type": ["string", "null"], "maxLength": 60},
+        "skills": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9-]+@[0-9]+\\.[0-9]+\\.[0-9]+$"}},
+        "started_at": {"$ref": "#/$defs/utc_or_null"},
+        "last_step_at": {"$ref": "#/$defs/utc_or_null"},
+        "elapsed_seconds": {"type": ["integer", "null"], "minimum": 0},
+        "state": {"enum": ["working", "asking", "done", "stopped", "unknown"]},
+        "outcome": {"enum": ["merged", "in_review", "changes_requested", "building", "stopped", "approved", "caught", "reviewing", "given_up", "unknown"]},
+        "pull_request": {"$ref": "#/$defs/number_or_null"},
+        "spend": {"$ref": "#/$defs/spend"}
+      }
+    },
+    "ticket": {
+      "type": "object",
+      "required": ["ticket", "outcome", "reason", "pull_request", "cost"],
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {"$ref": "#/$defs/number"},
+        "outcome": {"enum": ["merged", "in_review", "changes_requested", "building", "not_started", "unknown"]},
+        "reason": {"type": ["string", "null"]},
+        "pull_request": {"$ref": "#/$defs/number_or_null"},
+        "cost": {"$ref": "#/$defs/spend"}
+      }
+    },
+    "lane": {
+      "type": "object",
+      "required": ["lane", "harness", "state", "window", "from_percent", "to_percent", "delta_points", "from_checked_at", "to_checked_at", "scope", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "lane": {"$ref": "#/$defs/text"},
+        "harness": {"type": ["string", "null"]},
+        "state": {"enum": ["known", "unmetered"]},
+        "window": {"type": ["string", "null"]},
+        "from_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "to_percent": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "delta_points": {"type": ["number", "null"]},
+        "from_checked_at": {"$ref": "#/$defs/utc_or_null"},
+        "to_checked_at": {"$ref": "#/$defs/utc_or_null"},
+        "scope": {"const": "account"},
+        "reason": {"enum": [null, "no_history", "no_reading_before_start", "no_reading_after_start", "window_reset", "lane_unavailable"]}
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": ["schema", "kind", "as_of", "repository", "spec", "coverage", "window", "agents", "tickets", "quota", "proof"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "openwiz.receipt.v1"},
+        "kind": {"const": "receipt"},
+        "as_of": {"$ref": "#/$defs/utc"},
+        "repository": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"},
+        "spec": {"$ref": "#/$defs/number"},
+        "coverage": {"$ref": "#/$defs/coverage"},
+        "window": {
+          "type": "object",
+          "required": ["started_at", "last_record_at", "open"],
+          "additionalProperties": false,
+          "properties": {
+            "started_at": {"$ref": "#/$defs/utc_or_null"},
+            "last_record_at": {"$ref": "#/$defs/utc_or_null"},
+            "open": {"type": "boolean"}
+          }
+        },
+        "agents": {"type": "array", "items": {"$ref": "#/$defs/agent"}},
+        "tickets": {"type": "array", "items": {"$ref": "#/$defs/ticket"}},
+        "quota": {"type": "array", "items": {"$ref": "#/$defs/lane"}},
+        "proof": {
+          "type": "object",
+          "required": ["duplicate_starts", "unapproved_agents", "caught_before_merge", "left_running", "refused_starts", "orchestration_wakes"],
+          "additionalProperties": false,
+          "properties": {
+            "duplicate_starts": {"$ref": "#/$defs/metric"},
+            "unapproved_agents": {"$ref": "#/$defs/metric"},
+            "caught_before_merge": {"$ref": "#/$defs/metric"},
+            "left_running": {"$ref": "#/$defs/metric"},
+            "refused_starts": {"$ref": "#/$defs/metric"},
+            "orchestration_wakes": {"$ref": "#/$defs/metric"}
+          }
+        }
+      }
+    }
+  }
+}
