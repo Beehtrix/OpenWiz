@@ -8,7 +8,7 @@ use openwiz_adapter_github::allowlist::Invocation;
 use openwiz_adapter_github::tick::{Comment, TickReads, document};
 use openwiz_adapter_github::tickets::{TESTED_VERSION, Tickets};
 use openwiz_core::fleet::model::{
-    Number, PullRequest, ReadKind, SourceName, State, TicketState, View,
+    ListOutcome, Number, PullRequest, ReadKind, SourceName, State, TicketState, View,
 };
 use openwiz_core::fleet::receipt::{
     self, Agent, Approved, Input, Metric, Outcome, Receipt, Record, Role, TicketInput,
@@ -232,6 +232,10 @@ pub fn run_with(
         spec,
         approved,
         tickets,
+        ticket_list_partial: envelope.reads.iter().any(|read| {
+            matches!(&read.kind, ReadKind::SubIssues { spec: s, outcome }
+                if *s == spec && !matches!(outcome, ListOutcome::Complete { .. }))
+        }),
         gaps: gaps
             .iter()
             .map(|gap| gap.chars().take(300).collect())

@@ -61,7 +61,7 @@ with role and state `unknown` and no harness, model or times beyond its start.
 
 | Field | Meaning |
 | --- | --- |
-| `ticket`, `pull_request` | The ticket the agent worked on, and its pull request if it has one |
+| `ticket`, `pull_request` | The ticket the agent worked on, and its pull request: the one its note's `pr` links in this repository, else the ticket's own; null for a link to another repository or a ticket with no pull request |
 | `role` | `builder`, `reviewer` or `unknown` |
 | `purpose` | A fixed phrase from the role and numbers, such as `build #413` |
 | `harness`, `model`, `skills` | Copied from the note as the agent wrote them |
@@ -77,7 +77,9 @@ A builder's outcome is `stopped` when its note says so, otherwise its ticket's:
 comes from the pull request's verdicts: `approved`, `caught` (changes asked at
 one commit, a later commit approved), `changes_requested`, `given_up`,
 `reviewing`, or `stopped` when its note stopped before any verdict. `unknown`
-means the records that decide it were not read.
+means the records that decide it were not read. An agent whose note links a
+pull request other than its ticket's own is `stopped` when its note says so and
+`unknown` otherwise: the ticket's records do not decide that pull request.
 
 ### Spend
 
@@ -88,10 +90,13 @@ means the records that decide it were not read.
 | `metered` | The figure from the cost record | null |
 | `unmetered` | null | Why there is no figure |
 
-`tokens` is always null: no record carries a token count, so this version
-shows none. A ticket's cost is the total of its newest cost record. An agent's
-spend is that record's figure for its role, and only when exactly one agent of
-that role worked the ticket; one figure is never split across several agents.
+`tokens` is always null: this version shows no token count, even when a cost
+record carries one. A ticket's cost is the total of its newest cost record,
+grouped figures (`1,234.50 credits`) included. An agent's spend is that
+record's figure for its role, and only when every record of the ticket and its
+pull request was read and exactly one agent of that role worked the ticket;
+one figure is never split across several agents. An agent whose note links
+another pull request takes no figure from the ticket's cost record.
 A record that says `unknown`, a record that cannot be read, a merged ticket
 with no cost record, a ticket not merged yet and a ticket whose records were
 not read are each `unmetered` with that reason. Totals add metered tickets
@@ -102,7 +107,9 @@ only and say how many were left out.
 Each line is `{"state","value","known_count","total_count","reason"}`.
 `known` carries a `value` and a null `reason`; `unknown` carries a null `value`
 and its `reason`. `known_count` of `total_count` is how many of the things the
-line depends on were read. A line is `known` only when all of them were.
+line depends on were read. A line is `known` only when all of them were. When
+the spec's ticket list itself was read only in part, every counted line below
+is `unknown` with the reason `the spec's ticket list was read only in part`.
 
 | Line | Counts | Depends on |
 | --- | --- | --- |

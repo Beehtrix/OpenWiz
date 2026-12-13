@@ -50,8 +50,13 @@ pub struct Input {
     pub spec: Number,
     pub approved: Approved,
     pub tickets: Vec<TicketInput>,
+    pub ticket_list_partial: bool,
     pub gaps: Vec<String>,
 }
+
+pub const TICKET_LIST_PARTIAL: &str = "the spec's ticket list was read only in part";
+const ROLE_SHARED: &str =
+    "not every record of its ticket was read, so another agent may share this role's cost";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -117,6 +122,8 @@ pub struct Agent {
     pub spend: Spend,
     #[serde(skip)]
     pub stopped_why: Option<String>,
+    #[serde(skip)]
+    pub elsewhere: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -220,6 +227,7 @@ struct Note<'a> {
     model: &'a str,
     skills: Vec<String>,
     time: u64,
+    pr: Option<&'a str>,
 }
 
 fn note(body: &str) -> Option<Note<'_>> {
@@ -240,7 +248,7 @@ fn note(body: &str) -> Option<Note<'_>> {
     if keys.any(|(_, required)| *required) {
         return None;
     }
-    let [agent, state, harness, model, skills, _, time, ..] = found;
+    let [agent, state, harness, model, skills, _, time, pr, _] = found;
     let (state, why) = match state.split_once(" (") {
         Some(("stopped", why)) => ("stopped", Some(why.strip_suffix(')')?)),
         Some(_) => return None,
@@ -274,11 +282,20 @@ fn note(body: &str) -> Option<Note<'_>> {
         harness,
         model,
         skills: listed.into_iter().map(str::to_owned).collect(),
+        pr: (!pr.is_empty()).then_some(pr),
         time: shaped
             .then(|| crate::usage::parse_utc(time).ok())
             .flatten()
             .and_then(|t| u64::try_from(t).ok())?,
     })
+}
+
+fn pull_of(link: &str, repository: &str) -> Option<Number> {
+    let (name, number) = link
+        .strip_prefix("https://github.com/")?
+        .split_once("/pull/")?;
+    let number = digits(number).then(|| number.parse().ok()).flatten()?;
+    name.eq_ignore_ascii_case(repository).then_some(number)
 }
 
 fn digits(text: &str) -> bool {
@@ -335,15 +352,20 @@ fn cost(records: &[Record]) -> Option<Cost> {
         let (ticket, rest) = rest.split_once(" cost ")?;
         let tail = pull(rest).filter(|_| digits(ticket))?;
         let (roles, total) = tail.strip_prefix(": ")?.rsplit_once("; total ")?;
-        let word = total.split([',', ' ']).next()?;
-        let total = match word {
-            "unknown" => Err("the cost record says unknown".to_owned()),
-            _ if total[word.len()..].starts_with(" credits") => Ok(amount(word)?),
-            _ => return None,
+        let total = if total.split([',', ' ']).next() == Some("unknown") {
+            Err("the cost record says unknown".to_owned())
+        } else {
+            let (figure, rest) = total.split_once(" credits")?;
+            if !rest.is_empty() && !rest.starts_with(", ") {
+                return None;
+            }
+            Ok(amount(figure)?)
         };
         let role = |name: &str| {
             let figure = roles.split("; ").find_map(|r| r.strip_prefix(name))?;
-            amount(figure.strip_suffix(" credits, unknown tokens")?)
+            let (credits, tokens) = figure.split_once(" credits, ")?;
+            let tokens = tokens.strip_suffix(" tokens")?;
+            (tokens == "unknown" || amount(tokens).is_some()).then(|| amount(credits))?
         };
         Some(Cost {
             total,
@@ -431,12 +453,30 @@ pub fn project(input: &Input) -> Receipt {
             }
             let role = read.as_ref().map_or(Role::Unknown, |n| n.role);
             let stopped = read.as_ref().is_some_and(|n| n.state == "stopped");
+            let linked = read
+                .as_ref()
+                .and_then(|n| n.pr)
+                .map(|link| pull_of(link, &input.repository));
+            let pull_request = linked.unwrap_or(t.pull_request);
+            let elsewhere = match (linked, t.pull_request) {
+                (None, _) => None,
+                (Some(Some(p)), Some(own)) if p == own => None,
+                (Some(Some(p)), Some(own)) => Some(format!(
+                    "its status note names PR #{p}; the cost record covers PR #{own}"
+                )),
+                (Some(Some(p)), None) => Some(format!(
+                    "its status note names PR #{p}; the ticket has no pull request of its own"
+                )),
+                (Some(None), _) => {
+                    Some("its status note names a pull request in another repository".to_owned())
+                }
+            };
             let time = read.as_ref().map(|n| n.time);
             last = last.max(time);
             agents.push(Agent {
                 ticket: n,
                 role,
-                purpose: match (role, t.pull_request) {
+                purpose: match (role, pull_request) {
                     (Role::Reviewer, Some(p)) => format!("review PR #{p}"),
                     (Role::Reviewer, None) => format!("review #{n}"),
                     (Role::Builder, _) => format!("build #{n}"),
@@ -451,19 +491,23 @@ pub fn project(input: &Input) -> Receipt {
                 state: read.as_ref().map_or("unknown", |n| n.state).to_owned(),
                 outcome: match (role, t.outcome) {
                     (Role::Unknown, _) => Outcome::Unknown,
+                    _ if elsewhere.is_some() && stopped => Outcome::Stopped,
+                    _ if elsewhere.is_some() => Outcome::Unknown,
                     (Role::Reviewer, _) if stopped && seen.is_empty() => Outcome::Stopped,
                     (Role::Reviewer, _) => review,
                     (Role::Builder, _) if stopped => Outcome::Stopped,
                     (Role::Builder, Outcome::NotStarted) => Outcome::Building,
                     (Role::Builder, ticket) => ticket,
                 },
-                pull_request: t.pull_request,
+                pull_request,
                 spend: Spend::of(Err(String::new())),
                 stopped_why: read.as_ref().and_then(|n| n.why).map(str::to_owned),
+                elsewhere,
             });
         }
         let rows = &mut agents[from..];
         let of = |rows: &[Agent], role| rows.iter().filter(|a| a.role == role).count();
+        let here = |a: &Agent, role| a.role == role && a.elsewhere.is_none();
         let ended = |a: &Agent| matches!(a.state.as_str(), "done" | "stopped");
         let read = cost(own);
         let total = match (&read, t.outcome) {
@@ -473,13 +517,14 @@ pub fn project(input: &Input) -> Receipt {
             (None, _) => Err("not merged yet".to_owned()),
         };
         for role in [Role::Builder, Role::Reviewer, Role::Unknown] {
-            let several = of(rows, role);
+            let several = rows.iter().filter(|a| here(a, role)).count();
             let figure = read.as_ref().and_then(|c| match role {
                 Role::Builder => c.builder,
                 Role::Reviewer => c.reviewer,
                 Role::Unknown => None,
             });
             let spend = match (figure, &total) {
+                (Some(_), _) if both.is_none() => Err(ROLE_SHARED.to_owned()),
                 (Some(micros), _) if several == 1 => Ok(micros),
                 (Some(_), _) => Err(format!(
                     "the cost record has one figure for {several} agents"
@@ -488,7 +533,10 @@ pub fn project(input: &Input) -> Receipt {
                 (None, Err(why)) => Err(why.clone()),
             };
             for agent in rows.iter_mut().filter(|a| a.role == role) {
-                agent.spend = Spend::of(spend.clone());
+                agent.spend = Spend::of(match &agent.elsewhere {
+                    Some(why) => Err(why.clone()),
+                    None => spend.clone(),
+                });
             }
         }
         let rows = &agents[from..];
@@ -584,7 +632,7 @@ pub fn project(input: &Input) -> Receipt {
             },
         ),
     };
-    let proof = Proof {
+    let mut proof = Proof {
         duplicate_starts: Metric::of(
             duplicates.iter().map(|d| d.1).sum(),
             readable,
@@ -654,6 +702,21 @@ pub fn project(input: &Input) -> Receipt {
         ),
         orchestration_wakes: Metric::unknown(0, 0, WAKES_UNKNOWN.to_owned()),
     };
+    if input.ticket_list_partial {
+        for m in [
+            &mut proof.duplicate_starts,
+            &mut proof.unapproved_agents,
+            &mut proof.caught_before_merge,
+            &mut proof.left_running,
+            &mut proof.refused_starts,
+        ] {
+            *m = Metric {
+                known_count: m.known_count,
+                total_count: m.total_count,
+                ..Metric::unknown(0, 0, TICKET_LIST_PARTIAL.to_owned())
+            };
+        }
+    }
     Receipt {
         schema: "openwiz.receipt.v1",
         kind: "receipt",
