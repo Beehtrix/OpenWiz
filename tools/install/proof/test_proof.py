@@ -228,8 +228,10 @@ class Proof(unittest.TestCase):
                 run = self.run_tool()
                 self.assertEqual(run.returncode, 0, run.stderr)
                 full, redacted = self.cards()
+                self.assertIn(f'fleet merges: {count} ({reason})\n', full)
+                shown = reason.replace('docs/agents/fleet.md', 'the fleet settings')
+                self.assertIn(f'fleet merges: {count} ({shown})\n', redacted)
                 for card in (full, redacted):
-                    self.assertIn(f'fleet merges: {count} ({reason})\n', card)
                     self.assertNotRegex(card, r'fleet merges: 0\b')
                     self.assertIn('read: incomplete', card)
 
@@ -306,7 +308,7 @@ class Proof(unittest.TestCase):
         section = guide.split('\n## Check your first merge\n', 1)[1].split('\n## ', 1)[0]
         blocks = re.findall(r'```sh[^\n]*\n(.*?)```', section, re.S)
         self.assertEqual(len(blocks), 1)
-        self.assertNotIn('$openwiz', blocks[0])
+        self.assertNotRegex(blocks[0], r'\$openwiz\b')
         lines = blocks[0].strip().splitlines()
         self.assertEqual(lines[0], 'git clone --depth 1 https://github.com/openwizdev/OpenWiz "$openwiz_proof"')
         self.assertIn('python3 -I -B "$openwiz_proof"/tools/install/proof/proof.py --repo <owner>/<repo> '

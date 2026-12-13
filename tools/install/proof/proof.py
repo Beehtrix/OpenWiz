@@ -36,6 +36,20 @@ REASONS = {
     'ticket-comments': 'a ticket has more comments than one read',
     'authors': 'no record authors in docs/agents/fleet.md',
 }
+# The redacted card holds no path, so its reasons are path-free.
+REDACTED_REASONS = dict(REASONS, authors='no record authors in the fleet settings')
+# The status note's shape, as the agent status contract's reader takes it: each key once, these keys only.
+NOTE_KEYS = ('agent', 'state', 'harness', 'model', 'skills', 'step', 'time', 'pr', 'preview')
+NOTE_REQUIRED = NOTE_KEYS[:7]
+NOTE_LONGEST = {'harness': 60, 'model': 60}
+NOTE_STATE = re.compile(r'(working|asking|done|stopped)( \(([^()]{1,100})\))?')
+NOTE_SKILL = r'[a-z0-9]+(?:-[a-z0-9]+)*@[0-9]+\.[0-9]+\.[0-9]+'
+NOTE_SKILLS = re.compile(rf'{NOTE_SKILL}(?:, {NOTE_SKILL})*')
+NOTE_TIME = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
+NOTE_PR = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*')
+NOTE_PREVIEW = re.compile(r'https://(?![^/:]*\.(?:local|internal|lan|localhost)(?:[:/]|$))'
+                          r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:/[^\s"<>?#@\\]*)?')
+CONTROL = re.compile(r'[\x00-\x1f\x7f]')
 
 QUERY = '''query($owner: String!, $name: String!, $cursor: String, $settings: Boolean!) {
   repository(owner: $owner, name: $name) {
@@ -129,44 +143,99 @@ def record_authors(settings):
     return {login.lower() for login in LOGIN.findall(row.group(1))} if row else set()
 
 
+def obj(value):
+    return value if isinstance(value, dict) else {}
+
+
+def items(value):
+    return value if isinstance(value, list) else []
+
+
 def by(nodes, authors):
-    for node in nodes or []:
-        login = ((node or {}).get('author') or {}).get('login') or ''
-        if login.lower() in authors and isinstance(node.get('body'), str):
+    for node in items(nodes):
+        login = obj(obj(node).get('author')).get('login')
+        if isinstance(login, str) and login.lower() in authors and isinstance(node.get('body'), str):
             yield node
 
 
-def builder_note(body):
+def note_fields(body):
+    """A status note's fields, or None when the contract's reader would show it as unknown."""
     lines = body.replace('\r\n', '\n').split('\n')
-    return lines[0] == MARKER and 'agent: builder' in lines[1:]
+    if lines[0] != MARKER:
+        return None
+    fields = {}
+    for line in lines[1:]:
+        key, sep, value = line.partition(': ')
+        if not sep or key in fields or key not in NOTE_KEYS:
+            return None
+        if not value or CONTROL.search(value) or len(value) > NOTE_LONGEST.get(key, 300):
+            return None
+        fields[key] = value
+    if any(key not in fields for key in NOTE_REQUIRED):
+        return None
+    state = NOTE_STATE.fullmatch(fields['state'])
+    if fields['agent'] not in ('builder', 'reviewer', 'fleet') or not state or (
+            state.group(2) and not fields['state'].startswith('stopped')):
+        return None
+    if not NOTE_SKILLS.fullmatch(fields['skills']) or not NOTE_TIME.fullmatch(fields['time']):
+        return None
+    if 'pr' in fields and not NOTE_PR.fullmatch(fields['pr']):
+        return None
+    if 'preview' in fields and not NOTE_PREVIEW.fullmatch(fields['preview']):
+        return None
+    return fields
+
+
+def builder_note(body):
+    fields = note_fields(body)
+    return fields is not None and fields['agent'] == 'builder'
+
+
+def by_merge(stamp, merged):
+    at = when(stamp)
+    return at is not None and merged is not None and at <= merged
+
+
+def cut(connection):
+    connection = obj(connection)
+    total = connection.get('totalCount')
+    return isinstance(total, int) and total > len(items(connection.get('nodes')))
 
 
 def judge(pr, authors):
+    """(start, review, ticket, start exact, review exact) for a fleet merge, None otherwise; Cut when unknown.
+
+    Evidence counts only when it was there by the merge. The earliest review is exact only when every
+    comment was read (the read keeps the last 100), and the earliest start only when every ticket, and
+    every comment of a ticket without a note, was read."""
     head = pr.get('headRefOid') or ''
-    comments = pr.get('comments') or {}
-    approvals = [c.get('createdAt') or '' for c in by(comments.get('nodes'), authors)
-                 if (m := VERDICT.fullmatch(c['body'].split('\n', 1)[0].strip())) and m.group(1) == head]
-    if not approvals and (comments.get('totalCount') or 0) > len(comments.get('nodes') or []):
+    merged = when(pr.get('mergedAt'))
+    comments = obj(pr.get('comments'))
+    approvals = [c['createdAt'] for c in by(comments.get('nodes'), authors)
+                 if (m := VERDICT.fullmatch(c['body'].split('\n', 1)[0].strip())) and m.group(1) == head
+                 and by_merge(c.get('createdAt'), merged)]
+    if not approvals and cut(comments):
         raise Cut('pr-comments')
-    issues = pr.get('closingIssuesReferences') or {}
-    found, cut = None, False
-    for issue in issues.get('nodes') or []:
-        if not issue or not issue.get('parent'):
+    issues = obj(pr.get('closingIssuesReferences'))
+    found, unread = None, False
+    for issue in items(issues.get('nodes')):
+        if not obj(issue).get('parent'):
             continue
-        notes = issue.get('comments') or {}
-        starts = [c.get('createdAt') or '' for c in by(notes.get('nodes'), authors) if builder_note(c['body'])]
+        notes = obj(issue.get('comments'))
+        starts = [c['createdAt'] for c in by(notes.get('nodes'), authors)
+                  if builder_note(c['body']) and by_merge(c.get('createdAt'), merged)]
         if starts:
             if found is None or min(starts) < found[0]:
                 found = (min(starts), issue.get('number'))
-        elif (notes.get('totalCount') or 0) > len(notes.get('nodes') or []):
-            cut = True
-    if found is None and (issues.get('totalCount') or 0) > len(issues.get('nodes') or []):
+        elif cut(notes):
+            unread = True
+    if found is None and cut(issues):
         raise Cut('tickets')
-    if found is None and cut:
+    if found is None and unread:
         raise Cut('ticket-comments')
     if not approvals or found is None:
         return None
-    return found[0], min(approvals), found[1]
+    return found[0], min(approvals), found[1], not (unread or cut(issues)), not cut(comments)
 
 
 def collect(gh, repo, limit):
@@ -180,44 +249,52 @@ def collect(gh, repo, limit):
         except Stop as stop:
             if first:
                 raise
-            reasons.append(REASONS['budget'] if str(stop) == REASONS['budget'] else REASONS['page'])
+            reasons.append('budget' if str(stop) == REASONS['budget'] else 'page')
             break
+        pulls = repository.get('pullRequests') if isinstance(repository, dict) else None
+        readable = isinstance(pulls, dict) and isinstance(pulls.get('nodes'), list) and isinstance(
+            pulls.get('pageInfo'), dict)
         if first:
             if not isinstance(repository, dict):
                 raise Stop(f'cannot read {repo}')
             if repository.get('viewerPermission') not in PUSH:
                 raise Stop(f'the signed-in login cannot push to {repo}; counted nothing')
+            if not readable:
+                raise Stop(f'cannot read the merged pull requests of {repo}')
             authors = record_authors(repository.get('settings'))
             if not authors:
-                reasons.append(REASONS['authors'])
+                reasons.append('authors')
             first = False
-        pulls = repository.get('pullRequests') or {}
-        for pr in pulls.get('nodes') or []:
+        elif not readable:
+            reasons.append('page')
+            break
+        for pr in pulls['nodes']:
             if not isinstance(pr, dict) or pr.get('number') in seen:
                 continue
             if len(seen) >= limit:
-                reasons.append(REASONS['limit'])
+                reasons.append('limit')
                 break
             seen.add(pr.get('number'))
             if not authors:
                 continue
             try:
                 result = judge(pr, authors)
-            except Cut as cut:
-                reasons.append(REASONS[cut.args[0]])
+            except Cut as unknown:
+                reasons.append(unknown.args[0])
                 continue
             if result:
-                merges.append({'number': pr['number'], 'merged': pr.get('mergedAt') or '', 'start': result[0],
-                               'review': result[1], 'ticket': result[2]})
-        page = pulls.get('pageInfo') or {}
-        if REASONS['limit'] in reasons or not page.get('hasNextPage'):
+                merges.append({'number': pr['number'], 'merged': pr['mergedAt'], 'start': result[0],
+                               'review': result[1], 'ticket': result[2], 'start exact': result[3],
+                               'review exact': result[4], 'merged exact': True})
+        page = pulls['pageInfo']
+        if 'limit' in reasons or not page.get('hasNextPage'):
             break
         if len(seen) >= limit:
-            reasons.append(REASONS['limit'])
+            reasons.append('limit')
             break
         cursor = page.get('endCursor')
-        if not cursor:
-            reasons.append(REASONS['page'])
+        if not isinstance(cursor, str) or not cursor:
+            reasons.append('page')
             break
     return merges, len(seen), list(dict.fromkeys(reasons))
 
@@ -246,22 +323,32 @@ def strength(count):
     return 'strong' if count >= STRONG else 'started' if count >= STARTED else 'none'
 
 
-def cards(repo, state, merges, read, reasons):
-    count = len(merges)
-    why = f' ({"; ".join(reasons)})' if reasons else ''
+def tally(count, reasons, words):
+    why = f' ({"; ".join(words[key] for key in reasons)})' if reasons else ''
     if not reasons:
-        total, level = str(count), strength(count)
-    elif count:
-        total, level = f'at least {count}{why}', f'at least {strength(count)}'
-    else:
-        total, level = f'unknown{why}', 'unknown'
+        return str(count), strength(count)
+    if count:
+        return f'at least {count}{why}', f'at least {strength(count)}'
+    return f'unknown{why}', 'unknown'
+
+
+def cards(repo, state, merges, read, reasons):
+    """The full and redacted cards. A first event is exact only when the whole read was complete (an unread or
+    undecided pull request could hold an earlier one) and every counted merge's own value is exact; otherwise
+    the earliest one read is an upper bound, printed `at or before`, and its days are unknown."""
+    total, level = tally(len(merges), reasons, REASONS)
+    shown, _ = tally(len(merges), reasons, REDACTED_REASONS)
     status = f'{"incomplete" if reasons else "complete"} ({read} merged pull requests read)'
     install = install_time(state)
     first = {key: min(merges, key=lambda m: (m[key], m['number'])) if merges else None
              for key in ('start', 'review', 'merged')}
+    exact = {key: not reasons and all(m[f'{key} exact'] for m in merges) for key in first}
+
     def line(key, label):
-        return f'{first[key][key]} ({label}{first[key]["ticket" if key == "start" else "number"]})' if merges \
-            else 'unknown'
+        if not merges:
+            return 'unknown'
+        bound = '' if exact[key] else 'at or before '
+        return f'{bound}{first[key][key]} ({label}{first[key]["ticket" if key == "start" else "number"]})'
     full = [f'OpenWiz proof v1: {repo}',
             f'install: {install.strftime("%Y-%m-%d") if install else "unknown"}',
             f'first start: {line("start", "ticket #")}', f'first review: {line("review", "#")}',
@@ -269,9 +356,9 @@ def cards(repo, state, merges, read, reasons):
             f'strength: {level}',
             f'check it: gh pr view {first["merged"]["number"]} --repo {repo}' if merges
             else f'check it: gh pr list --repo {repo} --state merged']
-    merged = when(first['merged']['merged']) if merges else None
-    start = when(first['start']['start']) if merges else None
-    redacted = ['OpenWiz proof v1 (redacted)', f'fleet merges: {total}',
+    merged = when(first['merged']['merged']) if merges and exact['merged'] else None
+    start = when(first['start']['start']) if merges and exact['start'] else None
+    redacted = ['OpenWiz proof v1 (redacted)', f'fleet merges: {shown}',
                 f'read: {"incomplete" if reasons else "complete"}', f'strength: {level}',
                 f'days from install to first merge: {days(install, merged)}',
                 f'days from first start to first merge: {days(start, merged)}']
@@ -290,22 +377,42 @@ def owner_folder(state):
 
 
 def save(folder, files):
-    written = []
+    """Publish every card or none: each is staged, the saved ones are kept as hard links, and a failed rename
+    puts back the cards already replaced, so a failure leaves the previous set as it was."""
+    staged, kept, done = [], {}, []
     try:
         for name, text in files.items():
             temporary = folder / f'.{name}.{os.getpid()}.tmp'
             fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-            written.append((temporary, folder / name))
+            staged.append((temporary, folder / name))
             with os.fdopen(fd, 'w', encoding='utf-8') as handle:
                 handle.write(text)
                 handle.flush()
                 os.fsync(handle.fileno())
-        for temporary, final in written:
-            os.replace(temporary, final)
+        for _, final in staged:
+            try:
+                regular = stat.S_ISREG(final.lstat().st_mode)
+            except FileNotFoundError:
+                continue
+            if regular:
+                backup = folder / f'.{final.name}.{os.getpid()}.old'
+                os.link(final, backup, follow_symlinks=False)
+                kept[final] = backup
+        try:
+            for temporary, final in staged:
+                os.replace(temporary, final)
+                done.append(final)
+        except OSError:
+            for final in reversed(done):
+                if final in kept:
+                    os.replace(kept.pop(final), final)
+                else:
+                    final.unlink()
+            raise
     finally:
-        for temporary, _ in written:
-            if temporary.exists():
-                temporary.unlink()
+        for path in [temporary for temporary, _ in staged] + list(kept.values()):
+            if os.path.lexists(path):
+                path.unlink()
 
 
 def main(argv=None):

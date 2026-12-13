@@ -48,12 +48,19 @@ defines them.
 A merged pull request is a **fleet merge** when all four hold:
 
 1. It closes a ticket of a spec: an issue it closes has a parent issue.
-2. That ticket has a builder status note from a record author: a comment whose
-   first line is exactly `<!-- openwiz:status v1 -->` and which has the line
-   `agent: builder`.
-3. A record author posted a comment on the pull request whose first line is
-   `VERDICT: APPROVE at <commit>`, where `<commit>` is the full 40-character
-   head commit.
+2. That ticket has a builder status note from a record author, created no
+   later than the merge: a comment that reads as a whole note under the agent
+   status contract, with `agent: builder`. Its first line is exactly
+   `<!-- openwiz:status v1 -->`, then one `key: value` line per field, each key
+   once, only the contract's keys, every required field present and each value
+   in the contract's form. A note the contract's reader would show as unknown
+   (a missing or repeated field, an unknown key, another marker version) does
+   not count.
+3. A record author posted a comment on the pull request, created no later than
+   the merge, whose first line is `VERDICT: APPROVE at <commit>`, where
+   `<commit>` is the full 40-character head commit. A verdict or note dated
+   after the merge, or with no readable time, is not evidence the merge went
+   through the fleet.
 4. GitHub shows it merged at that head: it is in the merged list and its head
    commit is that `<commit>`.
 
@@ -64,12 +71,12 @@ The read is **incomplete** when any of these happens, each with its reason:
 | Reason | When |
 | --- | --- |
 | `the --limit was reached` | More merged pull requests remain past the limit |
-| `a later page could not be read` | A page after the first failed or timed out |
+| `a later page could not be read` | A page after the first failed, timed out, or came back without the repository or its page of merged pull requests |
 | `the time budget was spent` | The whole read took over 600 seconds (each call has 60) |
 | `a pull request has more comments than one read` | No counting verdict was found and comments were left unread |
 | `a pull request closes more tickets than one read` | No counting ticket was found and tickets were left unread |
 | `a ticket has more comments than one read` | No builder note was found and a ticket's comments were left unread |
-| `no record authors in docs/agents/fleet.md` | The file or its row is missing; nothing can count |
+| `no record authors in docs/agents/fleet.md` | The file or its row is missing; nothing can count. The redacted card says `no record authors in the fleet settings` |
 
 An incomplete read prints `at least <n>` when `n` fleet merges were found, and
 `unknown` when none were, always followed by the reasons in parentheses. It
@@ -94,6 +101,17 @@ check it: gh pr view <first merge's pr> --repo <owner>/<repo>
 With no fleet merge the three `first` lines are `unknown` and the last line is
 `check it: gh pr list --repo <owner>/<repo> --state merged`.
 
+A `first` time is printed bare only when the read can establish it: the whole
+read was complete (no reason above; pages are ordered by creation, not merge,
+so an unread or undecided pull request could hold an earlier event) and, for
+every counted merge, its own value was read in full. A counted pull request's
+earliest review is established only when all its comments were read (the read
+keeps the last 100), and its earliest start only when all the tickets it closes
+were read and every comment of a ticket without a note. Otherwise the line
+reads `at or before <time>`: the earliest one read, an upper bound. The count
+and the `first` lines are tracked apart, so a complete count can sit beside an
+`at or before` time.
+
 The **redacted card** is built only from closed lists and numbers. It holds no
 repository, login, pull request or issue number, title, date or path:
 
@@ -107,7 +125,8 @@ days from first start to first merge: <whole days or unknown>
 ```
 
 The count is a number, `at least <n>` or `unknown`, followed on an incomplete
-read by the reasons from the table above.
+read by the reasons from the table above, in their path-free redacted form. A
+`days` line is `unknown` when either end is unknown or only `at or before`.
 
 ## Strength
 
@@ -126,8 +145,11 @@ when it found none.
 
 Both cards are printed to standard output and saved as `card.txt` and
 `redacted.txt`, mode `0600`, in `<state>/setup/proof/`, mode `0700` (a looser
-existing folder is tightened). Each card is written to a temporary file and
-renamed into place, so a crash leaves the previous card whole. Other files in
+existing folder is tightened). The two cards are published as a pair:
+each is written to a temporary file, the saved cards are kept as hard links,
+and each temporary file is renamed into place; when a rename fails, the cards
+already replaced are put back from the kept links, so a failed save leaves the
+previous pair as it was. Other files in
 the folder are kept. A symlinked or non-folder `<state>`, `setup` or `proof`
 is refused. There is no report, counter, endpoint or automatic share: sharing
 a card is the owner's own copy and paste.
