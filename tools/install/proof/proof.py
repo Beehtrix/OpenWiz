@@ -366,7 +366,7 @@ def owner_folder(state):
 
 
 def save(folder, files):
-    staged, kept, done = [], {}, []
+    staged, kept, tried, committed = [], {}, 0, False
     try:
         for name, text in files.items():
             temporary = folder / f'.{name}.{os.getpid()}.tmp'
@@ -387,17 +387,23 @@ def save(folder, files):
                 kept[final] = backup
         try:
             for temporary, final in staged:
+                tried += 1
                 os.replace(temporary, final)
-                done.append(final)
-        except OSError:
-            for final in reversed(done):
-                if final in kept:
-                    os.replace(kept.pop(final), final)
-                else:
-                    final.unlink()
+            committed = True
+        except BaseException:
+            while tried:
+                temporary, final = staged[tried - 1]
+                if not os.path.lexists(temporary):
+                    if final in kept:
+                        os.replace(kept.pop(final), final)
+                    else:
+                        final.unlink()
+                tried -= 1
             raise
     finally:
-        for path in [temporary for temporary, _ in staged] + list(kept.values()):
+        moved = {final for temporary, final in staged if not os.path.lexists(temporary)}
+        for path in [temporary for temporary, _ in staged] + [
+                backup for final, backup in kept.items() if committed or final not in moved]:
             if os.path.lexists(path):
                 path.unlink()
 
