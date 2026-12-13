@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+import contextlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+TOOL = HERE / 'proof.py'
+REPO = 'example-owner/site'
+BOT = 'fleet-bot'
+FLEET_MD = ('# Fleet\n\n## GitHub identity\n\n| Setting | Value |\n| --- | --- |\n'
+            '| Record authors | `fleet-bot`, `example-owner` |\n')
+NOTE = '<!-- openwiz:status v1 -->\nagent: builder\nstate: done\nstep: opened the pull request'
+TITLES = ('Add the pantry export', 'Refuse a full disk', 'Show the recipe count', 'Fix a typo by hand')
+
+
+def sha(n):
+    return f'{n:040x}'
+
+
+def comment(login, body, at):
+    return {'author': {'login': login}, 'body': body, 'createdAt': at}
+
+
+def fleet_pr(number, day, **change):
+    ticket = number - 50
+    head = sha(number)
+    pr = {
+        'number': number, 'title': TITLES[number - 101], 'mergedAt': f'2030-01-{day:02d}T12:00:00Z',
+        'headRefOid': head,
+        'comments': {'totalCount': 1, 'nodes': [
+            comment(BOT, f'VERDICT: APPROVE at {head}\n\nFull review.', f'2030-01-{day:02d}T11:00:00Z')]},
+        'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+            'number': ticket, 'parent': {'number': 40},
+            'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, NOTE, f'2030-01-{day:02d}T09:00:00Z')]}}]},
+    }
+    for key, value in change.items():
+        pr[key] = value
+    return pr
+
+
+def hand_made():
+    return {'number': 104, 'title': TITLES[3], 'mergedAt': '2030-01-09T12:00:00Z', 'headRefOid': sha(104),
+            'comments': {'totalCount': 0, 'nodes': []},
+            'closingIssuesReferences': {'totalCount': 0, 'nodes': []}}
+
+
+def page(nodes, permission='ADMIN', more=False, cursor=None, fleet_md=FLEET_MD):
+    repository = {'viewerPermission': permission,
+                  'pullRequests': {'pageInfo': {'hasNextPage': more, 'endCursor': cursor}, 'nodes': nodes}}
+    repository['settings'] = None if fleet_md is None else {'text': fleet_md}
+    return {'data': {'repository': repository}}
+
+
+FAKE_GH = r'''
+import json, os, sys, time
+here = os.environ['FAKE_GH_DIR']
+with open(os.path.join(here, 'log.jsonl'), 'a') as log:
+    log.write(json.dumps(sys.argv[1:]) + '\n')
+cursor = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('cursor=')), '')
+name = 'page-' + (cursor or 'first')
+if os.path.exists(os.path.join(here, name + '.sleep')):
+    time.sleep(5)
+if os.path.exists(os.path.join(here, name + '.fail')):
+    sys.stderr.write('HTTP 502: synthetic failure\n')
+    sys.exit(1)
+with open(os.path.join(here, name + '.json')) as f:
+    sys.stdout.write(f.read())
+'''
+
+
+class Proof(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix='proof-test-'))
+        self.fake = self.tmp / 'fake'
+        self.fake.mkdir()
+        gh = self.fake / 'gh'
+        gh.write_text(f'#!{sys.executable}\n{FAKE_GH}', encoding='utf-8')
+        gh.chmod(0o755)
+        self.state = self.tmp / 'state'
+        (self.state / 'setup').mkdir(parents=True)
+        os.utime(self._touch(self.state / 'setup' / 'setup.json'), (1893456000, 1893456000))
+
+    def tearDown(self):
+        subprocess.run(['rm', '-rf', str(self.tmp)], check=False)
+
+    def _touch(self, path):
+        path.write_text('{}', encoding='utf-8')
+        return path
+
+    def pages(self, *pages):
+        for index, body in enumerate(pages):
+            name = 'first' if index == 0 else f'c{index}'
+            (self.fake / f'page-{name}.json').write_text(json.dumps(body), encoding='utf-8')
+
+    def run_tool(self, *args, repo=REPO):
+        env = dict(os.environ, PATH=f'{self.fake}:/usr/bin:/bin', FAKE_GH_DIR=str(self.fake))
+        env.pop('OPENWIZ_STATE_DIR', None)
+        command = [sys.executable, '-I', '-B', str(TOOL), '--repo', repo, '--state-dir', str(self.state), *args]
+        return subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+
+    def calls(self):
+        log = self.fake / 'log.jsonl'
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def cards(self):
+        folder = self.state / 'setup' / 'proof'
+        return (folder / 'card.txt').read_text(), (folder / 'redacted.txt').read_text()
+
+    def standard(self):
+        self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5)], more=True, cursor='c1'),
+                   page([fleet_pr(103, 7), hand_made()]))
+
+    def test_three_fleet_merges_and_one_hand_made(self):
+        self.standard()
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        full, redacted = self.cards()
+        self.assertIn(full, run.stdout)
+        self.assertIn(redacted, run.stdout)
+        for line in ('fleet merges: 3', 'read: complete (4 merged pull requests read)',
+                     'install: 2030-01-01', 'first start: 2030-01-03T09:00:00Z (ticket #51)',
+                     'first review: 2030-01-03T11:00:00Z (#101)', 'first merge: 2030-01-03T12:00:00Z (#101)',
+                     'strength: started', f'check it: gh pr view 101 --repo {REPO}'):
+            self.assertIn(line + '\n', full)
+        self.assertNotIn('#104', full)
+        self.assertIn('fleet merges: 3\n', redacted)
+        self.assertIn('days from install to first merge: 2\n', redacted)
+
+    def test_only_one_read_only_graphql_request_shape(self):
+        self.standard()
+        self.assertEqual(self.run_tool().returncode, 0)
+        calls = self.calls()
+        self.assertEqual(len(calls), 2)
+        queries = set()
+        for argv in calls:
+            self.assertEqual(argv[:2], ['api', 'graphql'])
+            queries.add(next(a for a in argv if a.startswith('query=')))
+        self.assertEqual(len(queries), 1)
+        query = queries.pop()
+        self.assertNotIn('mutation', query)
+        self.assertIn('pullRequests(states: MERGED, first: 25, after: $cursor, '
+                      'orderBy: {field: CREATED_AT, direction: ASC})', query)
+        self.assertIn('cursor=c1', calls[1])
+        self.assertIn(f'owner={REPO.split("/")[0]}', calls[0])
+
+    def test_each_of_the_four_rules_is_required(self):
+        head = sha(103)
+        misses = {
+            'no spec parent': {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                'number': 53, 'parent': None, 'comments': {'totalCount': 1, 'nodes': [
+                    comment(BOT, NOTE, '2030-01-07T09:00:00Z')]}}]}},
+            'note by someone else': {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                    comment('passer-by', NOTE, '2030-01-07T09:00:00Z')]}}]}},
+            'reviewer note only': {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                    comment(BOT, NOTE.replace('builder', 'reviewer'), '2030-01-07T09:00:00Z')]}}]}},
+            'verdict by someone else': {'comments': {'totalCount': 1, 'nodes': [
+                comment('passer-by', f'VERDICT: APPROVE at {head}', '2030-01-07T11:00:00Z')]}},
+            'verdict changes': {'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, f'VERDICT: CHANGES at {head}', '2030-01-07T11:00:00Z')]}},
+            'verdict at an older head': {'headRefOid': sha(999)},
+            'verdict at a short head': {'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, f'VERDICT: APPROVE at {head[:12]}', '2030-01-07T11:00:00Z')]}},
+        }
+        for name, change in misses.items():
+            with self.subTest(name):
+                self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **change)]))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn('fleet merges: 2\n', self.cards()[0])
+
+    def test_duplicates_count_once(self):
+        twice = fleet_pr(101, 3)
+        twice['comments']['nodes'] *= 2
+        twice['closingIssuesReferences']['nodes'] *= 2
+        self.pages(page([twice, fleet_pr(102, 5)], more=True, cursor='c1'), page([fleet_pr(101, 3)]))
+        run = self.run_tool()
+        self.assertIn('fleet merges: 2\n', run.stdout)
+        self.assertIn('read: complete (2 merged pull requests read)', run.stdout)
+
+    def test_not_the_users_repository_counts_nothing(self):
+        for permission in ('READ', 'TRIAGE', None):
+            with self.subTest(permission):
+                self.pages(page([fleet_pr(101, 3)], permission=permission))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 1)
+                self.assertIn('cannot push', run.stderr)
+                self.assertNotIn('fleet merges', run.stdout)
+                self.assertFalse((self.state / 'setup' / 'proof').exists())
+        self.pages({'data': {'repository': None}})
+        self.assertEqual(self.run_tool().returncode, 1)
+
+    def test_incomplete_read_is_never_zero(self):
+        cases = {
+            'later page failed': ([page([fleet_pr(101, 3), fleet_pr(102, 5)], more=True, cursor='c1')],
+                                  'page-c1.fail', 'at least 2', 'a later page could not be read'),
+            'none counted yet': ([page([hand_made()], more=True, cursor='c1')], 'page-c1.fail',
+                                 'unknown', 'a later page could not be read'),
+            'comments cut': ([page([fleet_pr(101, 3, comments={'totalCount': 101, 'nodes': []})])], None,
+                             'unknown', 'a pull request has more comments than one read'),
+            'tickets cut': ([page([fleet_pr(101, 3, closingIssuesReferences={'totalCount': 11, 'nodes': []})])],
+                            None, 'unknown', 'a pull request closes more tickets than one read'),
+            'no record authors': ([page([fleet_pr(101, 3)], fleet_md=None)], None, 'unknown',
+                                  'no record authors in docs/agents/fleet.md'),
+        }
+        for name, (pages, fail, count, reason) in cases.items():
+            with self.subTest(name):
+                for old in self.fake.glob('page-*'):
+                    old.unlink()
+                self.pages(*pages)
+                if fail:
+                    (self.fake / fail).touch()
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                full, redacted = self.cards()
+                for card in (full, redacted):
+                    self.assertIn(f'fleet merges: {count} ({reason})\n', card)
+                    self.assertNotRegex(card, r'fleet merges: 0\b')
+                    self.assertIn('read: incomplete', card)
+
+    def test_complete_read_of_no_fleet_merges_prints_zero(self):
+        self.pages(page([hand_made()]))
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0)
+        self.assertIn('fleet merges: 0\n', run.stdout)
+        self.assertIn('strength: none\n', run.stdout)
+        self.pages(page([]))
+        self.assertIn('fleet merges: 0\n', self.run_tool().stdout)
+
+    def test_limit_reads_only_the_oldest(self):
+        self.standard()
+        run = self.run_tool('--limit', '1')
+        self.assertEqual(run.returncode, 0)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertIn('fleet merges: at least 1 (the --limit was reached)\n', run.stdout)
+        self.assertIn('read: incomplete (1 merged pull requests read)', run.stdout)
+
+    def test_redacted_card_holds_nothing_identifying(self):
+        self.standard()
+        self.run_tool()
+        redacted = self.cards()[1]
+        forbidden = [REPO, 'example-owner', 'site', BOT, *TITLES, '/', str(self.state), '#', 'gh ']
+        forbidden += [str(n) for n in (40, 51, 52, 53, 101, 102, 103, 104)]
+        for word in forbidden:
+            self.assertNotIn(word, redacted)
+        allowed = {'OpenWiz proof v1 (redacted)', 'fleet merges', 'read', 'strength',
+                   'days from install to first merge', 'days from first start to first merge'}
+        for line in redacted.splitlines():
+            key, _, value = line.partition(': ')
+            self.assertIn(key, allowed)
+            self.assertRegex(value, r'^([0-9]+|at least [0-9]+|unknown|complete|incomplete|none|started|strong'
+                             r'|at least started|at least strong)?( \([a-z -]+\))?$')
+
+    def test_cards_are_owner_only_and_nothing_is_sent(self):
+        self.standard()
+        self.run_tool()
+        folder = self.state / 'setup' / 'proof'
+        self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
+        for name in ('card.txt', 'redacted.txt'):
+            self.assertEqual(stat.S_IMODE((folder / name).stat().st_mode), 0o600)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'redacted.txt'])
+        source = TOOL.read_text()
+        for word in ('urllib', 'http.client', 'socket', 'requests', "'gh', 'pr'", "'gh', 'issue'"):
+            self.assertNotIn(word, source)
+        self.assertEqual(source.count("['gh', 'api', 'graphql'"), 1)
+
+    def test_failed_read_keeps_existing_cards_and_other_files(self):
+        self.standard()
+        self.assertEqual(self.run_tool().returncode, 0)
+        folder = self.state / 'setup' / 'proof'
+        before = self.cards()
+        (folder / 'notes.txt').write_text('mine', encoding='utf-8')
+        folder.chmod(0o755)
+        (self.fake / 'page-first.fail').touch()
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn('read failed', run.stderr)
+        self.assertIn('kept', run.stderr)
+        self.assertEqual(self.cards(), before)
+        (self.fake / 'page-first.fail').unlink()
+        self.pages(page([fleet_pr(101, 3)]))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 1\n', self.cards()[0])
+        self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
+        self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
+        self.assertEqual([p.name for p in folder.iterdir() if p.name.startswith('.')], [])
+
+    def test_symlinked_proof_folder_is_refused(self):
+        self.standard()
+        elsewhere = self.tmp / 'elsewhere'
+        elsewhere.mkdir()
+        (self.state / 'setup' / 'proof').symlink_to(elsewhere)
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_bad_arguments_exit_2_before_any_request(self):
+        for args in (['--repo', '-x/site'], ['--repo', 'example-owner'], ['--repo', 'a/b/c'],
+                     ['--repo', 'example-owner/site; rm -rf /'], ['--limit', '0'], ['--limit', 'many']):
+            with self.subTest(args):
+                env = dict(os.environ, PATH=f'{self.fake}:/usr/bin:/bin', FAKE_GH_DIR=str(self.fake))
+                base = {'--repo': REPO, '--state-dir': str(self.state)}
+                base.update(dict(zip(args[::2], args[1::2])))
+                command = [sys.executable, '-I', '-B', str(TOOL), *sum(map(list, base.items()), [])]
+                run = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 2, run.stderr)
+        env = dict(os.environ, PATH=f'{self.fake}:/usr/bin:/bin', FAKE_GH_DIR=str(self.fake))
+        env.pop('OPENWIZ_STATE_DIR', None)
+        for state in ([], ['--state-dir', 'relative/state']):
+            run = subprocess.run([sys.executable, '-I', '-B', str(TOOL), '--repo', REPO, *state], env=env,
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(run.returncode, 2)
+        self.assertEqual(self.calls(), [])
+
+    def test_state_dir_from_the_environment(self):
+        self.standard()
+        env = dict(os.environ, PATH=f'{self.fake}:/usr/bin:/bin', FAKE_GH_DIR=str(self.fake),
+                   OPENWIZ_STATE_DIR=str(self.state))
+        run = subprocess.run([sys.executable, '-I', '-B', str(TOOL), '--repo', REPO], env=env,
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue((self.state / 'setup' / 'proof' / 'card.txt').exists())
+
+    def test_missing_gh_and_timeouts(self):
+        env = dict(os.environ, PATH='/nonexistent', FAKE_GH_DIR=str(self.fake))
+        run = subprocess.run([sys.executable, '-I', '-B', str(TOOL), '--repo', REPO, '--state-dir',
+                              str(self.state)], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn('gh', run.stderr)
+        spec = importlib.util.spec_from_file_location('proof_under_test', TOOL)
+        proof = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proof)
+        self.pages(page([fleet_pr(101, 3)], more=True, cursor='c1'), page([fleet_pr(102, 5)]))
+        (self.fake / 'page-c1.sleep').touch()
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(proof, 'CALL_SECONDS', 1), \
+                mock.patch.dict(os.environ, {'PATH': f'{self.fake}:/usr/bin:/bin', 'FAKE_GH_DIR': str(self.fake)}), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = proof.main(['--repo', REPO, '--state-dir', str(self.state)])
+        self.assertEqual(code, 0)
+        self.assertIn('fleet merges: at least 1 (a later page could not be read)', out.getvalue())
+        (self.fake / 'page-first.sleep').touch()
+        with mock.patch.object(proof, 'CALL_SECONDS', 1), \
+                mock.patch.dict(os.environ, {'PATH': f'{self.fake}:/usr/bin:/bin', 'FAKE_GH_DIR': str(self.fake)}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(proof.main(['--repo', REPO, '--state-dir', str(self.state)]), 1)
+        self.assertRegex(err.getvalue(), re.compile('timed out'))
+
+
+if __name__ == '__main__':
+    unittest.main()
