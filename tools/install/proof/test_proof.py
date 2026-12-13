@@ -19,7 +19,9 @@ REPO = 'example-owner/site'
 BOT = 'fleet-bot'
 FLEET_MD = ('# Fleet\n\n## GitHub identity\n\n| Setting | Value |\n| --- | --- |\n'
             '| Record authors | `fleet-bot`, `example-owner` |\n')
-NOTE = '<!-- openwiz:status v1 -->\nagent: builder\nstate: done\nstep: opened the pull request'
+NOTE = ('<!-- openwiz:status v1 -->\nagent: builder\nstate: done\nharness: Claude Code\nmodel: Opus 5.5 Medium\n'
+        'skills: build-ticket@0.3.0\nstep: opened the pull request\ntime: 2030-01-01T08:00:00Z\n'
+        'pr: https://github.com/example-owner/site/pull/101')
 TITLES = ('Add the pantry export', 'Refuse a full disk', 'Show the recipe count', 'Fix a typo by hand')
 
 
@@ -297,6 +299,193 @@ class Proof(unittest.TestCase):
         self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
         self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
         self.assertEqual([p.name for p in folder.iterdir() if p.name.startswith('.')], [])
+
+    def test_install_guide_runs_the_proof_from_a_clone_that_has_it(self):
+        # R1: the install steps' $openwiz is a release-tag clone, and tags up to v0.1.2 have no proof tool.
+        guide = (HERE.parents[2] / 'docs' / 'install.md').read_text(encoding='utf-8')
+        section = guide.split('\n## Check your first merge\n', 1)[1].split('\n## ', 1)[0]
+        blocks = re.findall(r'```sh[^\n]*\n(.*?)```', section, re.S)
+        self.assertEqual(len(blocks), 1)
+        self.assertNotIn('$openwiz', blocks[0])
+        lines = blocks[0].strip().splitlines()
+        self.assertEqual(lines[0], 'git clone --depth 1 https://github.com/openwizdev/OpenWiz "$openwiz_proof"')
+        self.assertIn('python3 -I -B "$openwiz_proof"/tools/install/proof/proof.py --repo <owner>/<repo> '
+                      '--state-dir <state>', lines[-1])
+
+    def test_first_events_the_read_cannot_establish_are_qualified(self):
+        # R2: one visible approval confirms the count, not the earliest review.
+        visible = fleet_pr(101, 3)
+        visible['comments']['totalCount'] = 150
+        self.pages(page([visible]))
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        full, redacted = self.cards()
+        self.assertIn('read: complete (1 merged pull requests read)\n', full)
+        self.assertIn('first review: at or before 2030-01-03T11:00:00Z (#101)\n', full)
+        self.assertIn('first merge: 2030-01-03T12:00:00Z (#101)\n', full)
+        self.assertIn('first start: 2030-01-03T09:00:00Z (ticket #51)\n', full)
+        # Truncated tickets: an unread ticket could hold an earlier builder note.
+        tickets = fleet_pr(101, 3)
+        tickets['closingIssuesReferences']['totalCount'] = 12
+        self.pages(page([tickets]))
+        self.assertEqual(self.run_tool().returncode, 0)
+        full, redacted = self.cards()
+        self.assertIn('first start: at or before 2030-01-03T09:00:00Z (ticket #51)\n', full)
+        self.assertIn('days from first start to first merge: unknown\n', redacted)
+        self.assertIn('days from install to first merge: 2\n', redacted)
+        # A limited read: pages are ordered by creation, so an unread pull request may have merged first.
+        self.standard()
+        run = self.run_tool('--limit', '1')
+        full, redacted = self.cards()
+        for key, value in (('start', '2030-01-03T09:00:00Z (ticket #51)'), ('review', '2030-01-03T11:00:00Z (#101)'),
+                           ('merge', '2030-01-03T12:00:00Z (#101)')):
+            self.assertIn(f'first {key}: at or before {value}\n', full)
+        self.assertIn('days from install to first merge: unknown\n', redacted)
+        self.assertIn('days from first start to first merge: unknown\n', redacted)
+        # A complete read keeps exact, unqualified first events.
+        self.standard()
+        self.run_tool()
+        self.assertNotIn('at or before', self.cards()[0])
+
+    def test_evidence_posted_after_the_merge_does_not_count(self):
+        # R4: a verdict (or builder note) dated after the merge is not the review the merge went through.
+        head = sha(103)
+        late = {
+            'verdict after merge': {'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, f'VERDICT: APPROVE at {head}', '2030-01-08T12:00:00Z')]}},
+            'verdict one second after merge': {'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, f'VERDICT: APPROVE at {head}', '2030-01-07T12:00:01Z')]}},
+            'builder note after merge': {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                    comment(BOT, NOTE, '2030-01-08T09:00:00Z')]}}]}},
+            'verdict without a time': {'comments': {'totalCount': 1, 'nodes': [
+                {'author': {'login': BOT}, 'body': f'VERDICT: APPROVE at {head}'}]}},
+        }
+        for name, change in late.items():
+            with self.subTest(name):
+                self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **change)]))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                full = self.cards()[0]
+                self.assertIn('fleet merges: 2\n', full)
+                self.assertNotIn('2030-01-08', full)
+        on_time = {'comments': {'totalCount': 1, 'nodes': [
+            comment(BOT, f'VERDICT: APPROVE at {head}', '2030-01-07T12:00:00Z')]}}
+        self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **on_time)]))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 3\n', self.cards()[0])
+
+    def test_redacted_card_is_path_free_on_incomplete_reads(self):
+        # R5: the missing-settings reason names a path; the redacted card must not.
+        self.pages(page([fleet_pr(101, 3)], fleet_md=None))
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        full, redacted = self.cards()
+        self.assertIn('fleet merges: unknown (no record authors in docs/agents/fleet.md)\n', full)
+        self.assertIn('fleet merges: unknown (no record authors in the fleet settings)\n', redacted)
+        self.assertNotIn('/', redacted)
+        self.assertNotIn('.md', redacted)
+        self.assertIn(redacted, run.stdout)
+
+    def test_unavailable_later_page_is_an_incomplete_read(self):
+        # R6: GitHub can stop returning the repository, or the page envelope, on a later page.
+        later = {
+            'null repository': {'data': {'repository': None}},
+            'no pull requests object': {'data': {'repository': {'viewerPermission': 'ADMIN', 'pullRequests': None}}},
+            'pull requests not an object': {'data': {'repository': {'viewerPermission': 'ADMIN', 'pullRequests': []}}},
+            'nodes not a list': {'data': {'repository': {'viewerPermission': 'ADMIN', 'pullRequests': {
+                'pageInfo': {'hasNextPage': False}, 'nodes': {'number': 1}}}}},
+        }
+        for name, body in later.items():
+            with self.subTest(name):
+                self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5)], more=True, cursor='c1'), body)
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertNotIn('Traceback', run.stderr)
+                full, redacted = self.cards()
+                self.assertIn('fleet merges: at least 2 (a later page could not be read)\n', full)
+                self.assertIn('read: incomplete', redacted)
+        self.pages({'data': {'repository': {'viewerPermission': 'ADMIN', 'pullRequests': None}}})
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 1)
+        self.assertNotIn('Traceback', run.stderr)
+
+    def test_only_a_fully_formed_builder_note_counts(self):
+        # R7: the status contract reads a note missing a required field, or repeating one, as unknown.
+        bad = {
+            'marker and agent only': '<!-- openwiz:status v1 -->\nagent: builder',
+            'missing time': NOTE.replace('time: 2030-01-01T08:00:00Z\n', ''),
+            'duplicate agent': NOTE.replace('agent: builder', 'agent: builder\nagent: builder'),
+            'unknown key': NOTE + '\ncolour: blue',
+            'bad state': NOTE.replace('state: done', 'state: finished'),
+            'bad time': NOTE.replace('2030-01-01T08:00:00Z', 'yesterday'),
+            'bad skills': NOTE.replace('build-ticket@0.3.0', 'build-ticket'),
+            'version 2 marker': NOTE.replace('status v1', 'status v2'),
+        }
+        for name, body in bad.items():
+            with self.subTest(name):
+                change = {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                    'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                        comment(BOT, body, '2030-01-07T09:00:00Z')]}}]}}
+                self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **change)]))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertIn('fleet merges: 2\n', self.cards()[0])
+        crlf = {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+            'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                comment(BOT, NOTE.replace('\n', '\r\n'), '2030-01-07T09:00:00Z')]}}]}}
+        self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **crlf)]))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 3\n', self.cards()[0])
+
+    def test_a_failed_second_write_keeps_the_saved_pair(self):
+        # R3: the two cards are published together or not at all.
+        self.standard()
+        self.assertEqual(self.run_tool().returncode, 0)
+        folder = self.state / 'setup' / 'proof'
+        before = self.cards()
+        (folder / 'notes.txt').write_text('mine', encoding='utf-8')
+        self.pages(page([fleet_pr(101, 3)]))
+        (folder / 'redacted.txt').unlink()
+        (folder / 'redacted.txt').mkdir()
+        (folder / 'redacted.txt' / 'blocker').write_text('x', encoding='utf-8')
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 1)
+        self.assertIn('could not save the cards', run.stderr)
+        self.assertIn('kept', run.stderr)
+        self.assertEqual((folder / 'card.txt').read_text(), before[0])
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
+        # The same failure with both cards already saved, injected at the second rename in process.
+        (folder / 'redacted.txt' / 'blocker').unlink()
+        (folder / 'redacted.txt').rmdir()
+        self.standard()
+        self.assertEqual(self.run_tool().returncode, 0)
+        before = self.cards()
+        self.pages(page([fleet_pr(101, 3)]))
+        spec = importlib.util.spec_from_file_location('proof_under_test', TOOL)
+        proof = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proof)
+        real, renames = os.replace, []
+        def flaky(source, target):
+            renames.append(Path(target).name)
+            if Path(target).name == 'redacted.txt' and Path(source).name.endswith('.tmp'):
+                raise OSError(28, 'No space left on device')
+            return real(source, target)
+        err = io.StringIO()
+        with mock.patch.object(proof.os, 'replace', flaky), \
+                mock.patch.dict(os.environ, {'PATH': f'{self.fake}:/usr/bin:/bin', 'FAKE_GH_DIR': str(self.fake)}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = proof.main(['--repo', REPO, '--state-dir', str(self.state)])
+        self.assertEqual(code, 1)
+        self.assertIn('card.txt', renames)
+        self.assertIn('No space left on device', err.getvalue())
+        self.assertEqual(self.cards(), before)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
+        # A safe retry then replaces both and still keeps the owner's other file.
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 1\n', self.cards()[0])
+        self.assertIn('fleet merges: 1\n', self.cards()[1])
+        self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
 
     def test_symlinked_proof_folder_is_refused(self):
         self.standard()
