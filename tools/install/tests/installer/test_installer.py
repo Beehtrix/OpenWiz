@@ -424,9 +424,37 @@ class Path_(Installer):
         self.assertEqual(os.readlink(link), str(self.root / 'current/openwiz'))
         self.assertEqual(self.run_entry('link', '--root', str(self.root), '--yes')[1]['outcome'], 'linked')
 
-    def sh_finds_openwiz(self, path_value):
-        return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(self.base), capture_output=True,
+    def sh_finds_openwiz(self, path_value, cwd=None):
+        return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(cwd or self.base), capture_output=True,
                               env={'PATH': path_value, 'HOME': str(self.home)}).returncode == 0
+
+    def test_link_through_a_relative_path_entry_promises_only_this_folder_and_names_the_bin_dir(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        sibling = self.base / 'sibling'
+        sibling.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        for entry in ('.local/bin', './.local/bin/'):
+            with self.subTest(entry=entry):
+                path_value = f'{entry}{os.pathsep}/usr/bin:/bin'
+                os.environ['PATH'] = path_value
+                os.chdir(str(self.home))
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', True), value)
+                self.assertNotIn('any terminal', value['next'])
+                self.assertEqual(value['next'], 'openwiz runs by name only from %s, through the relative PATH entry '
+                                 '%s; to run it elsewhere, add %s to PATH.' % (self.home, entry, bin_dir))
+                self.assertTrue(self.sh_finds_openwiz(path_value, self.home))
+                self.assertFalse(self.sh_finds_openwiz(path_value, sibling))
+                os.chdir(str(sibling))
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', False), value)
+                self.assertEqual(value['next'], 'Add %s to PATH to run openwiz by name.' % bin_dir)
+        path_value = f'.local/bin{os.pathsep}{bin_dir}{os.pathsep}/usr/bin:/bin'
+        os.environ['PATH'] = path_value
+        os.chdir(str(self.home))
+        code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+        self.assertEqual((code, value['on_path'], value['next']), (0, True, 'Run openwiz from any terminal.'), value)
 
     def test_link_on_path_matches_what_the_shell_can_find(self):
         self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))

@@ -391,6 +391,26 @@ class InstallPhrase(unittest.TestCase):
                 failures = release_pin_failures(bad_section, bad_guide, bad_log, bad_notes)
                 self.assertTrue(any(needle in item for item in failures), failures)
 
+    def test_the_guide_carries_a_custom_state_root_into_install_link(self):
+        guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
+        link = guide.split('install link --root <root>\n', 1)[1].split('**Early builds', 1)[0]
+        for needed in ('install link --root <root> --state-root <state>\n',
+                       'install link --root <root> --state-root <state> --yes\n', 'the same `--state-root <state>`'):
+            self.assertIn(needed, link)
+
+    def test_the_update_steps_send_each_channel_to_its_own_download_before_activation(self):
+        guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
+        update = guide.split('\n## Update to a new release\n', 1)[1].split('\n## ', 1)[0]
+        steps = ('install status --root <root>', '"channel": "packaged"',
+                 'download --target <target> --dir <new private folder> --version "$tag"', '"channel": "early"',
+                 '"$openwiz_early"/tools/install/install download --early --target <target> --dir <new private folder>',
+                 'existing update channel requires explicit migration',
+                 'install install --assets <that folder> --target <target> --root <root>',
+                 'Re-run `install skills` after updating')
+        found = [update.find(step) for step in steps]
+        self.assertEqual([step for step, at in zip(steps, found) if at < 0], [])
+        self.assertEqual(found, sorted(found))
+
     def test_each_pin_failure_is_its_own_case(self):
         version = '9.9.9'
         whole = TAG_PATTERN + ' ' + COMMIT_PATTERN + ' whole value'
