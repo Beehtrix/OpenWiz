@@ -113,7 +113,7 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
 
 ## Check your first merge
 
-Once your fleet has merged something, read it back from GitHub and get a card you can check. From an OpenWiz source checkout, with `gh` signed in as a login that can push to your repository:
+Once your fleet has merged something, read it back from GitHub and get a card you can check. From an OpenWiz source clone, with `gh` signed in as a login that can push to your repository:
 
 ```sh no-run: needs a signed-in gh and a repository you can push to
 OPENWIZ_STATE_DIR=<state> python3 -I -B "$openwiz"/tools/install/proof/proof.py --repo <owner>/<repo> --state-dir <state>
