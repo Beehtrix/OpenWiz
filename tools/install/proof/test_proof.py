@@ -477,6 +477,54 @@ class Proof(unittest.TestCase):
         self.assertIn('fleet merges: 1\n', self.cards()[1])
         self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
 
+    def test_an_interrupted_refresh_keeps_the_saved_pair(self):
+        folder = self.state / 'setup' / 'proof'
+        spec = importlib.util.spec_from_file_location('proof_under_test', TOOL)
+        proof = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proof)
+        real = os.replace
+        def before_second(source, target):
+            if Path(target).name == 'redacted.txt' and Path(source).name.endswith('.tmp'):
+                raise KeyboardInterrupt
+            return real(source, target)
+        def after_first(source, target):
+            real(source, target)
+            if Path(target).name == 'card.txt' and Path(source).name.endswith('.tmp'):
+                raise KeyboardInterrupt
+        def during_rollback(source, target):
+            if Path(source).name.endswith('.old'):
+                raise KeyboardInterrupt
+            return before_second(source, target)
+        for name, fake in (('before second rename', before_second), ('after first rename', after_first),
+                           ('again during rollback', during_rollback)):
+            with self.subTest(name):
+                self.standard()
+                self.assertEqual(self.run_tool().returncode, 0)
+                before = self.cards()
+                (folder / 'notes.txt').write_text('mine', encoding='utf-8')
+                self.pages(page([fleet_pr(101, 3)]))
+                err = io.StringIO()
+                with mock.patch.object(proof.os, 'replace', fake), \
+                        mock.patch.dict(os.environ, {'PATH': f'{self.fake}:/usr/bin:/bin',
+                                                     'FAKE_GH_DIR': str(self.fake)}), \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = proof.main(['--repo', REPO, '--state-dir', str(self.state)])
+                self.assertEqual(code, 1)
+                self.assertIn('interrupted', err.getvalue())
+                texts = [p.read_text() for p in folder.iterdir()]
+                if fake is during_rollback:
+                    self.assertIn(before[0], texts)
+                    self.assertIn(before[1], texts)
+                    for stray in folder.glob('.*.old'):
+                        stray.unlink()
+                else:
+                    self.assertEqual(self.cards(), before)
+                self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
+                self.assertEqual(self.run_tool().returncode, 0)
+                self.assertIn('fleet merges: 1\n', self.cards()[0])
+                self.assertIn('fleet merges: 1\n', self.cards()[1])
+                self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
+
     def test_symlinked_proof_folder_is_refused(self):
         self.standard()
         elsewhere = self.tmp / 'elsewhere'
