@@ -168,6 +168,11 @@ printf '%s\n' "${OPENWIZ_GITHUB_APP_KEY+x}${OPENWIZ_GITHUB_APP_ID+x}${GH_TOKEN+x
 
 const SIGNED_IN: &str = r#"{"schema":"openwiz.usage.v1","lanes":[{"lane":"local:claude:demo","label":"demo","driver":"local","source":"claude /usage","status":"signed-in","windows":[{"label":"Weekly","used_percent":0,"resets_at":null}],"checked_at":"2099-01-01T00:00:00Z"}]}"#;
 
+fn set_dir_mode(path: &Path, mode: u32) {
+    assert!(path.is_dir(), "{} is not a directory", path.display());
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
 #[test]
 fn usage_hardening_installed_current_selector() {
     let mut home = UsageHome::new();
@@ -179,7 +184,7 @@ fn usage_hardening_installed_current_selector() {
     let cli = current.join("openwiz");
     home.adapters = build.join("runtime/adapters");
     home.install("local", &json_driver(SIGNED_IN));
-    fs::copy(fixture_cli(), build.join("openwiz")).unwrap();
+    place::place(fixture_cli(), &build.join("openwiz"));
     symlink(&build, &current).unwrap();
     home.adapters = current.join("runtime/adapters");
     let args = ["usage", "--json"];
@@ -206,9 +211,9 @@ fn usage_hardening_installed_current_selector() {
     fs::remove_file(&current).unwrap();
     symlink(&build, &current).unwrap();
     for path in [&root, &builds, &build] {
-        fs::set_permissions(path, fs::Permissions::from_mode(0o777)).unwrap();
+        set_dir_mode(path, 0o777);
         refused();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        set_dir_mode(path, 0o700);
     }
     let malformed = builds.join("not-a-source");
     fs::rename(&build, &malformed).unwrap();
@@ -743,9 +748,9 @@ fn usage_record_trims_14_days_preserves_on_failure_and_checks_cli_boundaries() {
     assert_eq!(home.run(&["usage", "--json"]).status.code(), Some(0));
     assert_eq!(fs::read_to_string(&hist_file).unwrap(), initial);
 
-    fs::set_permissions(&hist_dir, fs::Permissions::from_mode(0o500)).unwrap();
+    set_dir_mode(&hist_dir, 0o500);
     let fail_rec = home.run(&["usage", "--record", "--json"]);
-    fs::set_permissions(&hist_dir, fs::Permissions::from_mode(0o700)).unwrap();
+    set_dir_mode(&hist_dir, 0o700);
     assert_eq!(fail_rec.status.code(), Some(1));
     check_cli_error(
         &serde_json::from_slice(&fail_rec.stdout).unwrap(),
