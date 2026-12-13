@@ -361,9 +361,20 @@ def same_folder(entry, directory):
     return tail == directory.name and same_folder(head or '.', directory.parent)
 
 
-def dir_on_path(directory, env_path=None):
+def path_reach(directory, env_path=None):
     raw = os.environ.get('PATH', '') if env_path is None else env_path
-    return any(same_folder(entry or '.', directory) for entry in raw.split(os.pathsep))
+    found = [entry for entry in raw.split(os.pathsep) if same_folder(entry or '.', directory)]
+    if any(entry.startswith('/') for entry in found):
+        return True, None
+    return bool(found), (found[0] or '.') if found else None
+
+
+def linked_next(directory):
+    on_path, relative = path_reach(directory)
+    if relative is not None:
+        return on_path, ('openwiz runs by name only from %s, through the relative PATH entry %s; to run it '
+                         'elsewhere, add %s to PATH.' % (os.getcwd(), relative, directory))
+    return on_path, 'Run openwiz from any terminal.' if on_path else 'Add %s to PATH to run openwiz by name.' % directory
 
 
 def link(root, yes, state_root=None):
@@ -371,7 +382,7 @@ def link(root, yes, state_root=None):
     program, path, state = link_state(root)
     installer.require(state != 'taken', '%s already exists and is not a link to %s; it was left as it is'
                       % (path, program))
-    on_path = dir_on_path(path.parent)
+    on_path = path_reach(path.parent)[0]
     value = {'schema': 'openwiz.install-link.v1', 'link': str(path), 'to': str(program), 'on_path': on_path}
     if state == 'free' and not yes:
         return dict(value, outcome='preview', effects=['Make %s a link to %s, creating its folder if missing.'
@@ -380,9 +391,8 @@ def link(root, yes, state_root=None):
     if state == 'free':
         prepare_parent(path)
         os.symlink(str(program), path)
-        on_path = dir_on_path(path.parent)
-    return dict(value, outcome='linked', on_path=on_path, next='Run openwiz from any terminal.' if on_path else
-                'Add %s to PATH to run openwiz by name.' % path.parent)
+    on_path, after = linked_next(path.parent)
+    return dict(value, outcome='linked', on_path=on_path, next=after)
 
 
 def installed(root):

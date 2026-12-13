@@ -61,6 +61,13 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
    python3 -I "$openwiz"/tools/install/install link --root <root> --yes
    ```
 
+   If you installed with `--state-root`, pass the same `--state-root <state>` to both commands:
+
+   ```sh no-run: needs an installed build with a separate state folder
+   python3 -I "$openwiz"/tools/install/install link --root <root> --state-root <state>
+   python3 -I "$openwiz"/tools/install/install link --root <root> --state-root <state> --yes
+   ```
+
    If `~/.local/bin` is not yet on your `PATH`, `install link` says so; until you link it or add `~/.local/bin` to `PATH`, run `<root>/current/openwiz` directly.
 
    **Early builds (OpenWiz Pro, opt-in):** with no extra flag, `install download` reads only public releases from `openwizdev/OpenWiz` and installs on the `packaged` channel. Installers from `v0.1.2` accept `--early`, so OpenWiz Pro members can pass it to step 1's `$openwiz` clone; an older clone, such as `v0.1.1`, does not accept it. The commands below clone the current default branch into a separate private temporary folder instead, which works from any release, then pass `--early` to `install download`:
@@ -121,7 +128,16 @@ Start a new session of your agent and say "continue the OpenWiz install": every 
 
 ## Update to a new release
 
-There is no separate update command: updating is the same install. Say "Install OpenWiz" again, or run steps 1, 2 and 4 with the new `<tag>` and the same `<root>` (plus `--state-root` if you gave one). `install install` verifies and activates the new build, keeps the previous build on disk, and leaves your settings, channel and logins as they are.
+There is no separate update command: updating is the same install. Say "Install OpenWiz" again, or run steps 1, 2 and 4 with the new `<tag>` and the same `<root>` (plus `--state-root` if you gave one). First check which channel the install follows:
+
+```sh no-run: needs an installed build
+python3 -I "$openwiz"/tools/install/install status --root <root>
+```
+
+- **`"channel": "packaged"`** (the default): use step 2's numbered download (`install download --target <target> --dir <new private folder> --version "$tag"` from the `<tag>` clone), with the same version check before activation.
+- **`"channel": "early"`**: use the early download from step 2's **Early builds**, `python3 -I "$openwiz_early"/tools/install/install download --early --target <target> --dir <new private folder>`. A packaged download cannot activate over an early install: `install install` refuses it with `existing update channel requires explicit migration` and keeps the current build.
+
+Then activate the verified build with `python3 -I "$openwiz"/tools/install/install install --assets <that folder> --target <target> --root <root>` (from the early clone for an early install). `install install` verifies and activates the new build, keeps the previous build on disk, and leaves your settings, channel and logins as they are.
 
 **Re-run `install skills` after updating** (step 4). Until you do, your agents keep the previous release's skills, without the newer skills and privacy guards of WizSkills 0.5.1 that this release pins in `wizskills.lock`.
 
