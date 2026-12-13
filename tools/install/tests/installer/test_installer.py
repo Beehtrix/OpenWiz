@@ -425,8 +425,6 @@ class Path_(Installer):
         self.assertEqual(self.run_entry('link', '--root', str(self.root), '--yes')[1]['outcome'], 'linked')
 
     def sh_finds_openwiz(self, path_value):
-        # The real lookup: a POSIX shell that receives PATH exactly as written, run from a folder
-        # with no `~` entry so a literal tilde stays a (missing) relative folder.
         return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(self.base), capture_output=True,
                               env={'PATH': path_value, 'HOME': str(self.home)}).returncode == 0
 

@@ -348,10 +348,6 @@ def link_state(root):
 
 
 def same_folder(entry, directory):
-    """True when a PATH entry, taken as the shell takes it, reaches directory.
-
-    The shell hands each entry to the kernel as written: no `~` expansion, and `..`
-    after a symlink climbs from the symlink's target. stat() sees exactly that."""
     directory = Path(directory)
     try:
         found, wanted = os.stat(entry), os.stat(str(directory))
@@ -359,7 +355,6 @@ def same_folder(entry, directory):
     except OSError:
         if directory.exists() or directory.is_symlink() or directory.parent == directory:
             return False
-    # directory is not made yet: the entry must name it inside a folder that already matches
     while entry.endswith('/.') or (entry.endswith('/') and entry.strip('/')):
         entry = entry[:-2] if entry.endswith('/.') else entry[:-1]
     head, tail = os.path.split(entry)

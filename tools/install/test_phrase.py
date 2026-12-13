@@ -166,7 +166,6 @@ def download_pin_failures(section, guide):
 
 VERSION_TEXT = r'(\d+)\.(\d+)\.(\d+)'
 GUIDE_PIN = re.compile(r'command reference for OpenWiz ' + VERSION_TEXT + r'\. `<tag>` in them is `v' + VERSION_TEXT + '`')
-# Every place the default path names the one version it installs; a partial bump leaves one behind.
 GUIDE_PINS = (
     re.compile(r'check that the selected `<tag>` is `v' + VERSION_TEXT + r'` \(`<version>` is `' + VERSION_TEXT + '`'),
     re.compile(r'`<version>` \(`' + VERSION_TEXT + r'`\)'),
@@ -187,7 +186,6 @@ def newest_released(changelog, note_names):
 
 
 def release_pin_failures(section, guide, changelog, note_names):
-    """#4434: the version the install line expects never lags the newest release notes, and is bumped everywhere."""
     pin = GUIDE_PIN.search(guide)
     if not pin or pin.groups()[:3] != pin.groups()[3:]:
         return ['the install guide does not say which one version its steps are for']
