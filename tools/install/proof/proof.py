@@ -36,9 +36,7 @@ REASONS = {
     'ticket-comments': 'a ticket has more comments than one read',
     'authors': 'no record authors in docs/agents/fleet.md',
 }
-# The redacted card holds no path, so its reasons are path-free.
 REDACTED_REASONS = dict(REASONS, authors='no record authors in the fleet settings')
-# The status note's shape, as the agent status contract's reader takes it: each key once, these keys only.
 NOTE_KEYS = ('agent', 'state', 'harness', 'model', 'skills', 'step', 'time', 'pr', 'preview')
 NOTE_REQUIRED = NOTE_KEYS[:7]
 NOTE_LONGEST = {'harness': 60, 'model': 60}
@@ -159,7 +157,6 @@ def by(nodes, authors):
 
 
 def note_fields(body):
-    """A status note's fields, or None when the contract's reader would show it as unknown."""
     lines = body.replace('\r\n', '\n').split('\n')
     if lines[0] != MARKER:
         return None
@@ -203,11 +200,6 @@ def cut(connection):
 
 
 def judge(pr, authors):
-    """(start, review, ticket, start exact, review exact) for a fleet merge, None otherwise; Cut when unknown.
-
-    Evidence counts only when it was there by the merge. The earliest review is exact only when every
-    comment was read (the read keeps the last 100), and the earliest start only when every ticket, and
-    every comment of a ticket without a note, was read."""
     head = pr.get('headRefOid') or ''
     merged = when(pr.get('mergedAt'))
     comments = obj(pr.get('comments'))
@@ -333,9 +325,6 @@ def tally(count, reasons, words):
 
 
 def cards(repo, state, merges, read, reasons):
-    """The full and redacted cards. A first event is exact only when the whole read was complete (an unread or
-    undecided pull request could hold an earlier one) and every counted merge's own value is exact; otherwise
-    the earliest one read is an upper bound, printed `at or before`, and its days are unknown."""
     total, level = tally(len(merges), reasons, REASONS)
     shown, _ = tally(len(merges), reasons, REDACTED_REASONS)
     status = f'{"incomplete" if reasons else "complete"} ({read} merged pull requests read)'
@@ -377,8 +366,6 @@ def owner_folder(state):
 
 
 def save(folder, files):
-    """Publish every card or none: each is staged, the saved ones are kept as hard links, and a failed rename
-    puts back the cards already replaced, so a failure leaves the previous set as it was."""
     staged, kept, done = [], {}, []
     try:
         for name, text in files.items():

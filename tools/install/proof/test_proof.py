@@ -303,7 +303,6 @@ class Proof(unittest.TestCase):
         self.assertEqual([p.name for p in folder.iterdir() if p.name.startswith('.')], [])
 
     def test_install_guide_runs_the_proof_from_a_clone_that_has_it(self):
-        # R1: the install steps' $openwiz is a release-tag clone, and tags up to v0.1.2 have no proof tool.
         guide = (HERE.parents[2] / 'docs' / 'install.md').read_text(encoding='utf-8')
         section = guide.split('\n## Check your first merge\n', 1)[1].split('\n## ', 1)[0]
         blocks = re.findall(r'```sh[^\n]*\n(.*?)```', section, re.S)
@@ -315,7 +314,6 @@ class Proof(unittest.TestCase):
                       '--state-dir <state>', lines[-1])
 
     def test_first_events_the_read_cannot_establish_are_qualified(self):
-        # R2: one visible approval confirms the count, not the earliest review.
         visible = fleet_pr(101, 3)
         visible['comments']['totalCount'] = 150
         self.pages(page([visible]))
@@ -326,7 +324,6 @@ class Proof(unittest.TestCase):
         self.assertIn('first review: at or before 2030-01-03T11:00:00Z (#101)\n', full)
         self.assertIn('first merge: 2030-01-03T12:00:00Z (#101)\n', full)
         self.assertIn('first start: 2030-01-03T09:00:00Z (ticket #51)\n', full)
-        # Truncated tickets: an unread ticket could hold an earlier builder note.
         tickets = fleet_pr(101, 3)
         tickets['closingIssuesReferences']['totalCount'] = 12
         self.pages(page([tickets]))
@@ -335,7 +332,6 @@ class Proof(unittest.TestCase):
         self.assertIn('first start: at or before 2030-01-03T09:00:00Z (ticket #51)\n', full)
         self.assertIn('days from first start to first merge: unknown\n', redacted)
         self.assertIn('days from install to first merge: 2\n', redacted)
-        # A limited read: pages are ordered by creation, so an unread pull request may have merged first.
         self.standard()
         run = self.run_tool('--limit', '1')
         full, redacted = self.cards()
@@ -344,13 +340,11 @@ class Proof(unittest.TestCase):
             self.assertIn(f'first {key}: at or before {value}\n', full)
         self.assertIn('days from install to first merge: unknown\n', redacted)
         self.assertIn('days from first start to first merge: unknown\n', redacted)
-        # A complete read keeps exact, unqualified first events.
         self.standard()
         self.run_tool()
         self.assertNotIn('at or before', self.cards()[0])
 
     def test_evidence_posted_after_the_merge_does_not_count(self):
-        # R4: a verdict (or builder note) dated after the merge is not the review the merge went through.
         head = sha(103)
         late = {
             'verdict after merge': {'comments': {'totalCount': 1, 'nodes': [
@@ -378,7 +372,6 @@ class Proof(unittest.TestCase):
         self.assertIn('fleet merges: 3\n', self.cards()[0])
 
     def test_redacted_card_is_path_free_on_incomplete_reads(self):
-        # R5: the missing-settings reason names a path; the redacted card must not.
         self.pages(page([fleet_pr(101, 3)], fleet_md=None))
         run = self.run_tool()
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -390,7 +383,6 @@ class Proof(unittest.TestCase):
         self.assertIn(redacted, run.stdout)
 
     def test_unavailable_later_page_is_an_incomplete_read(self):
-        # R6: GitHub can stop returning the repository, or the page envelope, on a later page.
         later = {
             'null repository': {'data': {'repository': None}},
             'no pull requests object': {'data': {'repository': {'viewerPermission': 'ADMIN', 'pullRequests': None}}},
@@ -413,7 +405,6 @@ class Proof(unittest.TestCase):
         self.assertNotIn('Traceback', run.stderr)
 
     def test_only_a_fully_formed_builder_note_counts(self):
-        # R7: the status contract reads a note missing a required field, or repeating one, as unknown.
         bad = {
             'marker and agent only': '<!-- openwiz:status v1 -->\nagent: builder',
             'missing time': NOTE.replace('time: 2030-01-01T08:00:00Z\n', ''),
@@ -441,7 +432,6 @@ class Proof(unittest.TestCase):
         self.assertIn('fleet merges: 3\n', self.cards()[0])
 
     def test_a_failed_second_write_keeps_the_saved_pair(self):
-        # R3: the two cards are published together or not at all.
         self.standard()
         self.assertEqual(self.run_tool().returncode, 0)
         folder = self.state / 'setup' / 'proof'
@@ -457,7 +447,6 @@ class Proof(unittest.TestCase):
         self.assertIn('kept', run.stderr)
         self.assertEqual((folder / 'card.txt').read_text(), before[0])
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
-        # The same failure with both cards already saved, injected at the second rename in process.
         (folder / 'redacted.txt' / 'blocker').unlink()
         (folder / 'redacted.txt').rmdir()
         self.standard()
@@ -483,7 +472,6 @@ class Proof(unittest.TestCase):
         self.assertIn('No space left on device', err.getvalue())
         self.assertEqual(self.cards(), before)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
-        # A safe retry then replaces both and still keeps the owner's other file.
         self.assertEqual(self.run_tool().returncode, 0)
         self.assertIn('fleet merges: 1\n', self.cards()[0])
         self.assertIn('fleet merges: 1\n', self.cards()[1])
