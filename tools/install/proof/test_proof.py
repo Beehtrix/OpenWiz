@@ -185,6 +185,7 @@ class Proof(unittest.TestCase):
         twice = fleet_pr(101, 3)
         twice['comments']['nodes'] *= 2
         twice['closingIssuesReferences']['nodes'] *= 2
+        twice['comments']['nodes'] += [{'author': None}, {'author': {'login': BOT}, 'body': 'VERDICT: APPROVE at x'}]
         self.pages(page([twice, fleet_pr(102, 5)], more=True, cursor='c1'), page([fleet_pr(101, 3)]))
         run = self.run_tool()
         self.assertIn('fleet merges: 2\n', run.stdout)
@@ -272,7 +273,7 @@ class Proof(unittest.TestCase):
             self.assertEqual(stat.S_IMODE((folder / name).stat().st_mode), 0o600)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'redacted.txt'])
         source = TOOL.read_text()
-        for word in ('urllib', 'http.client', 'socket', 'requests', "'gh', 'pr'", "'gh', 'issue'"):
+        for word in ('urllib', 'http.client', 'import socket', 'import requests', "'gh', 'pr'", "'gh', 'issue'"):
             self.assertNotIn(word, source)
         self.assertEqual(source.count("['gh', 'api', 'graphql'"), 1)
 

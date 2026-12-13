@@ -111,6 +111,16 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
    - It shows the start, naming the host and what it can cost. Only your yes to that starts anything.
    - In 0.1.2, as in 0.1.1, the automatic fleet runs on this computer, on boat.dev or in CloudRoom. **With CloudRoom,** it runs in one fleet thread with its own loop, which starts the approved tickets' builders and their reviewers, and your yes covers its Cloud Credits. **With this computer,** the first fleet starts in this chat session through `launch-fleet`'s session runner (`session.py run`) with no timer and no heartbeat, stopping at an approved, green pull request or any "needs you" (and resuming with `first_fleet.py launch --spec <N> --carry-on`); the local heartbeat is offered as an opt-in only after a session that did not finish the spec. **With boat.dev** (or on this computer once you opt in), a local heartbeat runs it: a scheduled job on this computer (launchd on macOS, a systemd user timer or cron on Linux), shown first and installed on your yes. It checks GitHub from this computer every ten minutes and starts or wakes the fleet's orchestrator only when work is due, on the host you chose: here, or in a boat.dev sandbox, billed per second. Saying "run the fleet now" runs the same check at once while the job is active; a paused job skips it until `resume`. The orchestrator starts builders, and reviewers through the same driver: a reviewer from the other family when you have both Claude Code and Codex, and with only one, a review by the same family, marked "same-family review".
 
+## Check your first merge
+
+Once your fleet has merged something, read it back from GitHub and get a card you can check. From an OpenWiz source checkout, with `gh` signed in as a login that can push to your repository:
+
+```sh no-run: needs a signed-in gh and a repository you can push to
+OPENWIZ_STATE_DIR=<state> python3 -I -B "$openwiz"/tools/install/proof/proof.py --repo <owner>/<repo> --state-dir <state>
+```
+
+It makes one read-only GitHub query and prints two cards: a full one with a `gh pr view` command to check the first fleet merge, and a redacted one with only counts, so you can show it without naming your repository. Both are saved owner-only in `<state>/setup/proof/`; nothing is sent anywhere. A count it could not finish reading says `unknown` or `at least <n>` with the reason, never `0`. The rules are in the [proof contract](../contracts/proof.v1.md).
+
 ## What it may change, and when
 
 - **Nothing without your yes.** Before signing in, creating or skipping the GitHub App, saving project settings, creating the brain, setting up phone access or starting agents, the agent shows exactly what will happen and waits for your yes to that.

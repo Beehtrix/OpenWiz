@@ -15,6 +15,7 @@ HELP = [
     ('tools/install/cloudroom/cloudroom.py', ['--help'], 'stdout', 0, "OpenWiz setup's CloudRoom step: install,"),
     ('tools/install/install', ['--help'], 'stdout', 0, "OpenWiz's install entry (#1109): the"),
     ('tools/install/install.py', ['--help'], 'stdout', 0, 'Verified, offline package installation. Python'),
+    ('tools/install/proof/proof.py', ['--help'], 'stdout', 0, 'Read back your own fleet merges from GitHub'),
     ('tools/install/pull.py', ['--help'], 'stdout', 0, 'Fixed published-release transport. No source'),
     ('tools/install/setup/github_login.py', ['--help'], 'stdout', 0, 'OpenWiz setup: GitHub browser sign-in'),
     ('tools/install/setup/setup.py', ['--help'], 'stdout', 0, 'OpenWiz setup: prepare one project'),
