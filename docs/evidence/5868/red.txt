@@ -1,0 +1,35 @@
+Red run for ticket 5868: the new App-author tests against the unchanged tool (synthetic fixtures only).
+Command: python3 -I tools/install/proof/test_proof.py (exit 1)
+
+The first failure in full:
+
+FAIL: test_app_authored_records_count_as_a_fleet_merge (__main__.Proof.test_app_authored_records_count_as_a_fleet_merge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/proof/test_proof.py", line 694, in test_app_authored_records_count_as_a_fleet_merge
+    self.assertIn(line + '\n', full)
+AssertionError: 'fleet merges: 1\n' not found in 'OpenWiz proof v1: example-owner/site\ninstall: 2030-01-01\nfirst start: unknown\nfirst review: unknown\nfirst merge: unknown\nfleet merges: 0\nread: complete (1 merged pull requests read)\nstrength: none\ncheck it: gh pr list --repo example-owner/site --state merged\n'
+
+All 16 failing cases:
+
+FAIL: test_a_look_alike_user_never_stands_in_for_the_app (__main__.Proof.test_a_look_alike_user_never_stands_in_for_the_app)
+FAIL: test_app_authored_records_count_as_a_fleet_merge (__main__.Proof.test_app_authored_records_count_as_a_fleet_merge)
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a user with the bare login approves]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a user with the bare login writes the note]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [an untyped bare login]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a mannequin with the bare login]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a user with the suffixed login]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [an untyped suffixed login]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a type that is not a plain string]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [a lower-case type]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [another app]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [an app named like the owner]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [the app in another case]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [the app already suffixed]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [the typed owner]
+FAIL: test_only_a_verified_bot_gets_the_bot_form (__main__.Proof.test_only_a_verified_bot_gets_the_bot_form) [the app approves and the owner writes the note]
+
+----------------------------------------------------------------------
+Ran 28 tests in 8.817s
+
+FAILED (failures=16)
