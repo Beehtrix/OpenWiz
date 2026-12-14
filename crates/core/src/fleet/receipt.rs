@@ -290,9 +290,7 @@ fn note(body: &str) -> Option<Note<'_>> {
     })
 }
 
-/// The version of a status marker, `<!-- openwiz:status v<N> -->` with N in digits; `"1"` only for
-/// the exact supported marker.
-fn marker(line: &str) -> Option<&str> {
+fn marker_version(line: &str) -> Option<&str> {
     if line == STATUS_MARKER {
         return Some("1");
     }
@@ -456,7 +454,7 @@ pub fn project(input: &Input) -> Receipt {
         };
         let from = agents.len();
         for record in own.iter().chain(pr) {
-            let unsupported = match marker(first(record)) {
+            let unsupported = match marker_version(first(record)) {
                 None => continue,
                 Some("1") => None,
                 Some(v) if v.len() <= 6 => Some(format!(
