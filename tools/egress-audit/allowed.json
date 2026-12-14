@@ -74,6 +74,7 @@
   {"path": "tools/install/drivers/fetch.py", "call": "http.client.HTTPConnection", "site": "8946ac129a38ca36-1", "reason": "owner-started: fetch and verify the driver archive the owner requested"},
   {"path": "tools/install/drivers/fetch.py", "call": "http.client.HTTPSConnection", "site": "d8944ce68bc9d4fc-1", "reason": "owner-started: fetch and verify the driver archive the owner requested"},
   {"path": "tools/install/drivers/fetch.py", "call": "network connection.request", "site": "47bd05369bb87ffc-1", "reason": "owner-started: fetch and verify the driver archive the owner requested"},
+  {"path": "tools/install/proof/proof.py", "call": "gh api", "site": "2a03653c1388d1cb-1", "reason": "owner-started: read back the owner's own merged pull requests for the proof card"},
   {"path": "tools/install/pull.py", "call": "urllib.request.OpenerDirector.open", "site": "54b5833d93cfd702-1", "reason": "owner-started: read release metadata and download the requested OpenWiz artifacts"},
   {"path": "tools/install/pull.py", "call": "gh api", "site": "c44827e48eeb1d1a-1", "reason": "owner-started: read release metadata and download the requested OpenWiz artifacts"},
   {"path": "tools/install/pull.py", "call": "gh release", "site": "39f970a4e9a54a4c-1", "reason": "owner-started: read release metadata and download the requested OpenWiz artifacts"},

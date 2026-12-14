@@ -114,6 +114,8 @@
   "tools/install/access/test_access.py": ["helpers"],
   "tools/install/cloudroom/test_cloudroom.py": ["helpers", "installer"],
   "tools/install/setup/test_check.py": ["helpers"],
+  "tools/install/proof/test_proof.py": ["helpers"],
+  "tools/install/proof/proof.py": ["rust", "release-proofs", "helpers"],
   "tools/github-app/test.py": ["github-app"],
   "tools/github-app/test_agent_token.py": ["github-app"],
   "tools/github-app/test_app_select.py": ["github-app"],
