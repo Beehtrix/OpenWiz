@@ -851,6 +851,85 @@ fn receipt_a_role_cost_goes_to_one_agent_only_when_all_its_notes_were_read() {
 }
 
 #[test]
+fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_reason() {
+    let mut world = World::metered();
+    let body = note("11:00:00", "11:20:00", "builder", "working", BUILDER)["body"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let marked = |version: &str| body.replacen(" v1 -->", &format!(" {version} -->"), 1);
+    world.tickets[0].comments.extend([
+        said("11:00:00", BOT, &marked("v2")),
+        said("11:01:00", BOT, &marked("v10")),
+        said("11:01:30", BOT, &marked("v1234567")),
+        said("11:02:00", "syn-stranger", &marked("v3")),
+        said("11:03:00", BOT, &marked("v")),
+        said("11:04:00", BOT, &marked("v2x")),
+        said("11:05:00", BOT, &marked("v1 extra")),
+    ]);
+    let receipt = world.json("unsupported-version");
+    let agents = receipt["agents"].as_array().unwrap();
+    let odd: Vec<_> = agents.iter().filter(|a| a["role"] == "unknown").collect();
+    assert_eq!((agents.len(), odd.len()), (11, 3), "{agents:?}");
+    let why =
+        |v: &str| format!("its status note is version {v}, which this reader does not support");
+    let reasons = [
+        why("2"),
+        why("10"),
+        "its status note is of a version this reader does not support".to_owned(),
+    ];
+    for (row, reason) in odd.iter().zip(reasons) {
+        assert_eq!(
+            (&row["ticket"], &row["state"], &row["outcome"]),
+            (&json!(413), &json!("unknown"), &json!("unknown")),
+            "{row}"
+        );
+        assert_eq!(
+            (&row["harness"], &row["model"]),
+            (&Value::Null, &Value::Null)
+        );
+        assert_eq!(row["skills"], json!([]));
+        assert_eq!(row["last_step_at"], Value::Null);
+        assert_eq!(row["spend"]["credits"], Value::Null);
+        assert_eq!(row["spend"]["reason"], reason);
+    }
+    assert_eq!(receipt["agents"][0]["spend"]["credits"], json!(12.1));
+    assert_eq!(
+        metric(&receipt, "duplicate_starts"),
+        ("known".to_owned(), json!(0))
+    );
+    let (_, text, _, _) = world.run("unsupported-version-text", &["412"]);
+    assert!(text.contains("\nagents: 11 started"), "{text}");
+
+    world.tickets[0].comments.push(said(
+        "11:06:00",
+        BOT,
+        "<!-- openwiz:status v1 -->\nagent: builder\nstate: resting",
+    ));
+    let receipt = world.json("malformed-v1");
+    let odd: Vec<_> = receipt["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["role"] == "unknown")
+        .cloned()
+        .collect();
+    assert_eq!(odd.len(), 4);
+    assert_eq!(
+        (
+            &odd[3]["state"],
+            &odd[3]["model"],
+            &odd[3]["spend"]["reason"]
+        ),
+        (
+            &json!("unknown"),
+            &Value::Null,
+            &json!("the cost record has no figure for this agent")
+        )
+    );
+}
+
+#[test]
 fn receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits() {
     let cost = |pull: &str, builder: &str| {
         format!(
