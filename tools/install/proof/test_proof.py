@@ -525,6 +525,60 @@ class Proof(unittest.TestCase):
                 self.assertIn('fleet merges: 1\n', self.cards()[1])
                 self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
 
+    def test_an_interrupt_after_the_pair_is_published_reports_it_saved(self):
+        folder = self.state / 'setup' / 'proof'
+        spec = importlib.util.spec_from_file_location('proof_under_test', TOOL)
+        proof = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proof)
+        real_unlink, real_replace = Path.unlink, os.replace
+        def interrupt_after(suffix, error):
+            def unlink(path, *args, **kwargs):
+                real_unlink(path, *args, **kwargs)
+                if path.name.startswith('.card.txt.') and path.name.endswith(suffix):
+                    raise error
+            return unlink
+        def no_space(source, target):
+            if Path(target).name == 'redacted.txt' and Path(source).name.endswith('.tmp'):
+                raise OSError(28, 'No space left on device')
+            return real_replace(source, target)
+        cases = (('interrupt after the backup cleanup', interrupt_after('.old', KeyboardInterrupt()), real_replace, True),
+                 ('failed backup cleanup', interrupt_after('.old', OSError(5, 'Input/output error')), real_replace, True),
+                 ('interrupt during a failed save', interrupt_after('.tmp', KeyboardInterrupt()), no_space, False))
+        for name, unlink, replace, published in cases:
+            with self.subTest(name):
+                for stray in folder.glob('.*'):
+                    stray.unlink()
+                self.standard()
+                self.assertEqual(self.run_tool().returncode, 0)
+                before = self.cards()
+                (folder / 'notes.txt').write_text('mine', encoding='utf-8')
+                self.pages(page([fleet_pr(101, 3)]))
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(Path, 'unlink', unlink), mock.patch.object(proof.os, 'replace', replace), \
+                        mock.patch.dict(os.environ, {'PATH': f'{self.fake}:/usr/bin:/bin',
+                                                     'FAKE_GH_DIR': str(self.fake)}), \
+                        contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = proof.main(['--repo', REPO, '--state-dir', str(self.state)])
+                self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
+                if published:
+                    self.assertEqual(code, 0)
+                    self.assertIn(f'Saved owner-only in {folder}.', err.getvalue())
+                    self.assertNotIn('kept', err.getvalue())
+                    self.assertIn('fleet merges: 1\n', out.getvalue())
+                    self.assertIn('fleet merges: 1\n', self.cards()[0])
+                    self.assertIn('fleet merges: 1\n', self.cards()[1])
+                    leftovers = [p.read_text() for p in folder.glob('.*.old')]
+                    self.assertIn(before[1], leftovers)
+                    for stray in folder.glob('.*.old'):
+                        self.assertIn(stray.name, err.getvalue())
+                else:
+                    self.assertEqual(code, 1)
+                    self.assertIn('kept', err.getvalue())
+                    self.assertEqual(self.cards(), before)
+                    self.assertEqual(out.getvalue(), '')
+                self.assertEqual(self.run_tool().returncode, 0)
+                self.assertIn('fleet merges: 1\n', self.cards()[0])
+
     def test_symlinked_proof_folder_is_refused(self):
         self.standard()
         elsewhere = self.tmp / 'elsewhere'
