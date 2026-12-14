@@ -716,6 +716,8 @@ class Proof(unittest.TestCase):
             'a type that is not a plain string': (actor({'Bot': None}, 'fleet-app'), APP, 2),
             'a lower-case type': (actor('bot', 'fleet-app'), APP, 2),
             'another app': (actor('Bot', 'other-app'), APP, 2),
+            'an app with no login': (actor('Bot', None), APP, 2),
+            'an app with an empty login': (APP, actor('Bot', ''), 2),
             'an app named like the owner': (APP, actor('Bot', 'example-owner'), 2),
             'the app in another case': (actor('Bot', 'Fleet-App'), actor('Bot', 'FLEET-APP'), 3),
             'the app already suffixed': (actor('Bot', 'fleet-app[bot]'), actor('Bot', 'Fleet-App[bot]'), 3),
