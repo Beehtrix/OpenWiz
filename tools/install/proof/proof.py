@@ -365,8 +365,8 @@ def owner_folder(state):
     return folder
 
 
-def save(folder, files):
-    staged, kept, tried, committed = [], {}, 0, False
+def save(folder, files, outcome):
+    staged, kept, tried = [], {}, 0
     try:
         for name, text in files.items():
             temporary = folder / f'.{name}.{os.getpid()}.tmp'
@@ -389,7 +389,6 @@ def save(folder, files):
             for temporary, final in staged:
                 tried += 1
                 os.replace(temporary, final)
-            committed = True
         except BaseException:
             while tried:
                 temporary, final = staged[tried - 1]
@@ -400,12 +399,24 @@ def save(folder, files):
                         final.unlink()
                 tried -= 1
             raise
+        outcome['previous'] = list(kept.values())
     finally:
         moved = {final for temporary, final in staged if not os.path.lexists(temporary)}
         for path in [temporary for temporary, _ in staged] + [
-                backup for final, backup in kept.items() if committed or final not in moved]:
+                backup for final, backup in kept.items() if outcome or final not in moved]:
             if os.path.lexists(path):
                 path.unlink()
+
+
+def saved(full, redacted, folder, outcome, why=None):
+    print(full)
+    print(redacted, end='')
+    print(f'\nSaved owner-only in {folder}.', file=sys.stderr)
+    left = sorted(path.name for path in outcome.get('previous', ()) if os.path.lexists(path))
+    if why and left:
+        print(f'{why}; left behind: {", ".join(left)}. Each holds a previous card and can be deleted.',
+              file=sys.stderr)
+    return 0
 
 
 def main(argv=None):
@@ -413,27 +424,30 @@ def main(argv=None):
         args = parse_args(argv)
     except SystemExit as exit_:
         return 0 if exit_.code == 0 else 2
-    gh = shutil.which('gh')
+    gh, outcome = shutil.which('gh'), {}
     try:
         if gh is None:
             raise Stop('gh is not installed or not on PATH')
         merges, read, reasons = collect(gh, args.repo, args.limit)
         full, redacted = cards(args.repo, args.state, merges, read, reasons)
         folder = owner_folder(args.state)
-        save(folder, {'card.txt': full, 'redacted.txt': redacted})
+        save(folder, {'card.txt': full, 'redacted.txt': redacted}, outcome)
     except Stop as stop:
         print(f'proof: read failed or not saved: {stop}. Any saved cards were kept.', file=sys.stderr)
         return 1
     except OSError as error:
+        if outcome:
+            why = f'Removing the backups of the previous cards failed ({error.strerror})'
+            return saved(full, redacted, folder, outcome, why)
         print(f'proof: could not save the cards ({error.strerror}). Any saved cards were kept.', file=sys.stderr)
         return 1
     except KeyboardInterrupt:
+        if outcome:
+            why = 'Interrupted while removing the backups of the previous cards'
+            return saved(full, redacted, folder, outcome, why)
         print('proof: interrupted. Any saved cards were kept.', file=sys.stderr)
         return 1
-    print(full)
-    print(redacted, end='')
-    print(f'\nSaved owner-only in {folder}.', file=sys.stderr)
-    return 0
+    return saved(full, redacted, folder, outcome)
 
 
 if __name__ == '__main__':

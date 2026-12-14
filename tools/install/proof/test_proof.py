@@ -541,8 +541,10 @@ class Proof(unittest.TestCase):
             if Path(target).name == 'redacted.txt' and Path(source).name.endswith('.tmp'):
                 raise OSError(28, 'No space left on device')
             return real_replace(source, target)
-        cases = (('interrupt after the backup cleanup', interrupt_after('.old', KeyboardInterrupt()), real_replace, True),
-                 ('failed backup cleanup', interrupt_after('.old', OSError(5, 'Input/output error')), real_replace, True),
+        cases = (('interrupt after the backup cleanup', interrupt_after('.old', KeyboardInterrupt()),
+                  real_replace, True),
+                 ('failed backup cleanup', interrupt_after('.old', OSError(5, 'Input/output error')),
+                  real_replace, True),
                  ('interrupt during a failed save', interrupt_after('.tmp', KeyboardInterrupt()), no_space, False))
         for name, unlink, replace, published in cases:
             with self.subTest(name):

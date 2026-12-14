@@ -148,8 +148,11 @@ Both cards are printed to standard output and saved as `card.txt` and
 existing folder is tightened). The two cards are published as a pair:
 each is written to a temporary file, the saved cards are kept as hard links,
 and each temporary file is renamed into place; when a rename fails, the cards
-already replaced are put back from the kept links, so a failed save leaves the
-previous pair as it was. Other files in
+already replaced are put back from the kept links, so a failed or interrupted
+save leaves the previous pair as it was and exits `1`. The save is published
+once both renames succeed; a failure or interrupt after that, while the kept
+links are removed, still prints both cards and exits `0`, naming any kept link
+left behind (it holds a previous card and can be deleted). Other files in
 the folder are kept. A symlinked or non-folder `<state>`, `setup` or `proof`
 is refused. There is no report, counter, endpoint or automatic share: sharing
 a card is the owner's own copy and paste.
