@@ -53,14 +53,19 @@ A merged pull request is a **fleet merge** when all four hold:
    status contract, with `agent: builder`. Its first line is exactly
    `<!-- openwiz:status v1 -->`, then one `key: value` line per field, each key
    once, only the contract's keys, every required field present and each value
-   in the contract's form. A note the contract's reader would show as unknown
-   (a missing or repeated field, an unknown key, another marker version) does
-   not count.
+   in the contract's form: one line of plain text with no quote mark, no
+   leading `>`, and no machine path, credential, thread or CloudRoom id. A note
+   the pinned status reader would show as unknown (a missing or repeated field,
+   an unknown key, a quoted or private value, another marker version) does not
+   count.
 3. A record author posted a comment on the pull request, created no later than
    the merge, whose first line is `VERDICT: APPROVE at <commit>`, where
    `<commit>` is the full 40-character head commit. A verdict or note dated
    after the merge, or with no readable time, is not evidence the merge went
-   through the fleet.
+   through the fleet. Its current text must also date from the merge or
+   earlier: a comment last edited after the merge, or whose edit time GitHub
+   did not return, does not count, and one edited before the merge counts from
+   its last edit time, printed `at or before` that time.
 4. GitHub shows it merged at that head: it is in the merged list and its head
    commit is that `<commit>`.
 

@@ -48,6 +48,38 @@ NOTE_PR = re.compile(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/
 NOTE_PREVIEW = re.compile(r'https://(?![^/:]*\.(?:local|internal|lan|localhost)(?:[:/]|$))'
                           r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}(?::[0-9]{1,5})?(?:/[^\s"<>?#@\\]*)?')
 CONTROL = re.compile(r'[\x00-\x1f\x7f]')
+QUOTE = re.compile('["“”]')
+LINK = re.compile(r'\bhttps?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[^\s"\'<>?#]*)?', re.I)
+PART = r'(?:[\w.~+-]|\\.)(?:[\w.~+-]|\\.| (?=[\w.~+-]))*'
+
+
+class OffLinks:
+
+    def __init__(self, pattern, flags=0):
+        self.pattern = re.compile(pattern, flags)
+
+    def search(self, text):
+        return self.pattern.search(LINK.sub('link', text))
+
+
+PRIVATE = (
+    ('a thread id', re.compile(r'(?<![A-Za-z0-9])thr_', re.I)),
+    ('a CloudRoom id', re.compile(r'(?<![A-Za-z0-9])(?:proj|prj|mch|usr|acct|auto|cr)_[A-Za-z0-9]', re.I)),
+    ('a machine path', re.compile(
+        r'(?<![\w.:/~-])(?:~/|/(?:Users|home|root|tmp|var|private|mnt|Volumes|opt|srv|code)(?:/|\b))', re.I)),
+    ('a machine path', re.compile(r'(?<![A-Za-z0-9])[A-Za-z]:\\')),
+    ('a machine path', OffLinks(r'[\w.-]:[\'"]?~?/(?!/)')),
+    ('a machine path', re.compile(rf'(?<![\w.:/~@%$}}\\-])/{PART}/[\w.~+-]')),
+    ('a machine path', re.compile(r'\$\{?HOME\b|%(?:USERPROFILE|HOMEPATH|HOMEDRIVE|APPDATA|LOCALAPPDATA)%', re.I)),
+    ('a machine path', re.compile(r'\\\\[\w.$-]+\\')),
+    ('a machine path', re.compile(r'\bfile:', re.I)),
+    ('a credential', re.compile(
+        r'\b(?:[a-z0-9_]*token|[a-z0-9_]*key|secret|password|passwd|pwd|sig|signature|auth|credentials?)\s*=', re.I)),
+    ('a credential', re.compile(r'\b(?:password|passwd|secret|token)\s*:\s*\S|\bbearer\s+\S', re.I)),
+    ('a credential', OffLinks(r'\b(?:[a-z0-9_]*token|[a-z0-9_]*key|auth)\s*:\s*\S', re.I)),
+    ('a credential', re.compile(r'\bgh[pousr]_[A-Za-z0-9]{8,}|\bgithub_pat_|\bAKIA[0-9A-Z]{16}\b'
+                                r'|\bxox[abprs]-|\bsk-[A-Za-z0-9_-]{16,}')),
+)
 
 QUERY = '''query($owner: String!, $name: String!, $cursor: String, $settings: Boolean!) {
   repository(owner: $owner, name: $name) {
@@ -57,13 +89,13 @@ QUERY = '''query($owner: String!, $name: String!, $cursor: String, $settings: Bo
       pageInfo { hasNextPage endCursor }
       nodes {
         number title mergedAt headRefOid
-        comments(last: 100) { totalCount nodes { author { login } body createdAt } }
+        comments(last: 100) { totalCount nodes { author { login } body createdAt lastEditedAt } }
         closingIssuesReferences(first: 10) {
           totalCount
           nodes {
             number
             parent { number }
-            comments(first: 100) { totalCount nodes { author { login } body createdAt } }
+            comments(first: 100) { totalCount nodes { author { login } body createdAt lastEditedAt } }
           }
         }
       }
@@ -167,6 +199,8 @@ def note_fields(body):
             return None
         if not value or CONTROL.search(value) or len(value) > NOTE_LONGEST.get(key, 300):
             return None
+        if any(pattern.search(value) for _, pattern in PRIVATE) or QUOTE.search(value) or value.startswith('>'):
+            return None
         fields[key] = value
     if any(key not in fields for key in NOTE_REQUIRED):
         return None
@@ -193,6 +227,15 @@ def by_merge(stamp, merged):
     return at is not None and merged is not None and at <= merged
 
 
+def posted(comment, merged):
+    if 'lastEditedAt' not in comment or not by_merge(comment.get('createdAt'), merged):
+        return None
+    edited = comment['lastEditedAt']
+    if edited is None:
+        return comment['createdAt'], True
+    return (edited, False) if by_merge(edited, merged) else None
+
+
 def cut(connection):
     connection = obj(connection)
     total = connection.get('totalCount')
@@ -203,22 +246,23 @@ def judge(pr, authors):
     head = pr.get('headRefOid') or ''
     merged = when(pr.get('mergedAt'))
     comments = obj(pr.get('comments'))
-    approvals = [c['createdAt'] for c in by(comments.get('nodes'), authors)
+    approvals = [at for c in by(comments.get('nodes'), authors)
                  if (m := VERDICT.fullmatch(c['body'].split('\n', 1)[0].strip())) and m.group(1) == head
-                 and by_merge(c.get('createdAt'), merged)]
+                 and (at := posted(c, merged))]
     if not approvals and cut(comments):
         raise Cut('pr-comments')
     issues = obj(pr.get('closingIssuesReferences'))
-    found, unread = None, False
+    found, unread, edited = None, False, False
     for issue in items(issues.get('nodes')):
         if not obj(issue).get('parent'):
             continue
         notes = obj(issue.get('comments'))
-        starts = [c['createdAt'] for c in by(notes.get('nodes'), authors)
-                  if builder_note(c['body']) and by_merge(c.get('createdAt'), merged)]
+        starts = [at for c in by(notes.get('nodes'), authors)
+                  if builder_note(c['body']) and (at := posted(c, merged))]
         if starts:
-            if found is None or min(starts) < found[0]:
-                found = (min(starts), issue.get('number'))
+            edited = edited or not all(exact for _, exact in starts)
+            if found is None or min(starts)[0] < found[0]:
+                found = (min(starts)[0], issue.get('number'))
         elif cut(notes):
             unread = True
     if found is None and cut(issues):
@@ -227,7 +271,8 @@ def judge(pr, authors):
         raise Cut('ticket-comments')
     if not approvals or found is None:
         return None
-    return found[0], min(approvals), found[1], not (unread or cut(issues)), not cut(comments)
+    return (found[0], min(approvals)[0], found[1], not (unread or cut(issues) or edited),
+            all(exact for _, exact in approvals) and not cut(comments))
 
 
 def collect(gh, repo, limit):

@@ -113,9 +113,10 @@ The agent runs each command itself and reads its JSON. `<root>` is the install f
 
 ## Check your first merge
 
-Once your fleet has merged something, read it back from GitHub and get a card you can check. The proof tool is not in the release you installed (the `$openwiz` clone of `<tag>` above, up to `v0.1.2`, has no `tools/install/proof/`), so clone the current default branch into a separate private temporary folder as `$openwiz_proof`, then run it with `gh` signed in as a login that can push to your repository:
+Once your fleet has merged something, read it back from GitHub and get a card you can check. The proof tool is not in the release you installed (the `$openwiz` clone of `<tag>` above, up to `v0.1.2`, has no `tools/install/proof/`), so clone the current default branch into a new private temporary folder (`mktemp -d`) named `$openwiz_proof`, then run it with `gh` signed in as a login that can push to your repository:
 
 ```sh no-run: needs a signed-in gh and a repository you can push to
+openwiz_proof="$(mktemp -d)"
 git clone --depth 1 https://github.com/openwizdev/OpenWiz "$openwiz_proof"
 OPENWIZ_STATE_DIR=<state> python3 -I -B "$openwiz_proof"/tools/install/proof/proof.py --repo <owner>/<repo> --state-dir <state>
 ```
