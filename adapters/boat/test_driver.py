@@ -3,7 +3,6 @@
 
 Run: python3 -I adapters/boat/test_driver.py   (Linux: the kit watches /proc)
 """
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import ctypes
 import json
 import os
@@ -18,27 +17,6 @@ import time
 import unittest
 
 sys.dont_write_bytecode = True
-
-
-def _available_cpus():
-    detected = os.cpu_count() or 1
-    try:
-        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
-        if quota != 'max' and int(period) > 0:
-            detected = min(detected, max(1, int(quota) // int(period)))
-    except (OSError, ValueError):
-        pass
-    return detected
-
-
-def _worker_count(task_count, cap=4):
-    raw = os.environ.get('OPENWIZ_TEST_WORKERS')
-    if raw:
-        try:
-            return max(1, min(int(raw), task_count))
-        except ValueError:
-            pass
-    return max(1, min(_available_cpus(), cap, task_count))
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
 from adapter_tests import alive
@@ -1472,90 +1450,5 @@ class Boat(unittest.TestCase):
         self.assertEqual(turns[0][turns[0].index('--model') + 1], 'kimi-code/kimi-for-coding')
 
 
-def _iter_tests(suite):
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from _iter_tests(item)
-        else:
-            yield item
-
-
-def _run_parallel(heavy=(), verbosity=1):
-    if len(sys.argv) > 1 or os.environ.get('OPENWIZ_TEST_SERIAL') == '1':
-        unittest.main(verbosity=verbosity)
-        return
-    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules['__main__'])
-    tests = list(_iter_tests(suite))
-    workers = _worker_count(len(tests))
-    if workers <= 1 or len(tests) <= 1:
-        unittest.main(verbosity=verbosity)
-        return
-    rank = {name: i for i, name in enumerate(heavy)}
-    ordered = sorted(
-        tests,
-        key=lambda t: (rank.get(t._testMethodName, len(rank)), f'{type(t).__name__}.{t._testMethodName}'),
-    )
-    script = os.path.abspath(__file__)
-    child_env = dict(os.environ, OPENWIZ_TEST_SERIAL='1')
-    ran_re = re.compile(r'^Ran (\d+) tests? in ', re.M)
-    skip_re = re.compile(r'^OK \(skipped=(\d+)\)', re.M)
-
-    def run_one(test_name):
-        proc = subprocess.run([sys.executable, '-I', script, test_name],
-                              env=child_env, capture_output=True, text=True)
-        out = (proc.stdout or '') + (proc.stderr or '')
-        m = ran_re.search(out)
-        count = int(m.group(1)) if m else 0
-        sm = skip_re.search(out)
-        skipped = int(sm.group(1)) if sm else 0
-        return test_name, proc.returncode, count, skipped, out
-
-    started = time.monotonic()
-    total_ran = 0
-    total_skipped = 0
-    failed = []
-    names = [f'{type(t).__name__}.{t._testMethodName}' for t in ordered]
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(run_one, name) for name in names]
-        for fut in as_completed(futs):
-            name, code, count, skipped, out = fut.result()
-            total_ran += count
-            total_skipped += skipped
-            ok = code == 0 and count == 1
-            if not ok:
-                failed.append((name, code, count, out))
-            if verbosity >= 2:
-                status = 'skipped' if (ok and skipped) else ('ok' if ok else 'FAIL')
-                sys.stderr.write(f'{name} ... {status}\n')
-            else:
-                sys.stderr.write(('s' if skipped else '.') if ok else 'F')
-            sys.stderr.flush()
-    if verbosity < 2:
-        sys.stderr.write('\n')
-    for name, code, count, out in failed:
-        sys.stderr.write('=' * 70 + f'\nFAIL: {name} (exit={code}, ran={count})\n' + '-' * 70 + f'\n{out}\n')
-    elapsed = time.monotonic() - started
-    sys.stderr.write('-' * 70 + f'\nRan {total_ran} tests in {elapsed:.3f}s\n\n')
-    if not failed and total_ran == len(names):
-        note = f' (skipped={total_skipped})' if total_skipped else ''
-        sys.stderr.write(f'OK{note}\n')
-        sys.stderr.flush()
-        return
-    sys.stderr.write(f'FAILED (failures={len(failed)}, ran={total_ran}, expected={len(names)})\n')
-    sys.stderr.flush()
-    sys.exit(1)
-
-
 if __name__ == '__main__':
-    _run_parallel(
-        heavy=(
-            'test_without_proc_as_on_macos_the_kit_passes_and_stop_ends_each_grandchild',
-            'test_kit_passes_all_five',
-            'test_a_wake_after_the_turn_ended_prompts_the_saved_conversation',
-            'test_an_effort_reaches_boat_as_reasoning_effort',
-            'test_an_effort_boat_cannot_set_is_refused_and_starts_nothing',
-            'test_version_lists_effort_and_the_readme_says_how',
-            'test_the_driver_reads_the_level_list_boat_1_0_105_prints',
-        ),
-        verbosity=1,
-    )
+    unittest.main()

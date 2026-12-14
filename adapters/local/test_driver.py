@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import importlib.machinery
 import importlib.util
@@ -1335,90 +1335,5 @@ class Local(unittest.TestCase):
         self.assertEqual(len([line for line in lines if line.startswith('- **Cap:** ')]), 1)
 
 
-def _iter_tests(suite):
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from _iter_tests(item)
-        else:
-            yield item
-
-
-def _run_parallel(heavy=(), verbosity=2):
-    if len(sys.argv) > 1 or os.environ.get('OPENWIZ_TEST_SERIAL') == '1':
-        unittest.main(verbosity=verbosity)
-        return
-    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules['__main__'])
-    tests = list(_iter_tests(suite))
-    workers = _worker_count(len(tests))
-    if workers <= 1 or len(tests) <= 1:
-        unittest.main(verbosity=verbosity)
-        return
-    rank = {name: i for i, name in enumerate(heavy)}
-    ordered = sorted(
-        tests,
-        key=lambda t: (rank.get(t._testMethodName, len(rank)), f'{type(t).__name__}.{t._testMethodName}'),
-    )
-    script = os.path.abspath(__file__)
-    child_env = dict(os.environ, OPENWIZ_TEST_SERIAL='1')
-    ran_re = re.compile(r'^Ran (\d+) tests? in ', re.M)
-    skip_re = re.compile(r'^OK \(skipped=(\d+)\)', re.M)
-
-    def run_one(test_name):
-        proc = subprocess.run([sys.executable, '-I', script, test_name],
-                              env=child_env, capture_output=True, text=True)
-        out = (proc.stdout or '') + (proc.stderr or '')
-        m = ran_re.search(out)
-        count = int(m.group(1)) if m else 0
-        sm = skip_re.search(out)
-        skipped = int(sm.group(1)) if sm else 0
-        return test_name, proc.returncode, count, skipped, out
-
-    started = time.monotonic()
-    total_ran = 0
-    total_skipped = 0
-    failed = []
-    names = [f'{type(t).__name__}.{t._testMethodName}' for t in ordered]
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(run_one, name) for name in names]
-        for fut in as_completed(futs):
-            name, code, count, skipped, out = fut.result()
-            total_ran += count
-            total_skipped += skipped
-            ok = code == 0 and count == 1
-            if not ok:
-                failed.append((name, code, count, out))
-            if verbosity >= 2:
-                status = 'skipped' if (ok and skipped) else ('ok' if ok else 'FAIL')
-                sys.stderr.write(f'{name} ... {status}\n')
-            else:
-                sys.stderr.write(('s' if skipped else '.') if ok else 'F')
-            sys.stderr.flush()
-    if verbosity < 2:
-        sys.stderr.write('\n')
-    for name, code, count, out in failed:
-        sys.stderr.write('=' * 70 + f'\nFAIL: {name} (exit={code}, ran={count})\n' + '-' * 70 + f'\n{out}\n')
-    elapsed = time.monotonic() - started
-    sys.stderr.write('-' * 70 + f'\nRan {total_ran} tests in {elapsed:.3f}s\n\n')
-    if not failed and total_ran == len(names):
-        note = f' (skipped={total_skipped})' if total_skipped else ''
-        sys.stderr.write(f'OK{note}\n')
-        sys.stderr.flush()
-        return
-    sys.stderr.write(f'FAILED (failures={len(failed)}, ran={total_ran}, expected={len(names)})\n')
-    sys.stderr.flush()
-    sys.exit(1)
-
-
 if __name__ == '__main__':
-    _run_parallel(
-        heavy=(
-            'test_kit_passes_all_five_with_each_listed_row_reading_this_readme',
-            'test_kit_passes_all_five_with_each_harness',
-            'test_without_proc_as_on_macos_the_kit_passes_and_stop_ends_each_grandchild',
-            'test_every_level_each_cli_documents_reaches_it',
-            'test_each_built_in_gets_the_effort_flag_at_start_and_at_wake',
-            'test_usage_limit_waits_and_resumes_once_on_same_model',
-            'test_overload_without_reset_time_backs_off_60_120_then_stops',
-        ),
-        verbosity=2,
-    )
+    unittest.main(verbosity=2)
