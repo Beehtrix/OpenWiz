@@ -1,0 +1,26 @@
+Red run at merge commit 5f2794d1 (origin/main merged into this branch, no fix yet):
+$ python3 -I kernel/driver-kit/test_kit.py Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares
+test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares (__main__.Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares) ... FAIL
+
+======================================================================
+FAIL: test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares (__main__.Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "kernel/driver-kit/test_kit.py", line 2094, in test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares
+    self.assertEqual(sorted(plan), sorted('Kit.' + n for n in unittest.defaultTestLoader.getTestCaseNames(Kit)))
+AssertionError: Lists differ: ['AdapterTestHelpers.test_no_adapter_test_c[5861 chars]out'] != ['Kit.test_a_checkout_executable_outside_th[5775 chars]out']
+
+First differing element 0:
+'AdapterTestHelpers.test_no_adapter_test_c[37 chars]lper'
+'Kit.test_a_checkout_executable_outside_th[30 chars]ness'
+
+First list contains 1 additional elements.
+First extra element 79:
+'Kit.test_without_the_key_helper_the_kit_refuses_a_driver_with_a_readme_and_runs_one_without'
+
+Diff is 6241 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.076s
+
+FAILED (failures=1)

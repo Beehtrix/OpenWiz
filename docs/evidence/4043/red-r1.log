@@ -1,0 +1,44 @@
+   Compiling openwiz-cli v0.0.1-dev (<repo>/crates/cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.70s
+     Running tests/ghost_predict.rs (target/debug/deps/ghost_predict-05b5bcd1601cbb44)
+
+running 5 tests
+test predict_ranks_synthetic_sources_and_blank_fallback_over_http_and_stdio ... ok
+test predict_ignores_unwritten_ghost_state_folders ... FAILED
+test predict_reads_contracted_states_v1_from_home_checkout ... FAILED
+test predict_enforces_pairing_host_origin_and_strict_request_shape ... ok
+test predict_reads_contracted_feed_v1_and_guards_model_tier ... FAILED
+
+failures:
+
+---- predict_ignores_unwritten_ghost_state_folders stdout ----
+
+thread 'predict_ignores_unwritten_ghost_state_folders' (4377) panicked at crates/cli/tests/ghost_predict.rs:78:9:
+assertion `left == right` failed
+  left: Object {"confidence": Number(0.94), "id": String("pred_0001"), "prompt": String("D9 yes"), "source": String("open_decision_request")}
+ right: Null
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- predict_reads_contracted_states_v1_from_home_checkout stdout ----
+
+thread 'predict_reads_contracted_states_v1_from_home_checkout' (4384) panicked at crates/cli/tests/ghost_predict.rs:131:5:
+assertion `left == right` failed: {"prediction":null,"schema":"openwiz.next-prompt.v1"}
+  left: Null
+ right: "factory_states"
+
+---- predict_reads_contracted_feed_v1_and_guards_model_tier stdout ----
+
+thread 'predict_reads_contracted_feed_v1_and_guards_model_tier' (4379) panicked at crates/cli/tests/ghost_predict.rs:131:5:
+assertion `left == right` failed: {"prediction":null,"schema":"openwiz.next-prompt.v1"}
+  left: Null
+ right: "factory_feed"
+
+
+failures:
+    predict_ignores_unwritten_ghost_state_folders
+    predict_reads_contracted_feed_v1_and_guards_model_tier
+    predict_reads_contracted_states_v1_from_home_checkout
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p openwiz-cli --test ghost_predict`

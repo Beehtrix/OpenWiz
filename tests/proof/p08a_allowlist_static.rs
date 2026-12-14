@@ -540,9 +540,18 @@ const MODELS_ACL_LISTER: &str = "../crates/cli/src/models.rs";
 /// - https://github.com/jparker2006/ClosedWiz/issues/3436#issuecomment-7507756260
 const USAGE_DRIVER_RUNNER: &str = "../crates/cli/src/usage.rs";
 
+const LOOP_SCHEDULER_LAUNCHER: &str = "../crates/cli/src/loop_apply.rs";
+
+/// LR11 (#3804), approved by Jake 2026-11-30: `openwiz loop fire` starts only
+/// the loop's check by its absolute shebang and then the bound starter (`t3`
+/// or the local harness row's headless command), through one `launch` with a
+/// cleared environment holding PATH, HOME and the granted names only.
+/// Private record: https://github.com/jparker2006/ClosedWiz/issues/3436#issuecomment-7300169765
+const LOOP_FIRE: &str = "../crates/cli/src/loop_fire.rs";
+
 #[test]
 fn allowlist_source_contracts_preserve_original_cases() {
-    let cases: [(&str, fn()); 14] = [
+    let cases: [(&str, fn()); 15] = [
         (
             "bg2_usage_driver_exception_rejects_planted_widening",
             bg2_usage_driver_exception_rejects_planted_widening,
@@ -562,6 +571,10 @@ fn allowlist_source_contracts_preserve_original_cases() {
         (
             "l3_repository_exception_rejects_planted_breaks",
             l3_repository_exception_rejects_planted_breaks,
+        ),
+        (
+            "lr5_scheduler_launcher_exception_rejects_planted_widening",
+            lr5_scheduler_launcher_exception_rejects_planted_widening,
         ),
         (
             "no_product_source_spells_a_forbidden_argument",
@@ -662,6 +675,11 @@ fn only_the_adapter_can_start_a_process_and_only_from_the_allowlist() {
         .canonicalize()
         .expect("the usage driver runner");
     let mut usage_ran = false;
+    let scheduler_launcher = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(LOOP_SCHEDULER_LAUNCHER)
+        .canonicalize()
+        .expect("the loop scheduler launcher");
+    let mut scheduler_checked = false;
     let canonical_loop = |file| {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(file)
@@ -670,6 +688,8 @@ fn only_the_adapter_can_start_a_process_and_only_from_the_allowlist() {
     };
     let loop_repository = canonical_loop(LOOP_REPOSITORY);
     let mut checked_loops = [false; 1];
+    let loop_fire = canonical_loop(LOOP_FIRE);
+    let mut fired = false;
     for (path, text) in product_sources() {
         let starts_process = text.contains("process::Command")
             || text.contains("Command::new")
@@ -710,6 +730,15 @@ fn only_the_adapter_can_start_a_process_and_only_from_the_allowlist() {
                 "{MODELS_ACL_LISTER}"
             );
             models_listed = true;
+            continue;
+        }
+        if canonical == loop_fire {
+            assert_eq!(
+                loop_fire_problems(&text),
+                Vec::<String>::new(),
+                "{LOOP_FIRE}"
+            );
+            fired = true;
             continue;
         }
         if canonical == usage_runner {
@@ -753,6 +782,15 @@ fn only_the_adapter_can_start_a_process_and_only_from_the_allowlist() {
             signed = true;
             continue;
         }
+        if canonical == scheduler_launcher {
+            assert_eq!(
+                loop_scheduler_problems(&text),
+                Vec::<String>::new(),
+                "{LOOP_SCHEDULER_LAUNCHER}"
+            );
+            scheduler_checked = true;
+            continue;
+        }
         assert!(
             !starts_process || in_adapter,
             "{path:?} starts a process outside the canonical permitted sources"
@@ -780,6 +818,11 @@ fn only_the_adapter_can_start_a_process_and_only_from_the_allowlist() {
     assert!(init_launched, "{INIT_LAUNCHER} was not checked");
     assert!(models_listed, "{MODELS_ACL_LISTER} was not checked");
     assert!(usage_ran, "{USAGE_DRIVER_RUNNER} was not checked");
+    assert!(
+        scheduler_checked,
+        "{LOOP_SCHEDULER_LAUNCHER} was not checked"
+    );
+    assert!(fired, "{LOOP_FIRE} was not checked");
     assert_eq!(checked_loops, [true; 1], "the canonical L3 gate checked");
 }
 
@@ -1183,11 +1226,18 @@ fn l3_repository_exception_rejects_planted_breaks() {
 
 fn l3_exceptions_reject_aliased_process_starts() {
     let mut missed = Vec::new();
-    for (name, text, inspect) in [(
-        "repository",
-        include_str!("../../crates/cli/src/state/loops/repository.rs"),
-        l3_repository_problems as fn(&str) -> Vec<String>,
-    )] {
+    for (name, text, inspect) in [
+        (
+            "repository",
+            include_str!("../../crates/cli/src/state/loops/repository.rs"),
+            l3_repository_problems as fn(&str) -> Vec<String>,
+        ),
+        (
+            "scheduler launcher",
+            include_str!("../../crates/cli/src/loop_apply.rs"),
+            loop_scheduler_problems as fn(&str) -> Vec<String>,
+        ),
+    ] {
         assert!(inspect(text).is_empty(), "clean {name}");
         for extra in [
             r#"use std::process::Command as C;
@@ -2000,6 +2050,220 @@ fn init_interpreter_exception_rejects_planted_widening() {
     }
 }
 
+fn loop_scheduler_problems(text: &str) -> Vec<String> {
+    let code = l3_compact(text);
+    let mut problems = Vec::new();
+    l3_counts(
+        &mut problems,
+        &code,
+        &[
+            ("Command::new(", 1),
+            ("process::Command", 1),
+            ("process::Stdio", 4),
+            ("process::{", 0),
+            ("processas", 0),
+            ("Commandas", 0),
+            ("CommandExt", 0),
+            (".arg(", 0),
+            (".args(", 1),
+            (".env(", 0),
+            (".envs(", 0),
+            (".env_clear(", 0),
+            (".env_remove(", 0),
+            (".current_dir(", 0),
+            (".output(", 0),
+            (".status(", 0),
+            (".exec(", 0),
+            (".spawn(", 1),
+            ("::spawn(", 1),
+            ("thread::spawn(", 1),
+            ("::output(", 0),
+            ("::status(", 0),
+            ("::exec(", 0),
+            (
+                "constSCHEDULER_TIMEOUT:std::time::Duration=std::time::Duration::from_secs(30);",
+                1,
+            ),
+        ],
+    );
+    let count = |marker: &str| code.matches(marker).count();
+    if count("Command") != count("RoomCommand") + 1 {
+        problems.push("Command outside the one launcher".to_owned());
+    }
+    if count("process::") != count("process::id()") + 5 {
+        problems.push("process:: outside the one launcher".to_owned());
+    }
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn scheduler_argv(call: SchedulerCall<'_>) -> Option<(&'static str, Vec<String>)>",
+        r#"fn scheduler_argv(call: SchedulerCall<'_>) -> Option<(&'static str, Vec<String>)> {
+    let fixed = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    match call {
+        SchedulerCall::CrontabList => Some(("crontab", fixed(&["-l"]))),
+        SchedulerCall::CrontabInstall(_) => Some(("crontab", fixed(&["-"]))),
+        SchedulerCall::SystemdReload => Some(("systemctl", fixed(&["--user", "daemon-reload"]))),
+        SchedulerCall::SystemdEnable(id) if openwiz_core::loops::marker::is_id(id) => {
+            let mut argv = fixed(&["--user", "enable", "--now"]);
+            argv.push(cron::timer_name(id));
+            Some(("systemctl", argv))
+        }
+        SchedulerCall::SystemdEnable(_) => None,
+    }
+}
+"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "pub(super) fn run_scheduler_call(call: SchedulerCall<'_>) -> Result<Ran, String>",
+        r#"pub(super) fn run_scheduler_call(call: SchedulerCall<'_>) -> Result<Ran, String> {
+    use std::io::Read;
+    let (program, argv) = scheduler_argv(call).ok_or("scheduler call refused")?;
+    let input = match call {
+        SchedulerCall::CrontabInstall(text) => Some(text),
+        _ => None,
+    };
+    let shown = format!("{program} {}", argv.join(" "));
+    let stdin = if input.is_some() {
+        std::process::Stdio::piped()
+    } else {
+        std::process::Stdio::null()
+    };
+    let mut child = std::process::Command::new(program)
+        .args(&argv)
+        .stdin(stdin)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{shown}: {e}"))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("{shown}: {e}"))?;
+    }
+    let pipe = |r: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out = pipe(
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
+    let err = pipe(
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait().map_err(|e| format!("{shown}: {e}"))? {
+            Some(status) => break status,
+            None if started.elapsed() > SCHEDULER_TIMEOUT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{shown}: timed out"));
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(10)),
+        }
+    };
+    let text =
+        |h: std::thread::JoinHandle<Vec<u8>>| String::from_utf8(h.join().unwrap_or_default());
+    Ok(Ran {
+        ok: status.success(),
+        code: status.code(),
+        stdout: text(out).map_err(|_| format!("{shown}: output is not UTF-8"))?,
+        stderr: text(err).unwrap_or_default(),
+    })
+}
+"#,
+    );
+    problems
+}
+
+fn lr5_scheduler_launcher_exception_rejects_planted_widening() {
+    let code = l3_compact(include_str!("../../crates/cli/src/loop_apply.rs"));
+    assert_eq!(loop_scheduler_problems(&code), Vec::<String>::new());
+    for (from, to) in [
+        (
+            r#"("crontab", fixed(&["-l"]))"#,
+            r#"("crontab", fixed(&["-r"]))"#,
+        ),
+        (
+            r#"("crontab", fixed(&["-l"]))"#,
+            r#"("/bin/sh", fixed(&["-l"]))"#,
+        ),
+        (r#"fixed(&["-"])"#, r#"fixed(&["-", "-i"])"#),
+        (
+            r#"fixed(&["--user", "daemon-reload"])"#,
+            r#"fixed(&["--user", "daemon-reexec"])"#,
+        ),
+        (
+            r#"fixed(&["--user", "daemon-reload"])"#,
+            r#"fixed(&["daemon-reload"])"#,
+        ),
+        (
+            r#"fixed(&["--user", "enable", "--now"])"#,
+            r#"fixed(&["--user", "disable", "--now"])"#,
+        ),
+        (
+            r#"fixed(&["--user", "enable", "--now"])"#,
+            r#"fixed(&["--user", "is-enabled"])"#,
+        ),
+        (
+            "argv.push(cron::timer_name(id));",
+            "argv.push(id.to_owned());",
+        ),
+        ("if openwiz_core::loops::marker::is_id(id)", "if true"),
+        (
+            "SchedulerCall::SystemdEnable(_) => None,",
+            r#"SchedulerCall::SystemdEnable(id) => Some(("systemctl", vec![id.to_owned()])),"#,
+        ),
+        (
+            "std::process::Command::new(program)",
+            r#"std::process::Command::new("/bin/sh")"#,
+        ),
+        (".args(&argv)", r#".args(&argv).arg("--extra")"#),
+        (".args(&argv)", r#".args(&argv).env("SYN", "1")"#),
+        (".args(&argv)", r#".args(&argv).current_dir("/synthetic")"#),
+        (
+            ".stdout(std::process::Stdio::piped())",
+            ".stdout(std::process::Stdio::inherit())",
+        ),
+        (".spawn()", ".output()"),
+        (
+            "None if started.elapsed() > SCHEDULER_TIMEOUT",
+            "None if false",
+        ),
+        ("Duration::from_secs(30);", "Duration::from_secs(3000);"),
+    ] {
+        let planted = l3_plant(&code, from, to);
+        assert!(
+            !loop_scheduler_problems(&planted).is_empty(),
+            "missed {from} -> {to}"
+        );
+    }
+    for extra in [
+        r#"fn extra() { std::process::Command::new("/bin/sh").spawn(); }"#,
+        r#"use std::process::Command as C; fn extra() { C::spawn(&mut C::new("/bin/sh")); }"#,
+        r#"type C = Command; fn extra() { C::new("/bin/sh").spawn(); }"#,
+        r#"fn extra(c: &mut Command) { let _ = Command::spawn(c); }"#,
+    ] {
+        assert!(
+            !loop_scheduler_problems(&format!("{code}{}", l3_compact(extra))).is_empty(),
+            "missed {extra}"
+        );
+    }
+}
+
 fn usage_driver_problems(text: &str) -> Vec<String> {
     let code = l3_compact(text);
     let mut problems = Vec::new();
@@ -2016,11 +2280,20 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
             ("locate_driver", 2),
             ("spawn_driver_usage", 2),
             ("run_driver_usage", 2),
+            ("DRIVER_USAGE_ENV", 2),
+            (
+                &l3_compact(
+                    r#"const DRIVER_USAGE_ENV: &[&str] = &[
+                    "PATH", "HOME", "TMPDIR", "TZ", "XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
+                ];"#,
+                ),
+                1,
+            ),
             (".arg(", 1),
             (".args(", 0),
             (".env(", 0),
-            (".envs(", 0),
-            (".env_clear(", 0),
+            (".envs(", 1),
+            (".env_clear(", 1),
             (".env_remove(", 0),
             (".current_dir(", 0),
             (".output(", 0),
@@ -2043,13 +2316,25 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
         &code,
         "fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf>",
         r#"fn locate_driver(root: &Path, driver: &str) -> Option<PathBuf> {
-    if !is_driver_name(driver) { return None; }
+    if !is_driver_name(driver)
+        || !root.is_absolute()
+        || root.components().any(|part| part == Component::ParentDir)
+    {
+        return None;
+    }
+    let uid = usage_owner()?;
+    if !driver_root_is_trusted(root, uid) {
+        return None;
+    }
     let dir = root.join(driver);
     let dir_meta = fs::symlink_metadata(&dir).ok()?;
-    if !dir_meta.is_dir() || dir_meta.file_type().is_symlink() { return None; }
+    if !dir_meta.is_dir() || !owned_driver_entry(&dir_meta, uid) {
+        return None;
+    }
     let path = dir.join("driver");
     let meta = fs::symlink_metadata(&path).ok()?;
-    if !meta.is_file() || meta.file_type().is_symlink() || meta.permissions().mode() & 0o111 == 0 {
+    if !meta.is_file() || !owned_driver_entry(&meta, uid) || meta.permissions().mode() & 0o111 == 0
+    {
         return None;
     }
     Some(path)
@@ -2058,9 +2343,65 @@ fn usage_driver_problems(text: &str) -> Vec<String> {
     l3_exact_function(
         &mut problems,
         &code,
+        "fn usage_owner() -> Option<u32>",
+        r#"fn usage_owner() -> Option<u32> {
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
+        return None;
+    }
+    let (reader, _writer) = io::pipe().ok()?;
+    Some(rustix::fs::fstat(&reader).ok()?.st_uid)
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn driver_root_is_trusted(root: &Path, uid: u32) -> bool",
+        r#"fn driver_root_is_trusted(root: &Path, uid: u32) -> bool {
+    let ancestors: Vec<_> = root.ancestors().collect();
+    for path in ancestors.into_iter().rev() {
+        let Ok(meta) = fs::symlink_metadata(path) else {
+            return false;
+        };
+        if !meta.is_dir() {
+            return false;
+        }
+        if path == root {
+            return owned_driver_entry(&meta, uid);
+        }
+        if (meta.uid() != uid && meta.uid() != 0)
+            || (meta.mode() & 0o022 != 0 && (meta.uid() != 0 || meta.mode() & 0o1000 == 0))
+        {
+            return false;
+        }
+    }
+    false
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn owned_driver_entry(meta: &fs::Metadata, uid: u32) -> bool",
+        r#"fn owned_driver_entry(meta: &fs::Metadata, uid: u32) -> bool {
+    meta.uid() == uid && meta.mode() & 0o022 == 0
+}"#,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
         "fn spawn_driver_usage(driver_path: &Path) -> io::Result<Child>",
         r#"fn spawn_driver_usage(driver_path: &Path) -> io::Result<Child> {
-    Command::new(driver_path).arg("usage").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+    Command::new(driver_path)
+        .arg("usage")
+        .env_clear()
+        .envs(
+            DRIVER_USAGE_ENV
+                .iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (*name, value))),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
 }"#,
     );
     l3_exact_function(
@@ -2119,9 +2460,19 @@ fn bg2_usage_driver_exception_rejects_planted_widening() {
         (".spawn()", ".output()"),
         ("if !is_driver_name(driver)", "if false"),
         (
-            "if !meta.is_file() || meta.file_type().is_symlink() || meta.permissions().mode() & 0o111 == 0",
+            "if !meta.is_file() || !owned_driver_entry(&meta, uid) || meta.permissions().mode() & 0o111 == 0",
             "if false",
         ),
+        (".env_clear()", ""),
+        (r#""CODEX_HOME","#, r#""CODEX_HOME", "SYNTHETIC_TOKEN","#),
+        ("!root.is_absolute()", "false"),
+        ("!driver_root_is_trusted(root, uid)", "false"),
+        ("!owned_driver_entry(&dir_meta, uid)", "false"),
+        (
+            "let Ok(meta) = fs::symlink_metadata(path) else",
+            "let Ok(meta) = fs::metadata(path) else",
+        ),
+        ("meta.uid() == uid && meta.mode() & 0o022 == 0", "true"),
         ("if Instant::now() >= deadline", "if false"),
         (
             "if !enabled { collected.extend(off_lanes(driver, &accounts, &current_budgets, &now_utc)); continue; }",
@@ -2143,6 +2494,151 @@ fn bg2_usage_driver_exception_rejects_planted_widening() {
     ] {
         assert!(
             !usage_driver_problems(&format!("{code}{}", l3_compact(extra))).is_empty(),
+            "missed {extra}"
+        );
+    }
+}
+
+const LOOP_FIRE_LAUNCH_SIGNATURE: &str = r#"fn launch(
+    program: &str,
+    args: &[String],
+    env: &[(String, OsString)],
+    cwd: &Path,
+    input: Option<&[u8]>,
+    limit: Duration,
+) -> std::io::Result<Ran> "#;
+
+const LOOP_FIRE_LAUNCH: &str = r#"fn launch(
+    program: &str,
+    args: &[String],
+    env: &[(String, OsString)],
+    cwd: &Path,
+    input: Option<&[u8]>,
+    limit: Duration,
+) -> std::io::Result<Ran> {
+    let mut child = std::process::Command::new(program)
+        .args(args)
+        .env_clear()
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .current_dir(cwd)
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    if let (Some(mut pipe), Some(bytes)) = (child.stdin.take(), input) {
+        let bytes = bytes.to_vec();
+        std::thread::spawn(move || pipe.write_all(&bytes));
+    }
+    let (send, received) = mpsc::channel();
+    if let Some(out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = out.take(OUTPUT_LIMIT).read_to_end(&mut buf);
+            let _ = send.send(buf);
+        });
+    }
+    let deadline = Instant::now() + limit;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            let left = deadline.saturating_duration_since(Instant::now());
+            return Ok(match received.recv_timeout(left) {
+                Ok(out) => Ran::Exited(status.code(), out),
+                Err(_) => Ran::TimedOut,
+            });
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(Ran::TimedOut);
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}"#;
+
+const LOOP_FIRE_BASE_ENV: &str = r#"fn base_env(names: &[String]) -> Vec<(String, OsString)> {
+    ["PATH", "HOME"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(names.iter().cloned())
+        .filter_map(|name| std::env::var_os(&name).map(|value| (name, value)))
+        .collect()
+}"#;
+
+fn loop_fire_problems(text: &str) -> Vec<String> {
+    let code = l3_compact(text);
+    let mut problems = Vec::new();
+    l3_counts(
+        &mut problems,
+        &code,
+        &[
+            ("Command", 1),
+            ("std::process::Command::new(program)", 1),
+            ("process::{", 0),
+            (".arg(", 0),
+            (".args(", 1),
+            (".env_clear(", 1),
+            (".env(", 0),
+            (".envs(", 1),
+            (".current_dir(", 1),
+            (".spawn(", 1),
+            (".output(", 0),
+            (".status(", 0),
+            (".exec(", 0),
+            ("launch(", 3),
+            ("base_env(", 3),
+        ],
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        LOOP_FIRE_LAUNCH_SIGNATURE,
+        LOOP_FIRE_LAUNCH,
+    );
+    l3_exact_function(
+        &mut problems,
+        &code,
+        "fn base_env(names: &[String]) -> Vec<(String, OsString)> ",
+        LOOP_FIRE_BASE_ENV,
+    );
+    problems
+}
+
+#[test]
+fn lr11_loop_fire_exception_rejects_planted_widening() {
+    let code = l3_compact(include_str!("../../crates/cli/src/loop_fire.rs"));
+    assert_eq!(loop_fire_problems(&code), Vec::<String>::new());
+    for (from, to) in [
+        (
+            "std::process::Command::new(program)",
+            "std::process::Command::new(\"/bin/sh\")",
+        ),
+        (".env_clear()", ""),
+        (".env_clear()", ".env_clear().env(\"SYN\", \"x\")"),
+        (".args(args)", ".args(args).arg(\"-c\")"),
+        (".stderr(Stdio::null())", ".stderr(Stdio::inherit())"),
+        (".spawn()?", ".output()?"),
+        ("[\"PATH\", \"HOME\"]", "[\"PATH\", \"HOME\", \"GH_TOKEN\"]"),
+        ("let _ = child.kill();", ""),
+    ] {
+        let planted = l3_plant(&code, from, to);
+        assert!(
+            !loop_fire_problems(&planted).is_empty(),
+            "missed {from} -> {to}"
+        );
+    }
+    for extra in [
+        r#"fn extra() { std::process::Command::new("/bin/sh").spawn(); }"#,
+        r#"use std::process::Command as C; fn extra() { C::new("/bin/sh").spawn(); }"#,
+        r#"use std::process::{Command as C}; fn extra() { C::new("/bin/sh"); }"#,
+        r#"fn extra() { let _ = launch("/bin/sh", &[], &[], Path::new("/"), None, Duration::ZERO); }"#,
+        r#"fn extra() { let _ = base_env(&["GH_TOKEN".to_owned()]); }"#,
+    ] {
+        assert!(
+            !loop_fire_problems(&format!("{code}{}", l3_compact(extra))).is_empty(),
             "missed {extra}"
         );
     }

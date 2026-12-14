@@ -1159,5 +1159,45 @@ class FetchTests(unittest.TestCase):
             self.route_market_compare(MARKET, ancestor_commit, 'behind', 0, 4, MARKET, ancestor_commit)
             self.assert_ok(self.add_with_tty(response='yes\n', market_commit=ancestor_commit)[0])
 
+    def test_non_string_tags_and_unreadable_build_subdir_refuse_cleanly(self):
+        package = self.package()
+        self.publish(package, FIXTURES / 'good')
+        self.route_market_main(MARKET)
+
+        bad_tags_listing = json.loads(listing(package, 'verified').decode())
+        bad_tags_listing['tags'] = [{'bad': 1}]
+        raw_bad_listing = json.dumps(bad_tags_listing).encode()
+        self.route('raw.githubusercontent.com',
+                   '/openwizdev/WizMarket/%s/listings/synthetic-host.json' % MARKET,
+                   raw_bad_listing)
+        with self.subTest(case='market_listing_non_string_tags'):
+            self.assert_refused(self.add_with_tty(response='yes\n')[0], 'not a driver')
+
+        receipt_url = 'https://github.com/openwizdev/WizMarket/blob/%s/receipts/synthetic-host/2030-01-02-%s.txt' % (
+            MARKET, package['commit'][:12])
+        pin_raw = json.dumps({'contract': 'openwiz.driver-package.v1', 'pins': [{
+            'package': package, 'publisher': 'example-publisher',
+            'evidence': {'receipt': receipt_url}}]}).encode()
+        pin_path = self.build / 'runtime' / 'pins.json'
+        pin_path.write_bytes(pin_raw)
+        pin_path.chmod(0o600)
+        self.set_manifest_asset('runtime/pins.json', pin_raw, '0600')
+        try:
+            with self.subTest(case='pin_receipt_non_string_tags'):
+                self.assert_refused(self.add_with_tty()[0], 'receipt')
+        finally:
+            pin_path.unlink()
+            self.remove_manifest_asset('runtime/pins.json')
+
+        adapters = self.build / 'runtime' / 'adapters'
+        adapters.mkdir(mode=0o700)
+        adapters.chmod(0o000)
+        try:
+            with self.subTest(case='unreadable_adapters_dir'):
+                self.assert_refused(self.add_with_tty(response='yes\n')[0], 'private directory')
+        finally:
+            adapters.chmod(0o700)
+            adapters.rmdir()
+
 if __name__ == '__main__':
     unittest.main()

@@ -108,6 +108,12 @@ impl GhostEngine {
             "draft" => self.handle_draft(body),
             "feedback" => self.handle_feedback(body),
             "bench" => self.handle_bench(body, is_http),
+            "predict" => super::predict::handle(
+                body,
+                &self.context,
+                &mut self.next_suggestion_id,
+                self.confidence_threshold,
+            ),
             _ => RefusalEnvelope::new(
                 RefusalCode::UnknownRoute,
                 format!("unknown ghost.v1 route {route:?}."),

@@ -865,14 +865,11 @@ fn a_replaced_file_keeps_its_group_and_access_acl_and_gains_none() {
 }
 
 fn run_listing(fake: &Models, listing: &str, args: &[&str]) -> (i32, String, String) {
-    use std::os::unix::fs::PermissionsExt;
     let lister = fake.0.0.join("bin/ls");
-    fs::write(
+    super::place::place_script(
         &lister,
-        format!("#!/bin/sh\necho \"$2\" >> \"$0.log\"\n{listing}"),
-    )
-    .unwrap();
-    fs::set_permissions(&lister, fs::Permissions::from_mode(0o755)).unwrap();
+        &format!("#!/bin/sh\necho \"$2\" >> \"$0.log\"\n{listing}"),
+    );
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     let source = CloudRoomSource::new(fake.0.0.join("bin/room-cli"));
     let (mut out, mut err) = (Vec::new(), Vec::new());

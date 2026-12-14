@@ -15,7 +15,21 @@ PLANNER = Path(__file__).with_name("plan_paths.py")
 ROOT = PLANNER.parents[1]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 PRIVACY = ROOT / ".github/workflows/privacy.yml"
-FAMILIES = ("adapters/", "tools/install/", "tools/github-app/", "docs/", "kernel/records-kit/")
+FAMILIES = (
+    "adapters/",
+    "tools/install/",
+    "tools/github-app/",
+    "docs/",
+    "kernel/records-kit/",
+    "contracts/fixtures/",
+    "kernel/driver-kit/",
+    "kernel/live-rig/",
+    "tools/release/",
+    "tools/skills-eval/",
+    "tools/live-smoke/",
+    "tests/new-thread/",
+    "tests/red-team/",
+)
 
 
 def plan(event, branch, *paths, cwd=None, planner=PLANNER):
@@ -59,7 +73,7 @@ class PathPlanTests(unittest.TestCase):
             ("tools/install/tests/init/test_init.py", True, [2], ["installer"]),
             ("tools/install/cloudroom/test_cloudroom.py", False, [1, 2], ["helpers", "installer"]),
             ("tools/wizskills/test_install.py", False, [2], ["release-package", "wizskills"]),
-            ("kernel/driver-kit/test_kit.py", False, [2, 3, 4], ["driver-tests", "kernel-kits", "live-rig"]),
+            ("kernel/driver-kit/test_kit.py", False, [2, 3, 4], ["driver-tests", "kernel-kits", "live-rig", "release-package"]),
         )
         for path, rust, parts, suites in cases:
             with self.subTest(path=path):
@@ -151,7 +165,7 @@ class PathPlanTests(unittest.TestCase):
             ("adapters/local/driver", adapter),
             ("kernel/records-kit/fixtures/valid.json", records),
             ("kernel/records-kit/check.py",
-             (False, False, [2, 3, 4], ["driver-tests", "installer", "kernel-kits", "live-rig", "release-package"])),
+             (False, True, [2, 3, 4], ["driver-tests", "installer", "kernel-kits", "live-rig", "release-package"])),
             ("tools/github-app/setup.py", app_shipped),
             ("tools/github-app/manifest.json", app_shipped),
             ("tools/github-app/mint-token.py", (False, True, [1, 2], ["github-app", "installer", "release-proofs"])),
@@ -182,6 +196,79 @@ class PathPlanTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(plan("pull_request", "main", path), full)
 
+    def test_release_and_contract_fixture_families_select_only_their_consumers(self):
+        none = (False, False, [], [])
+        rust_lint = (True, True, [], [])
+        cases = (
+            ("docs/hosts.md", none),
+            ("CONTRIBUTORS.md", none),
+            ("tools/contributors/credit.py", (False, True, [], [])),
+            ("tools/contributors/test_credit.py", none),
+            ("tests/new-thread/main.rs", rust_lint),
+            ("tests/harness_eval/main.rs", rust_lint),
+            ("tests/fuzz/main.rs", rust_lint),
+            ("tests/benches/fleet.rs", rust_lint),
+            ("tests/red-team/fetcher/loopback.py", none),
+            ("contracts/fixtures/wizloops/t3/at-past.json", rust_lint),
+            ("contracts/fixtures/roster/all-full/case.json", rust_lint),
+            ("contracts/fixtures/hosts/test_fixtures.py", none),
+            ("contracts/fixtures/release-grant/README.md", (False, False, [1], ["release-proofs"])),
+            ("contracts/fixtures/room/test_fixtures.py", (True, True, [4], ["driver-tests", "live-smoke"])),
+            ("contracts/fixtures/settings/test_fixtures.py", (True, True, [3], ["kernel-kits"])),
+            ("contracts/fixtures/token-service/valid.json", (False, False, [2], ["github-app"])),
+            ("contracts/fixtures/feedback-loop/valid.json", (False, False, [3], ["kernel-kits"])),
+            ("contracts/loop-cli.v1.md", rust_lint),
+            ("contracts/hosts.v1.schema.json", rust_lint),
+            ("contracts/models.v1.md", (True, True, [2], ["installer"])),
+            ("contracts/driver-package.v1.md",
+             (False, False, [1, 2, 3], ["importer", "installer", "kernel-kits", "release-package", "release-proofs"])),
+            ("kernel/driver-kit/fixtures/no-proc/python3",
+             (False, False, [2, 3, 4], ["driver-tests", "kernel-kits", "live-rig", "release-package"])),
+            ("kernel/driver-kit/kit.py",
+             (False, True, [2, 3, 4], ["driver-tests", "installer", "kernel-kits", "live-rig", "release-package"])),
+            ("kernel/driver-kit/schema.json",
+             (False, False, [1, 2, 3, 4], ["driver-tests", "installer", "kernel-kits", "live-rig", "release-package", "release-proofs"])),
+            ("kernel/live-rig/rig.py", (False, True, [2], ["live-rig"])),
+            ("kernel/live-rig/fixtures/hosts/cost-unknown.json", (False, False, [2], ["live-rig"])),
+            ("kernel/records/model/model.py", (False, True, [4], ["driver-tests"])),
+            ("tools/release/check.py", (False, True, [1], ["release-proofs"])),
+            ("tools/release/test_candidate.py", (False, False, [1], ["release-proofs"])),
+            ("tools/release/build_products.py", (False, True, [1, 2], ["helpers", "installer", "release-package"])),
+            ("tools/release/package.py", (False, True, [1, 2], ["installer", "release-package", "release-proofs"])),
+            ("tools/live-smoke/README.md", (False, False, [2, 4], ["importer", "live-smoke"])),
+            ("tools/live-smoke/test_receipt.py", (False, False, [1, 4], ["live-smoke", "release-proofs"])),
+            ("tools/live-smoke/test_fixture.py", (False, False, [1, 2, 4], ["importer", "live-smoke", "release-proofs"])),
+            ("tools/skills-eval/cases.py", (False, True, [2], ["importer"])),
+            ("tools/skills-eval/eval.py", (False, True, [1, 2], ["importer", "release-proofs"])),
+        )
+        full = plan("merge_group", "main")
+        for path, (lint, rust, parts, suites) in cases:
+            with self.subTest(path=path):
+                self.assertEqual(plan("pull_request", "main", path), {
+                    "lint": lint, "rust": rust, "parts": parts, "suites": suites, "cache_only": False,
+                })
+                self.assertEqual(plan("merge_group", "main", path), full)
+        for unmapped in ("contracts/decisions.v1.md", "contracts/open-development.v1.md",
+                         "contracts/checkpoints.v1.md", "kernel/driver.v1.md"):
+            with self.subTest(unmapped=unmapped):
+                self.assertEqual(plan("pull_request", "main", unmapped), full)
+
+    def test_mapped_egress_audit_sources_always_select_rust(self):
+        planner = load_planner()
+        spec = importlib.util.spec_from_file_location("egress_audit_under_test", ROOT / "tools/egress-audit/audit.py")
+        audit = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(audit)
+        checked = 0
+        for path in sorted(str(p.relative_to(ROOT)) for p in audit.source_files(ROOT, audit.SOURCE_ROOTS)):
+            selected = planner.scoped_suites([path])
+            if selected == planner.ALL_SUITES:
+                continue
+            checked += 1
+            with self.subTest(path=path):
+                self.assertIn("rust", selected)
+        self.assertGreater(checked, 60)
+
     def test_mapped_family_files_keep_every_ci_test_that_names_them(self):
         planner = load_planner()
         consumers = paths_named_by_each_suites_ci_tests()
@@ -194,7 +281,7 @@ class PathPlanTests(unittest.TestCase):
             needed = {suite for suite, names in consumers.items() if path in names}
             with self.subTest(path=path):
                 self.assertLessEqual(needed, selected)
-        self.assertGreater(checked, 500)
+        self.assertGreater(checked, 1500)
 
     def test_each_family_falls_back_to_every_suite_for_under_a_tenth_of_its_files(self):
         planner = load_planner()

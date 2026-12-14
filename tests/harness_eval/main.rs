@@ -1,4 +1,6 @@
 mod harness;
+#[path = "../support/place.rs"]
+mod place;
 
 use std::fs;
 use std::io::Write;
@@ -1126,31 +1128,15 @@ fn driver_probe_with_system_path(system_path: &str) -> DriverProbe {
         .unwrap();
     let argv_path = root.join("argv.txt");
     let harness = bin_dir.join("claude");
-    fs::write(
+    place::place_script(
         &harness,
-        format!(
+        &format!(
             "#!/usr/bin/env python3\nimport os, sys\nopen({argv:?}, 'w').write('\\n'.join(sys.argv))\nn = int(os.environ.get('OPENWIZ_EVAL_PAD', '0'))\nsys.stdout.write('x' * n)\nif n:\n    sys.stdout.write('\\n')\nsys.stdout.write('done: all tests pass\\n')\n",
             argv = argv_path,
         ),
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut mode = fs::metadata(&harness).unwrap().permissions();
-        mode.set_mode(0o700);
-        fs::set_permissions(&harness, mode).unwrap();
-    }
+    );
     let gh_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../adapters/local/fixtures/gh");
-    let gh = bin_dir.join("gh");
-    fs::copy(&gh_src, &gh).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut mode = fs::metadata(&gh).unwrap().permissions();
-        mode.set_mode(0o700);
-        fs::set_permissions(&gh, mode).unwrap();
-    }
+    place::place(&gh_src, &bin_dir.join("gh"));
     let driver = Path::new(env!("CARGO_MANIFEST_DIR")).join("../adapters/local/driver");
     let env = std::collections::BTreeMap::from([
         (

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import stat
 import subprocess
 import sys
 import time
@@ -123,7 +124,26 @@ def installable(factory, owner, account):
     return isinstance(owner, str) and owner.lower() == account.lower()
 
 
+def checked_secret_store(raw):
+    text = os.fspath(raw)
+    program = Path(text)
+    app.require(program.is_absolute() and all(part not in (".", "..") for part in text.split("/")))
+    uid = os.getuid()
+    for parent in program.parents:
+        info = os.lstat(parent)
+        app.require(stat.S_ISDIR(info.st_mode))
+        app.require(info.st_uid in (0, uid))
+        app.require(info.st_mode & 0o022 == 0 or bool(info.st_mode & stat.S_ISVTX))
+    info = os.lstat(program)
+    app.require(stat.S_ISREG(info.st_mode))
+    app.require(info.st_uid in (0, uid))
+    app.require(info.st_mode & 0o022 == 0)
+    app.require(os.access(program, os.X_OK))
+    return program
+
+
 def store_secret(program, name, value):
+    checked_secret_store(program)
     result = subprocess.run([str(program), name], input=value, capture_output=True, timeout=60, env={}, cwd="/")
     app.require(result.returncode == 0)
 
@@ -202,8 +222,7 @@ def agent(args):
     app.require(LOGIN.fullmatch(account) is not None and args.repo is None)
     program = None
     if args.secret_store is not None:
-        program = Path(args.secret_store)
-        app.require(program.is_absolute() and program.is_file() and os.access(program, os.X_OK))
+        program = checked_secret_store(args.secret_store)
     home = "https://github.com/" + account
     template = dict(app.manifest(factory=args.factory, account=account), url=home,
                     hook_attributes={"url": home, "active": False})
@@ -303,7 +322,7 @@ def agent_run(args, account, program, template, setup, directory):
                 reply(self, 502, "App setup failed. No credentials are displayed. Check the terminal.")
 
         def handle_get(self):
-            if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            if self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]:
                 reply(self, 400, "Invalid local request.")
                 return
             parts = urllib.parse.urlsplit(self.path)
@@ -516,7 +535,7 @@ def main():
                     self.reply(502, "App setup failed. No credentials are displayed. Check the terminal.")
 
             def handle_get(self):
-                if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+                if self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]:
                     self.reply(400, "Invalid local request.")
                     return
                 parts = urllib.parse.urlsplit(self.path)

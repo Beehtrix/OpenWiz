@@ -254,6 +254,8 @@ def skip_app(args):
     project = saved.read()['project']
     store.require(project is not None, 'no repository is selected; save project settings first')
     repository = project['repository']
+    _, blocked = gh_prerequisite()
+    store.require(blocked is None, f"{blocked['code']}: {blocked['next']}" if blocked else '')
     code, login = setup.read_back(repository)
     store.require(code == 'identity_verified',
                   f'your personal GitHub login is not verified for {repository} ({code}); sign in, then try again')

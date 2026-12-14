@@ -7,7 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
-DESCRIPTION = """Check each carried contract in `.wizskills/` equals ClosedWiz's own, byte for byte."""
+DESCRIPTION = """Check each carried contract in `.wizskills/` equals OpenWiz's own, byte for byte."""
 DEST = '.wizskills'
 CONTRACT = 'contracts/wizskills.v1.md'
 
@@ -45,7 +45,7 @@ def problems(root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument('--root', default=str(Path(__file__).resolve().parents[2]),
-                        help='the ClosedWiz checkout (default: this one)')
+                        help='the OpenWiz checkout (default: this one)')
     args = parser.parse_args(argv)
     try:
         found = problems(Path(args.root).resolve())

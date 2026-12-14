@@ -1,0 +1,9 @@
+[
+  {"case": "zero-for-unknown", "why": "an unknown figure is never zero", "from": "valid/local-fleet.json", "set": "/proof/orchestration_wakes/value", "to": 0, "refused_at": "$.proof.orchestration_wakes"},
+  {"case": "unknown-without-reason", "why": "an unknown figure says why", "from": "valid/local-fleet.json", "set": "/proof/orchestration_wakes/reason", "to": null, "refused_at": "$.proof.orchestration_wakes"},
+  {"case": "known-without-value", "why": "a known figure has its value", "from": "valid/local-fleet.json", "set": "/proof/duplicate_starts/value", "to": null, "refused_at": "$.proof.duplicate_starts"},
+  {"case": "token-count", "why": "version 1 shows no token count", "from": "valid/local-fleet.json", "set": "/agents/0/spend/tokens", "to": 1200, "refused_at": "$.agents[0].spend"},
+  {"case": "unmetered-zero-credits", "why": "unmetered spend is never zero credits", "from": "valid/local-fleet.json", "set": "/tickets/0/cost/credits", "to": 0, "refused_at": "$.tickets[0].cost"},
+  {"case": "metered-without-figure", "why": "metered spend has its figure", "from": "valid/metered-fleet.json", "set": "/tickets/0/cost/credits", "to": null, "refused_at": "$.tickets[0].cost"},
+  {"case": "fleet-as-an-agent-role", "why": "the fleet's own check-ins are not agent rows", "from": "valid/local-fleet.json", "set": "/agents/0/role", "to": "fleet", "refused_at": "$.agents[0].role"}
+]

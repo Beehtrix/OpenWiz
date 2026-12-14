@@ -569,7 +569,9 @@ fn ticket(
             .as_ref()
             .is_none_or(|p| matches!(p, PrInput::Open(p) if p.fields.head_branch == source.branch))
     {
-        if out.rules.small_builder().harness == "codex" {
+        let sb = out.rules.small_builder();
+        let sb_model = (!sb.model.is_empty()).then_some(sb.model.as_str());
+        if BuilderFamily::of(&sb.harness, sb_model).is_some_and(|f| f != source.family) {
             emit(
                 out,
                 spec,
@@ -948,8 +950,15 @@ fn open_actions(
                 );
                 return;
             }
+            let refused: Vec<BuilderFamily> = p
+                .records
+                .review_refused
+                .iter()
+                .filter(|(c, _)| c == head)
+                .map(|(_, f)| *f)
+                .collect();
             let review = source
-                .and_then(|s| out.rules.reviewer_for(s.family))
+                .and_then(|s| out.rules.reviewer_for_excluding(s.family, &refused))
                 .cloned();
             if new_reviewer && review.is_none() {
                 look(

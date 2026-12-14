@@ -72,10 +72,11 @@ def git_env():
     return env
 
 
-def command(args, cwd, env, timeout=1800, log=None):
+def command(args, cwd, env, timeout=1800, log=None, data=None):
     try:
+        kwargs = {"input": data} if data is not None else {"stdin": subprocess.DEVNULL}
         result = subprocess.run([str(a) for a in args], cwd=cwd, env=env,
-                                stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+                                capture_output=True, timeout=timeout, **kwargs)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise Refused(f"cannot run {args[0]}: {type(error).__name__}") from error
     if log is not None:
@@ -84,8 +85,8 @@ def command(args, cwd, env, timeout=1800, log=None):
     return result.stdout
 
 
-def git(repo, *args):
-    return command(["git", "-c", "core.hooksPath=/dev/null", "-C", repo, *args], repo, git_env())
+def git(repo, *args, data=None):
+    return command(["git", "-c", "core.hooksPath=/dev/null", "-C", repo, *args], repo, git_env(), data=data)
 
 
 def tree(repo, ref, paths=None, links=False):
@@ -143,6 +144,33 @@ def changelog_entry(text, version):
 
 def blob(repo, ref, path):
     return git(repo, "show", f"{ref}:{path}")
+
+
+def blobs(repo, ref, paths, git_cmd=None):
+    ordered = list(dict.fromkeys(paths))
+    if not ordered:
+        return {}
+    require(isinstance(ref, str) and ref and not any(c in ref for c in "\n\r\0"), "unsafe ref")
+    for path in ordered:
+        require(isinstance(path, str) and not any(c in path for c in "\n\r\0"), "unsafe path")
+    payload = "".join(f"{ref}:{path}\n" for path in ordered).encode("utf-8")
+    output = (git_cmd or git)(repo, "cat-file", "--batch", data=payload)
+    contents, pos, end = {}, 0, len(output)
+    for path in ordered:
+        nl = output.find(b"\n", pos)
+        require(nl != -1, f"git cat-file truncated reading {path}")
+        header = output[pos:nl].split(b" ")
+        pos = nl + 1
+        require(len(header) == 3 and re.fullmatch(rb"[0-9a-f]{40}", header[0]) is not None
+                and header[1] == b"blob" and header[2].isdigit(),
+                f"git cat-file refused {path}")
+        size = int(header[2])
+        require(pos + size < end and output[pos + size:pos + size + 1] == b"\n",
+                f"git cat-file truncated body for {path}")
+        contents[path] = output[pos:pos + size]
+        pos += size + 1
+    require(pos == end, "git cat-file trailing output")
+    return contents
 
 
 def load_plan(path, version):
@@ -349,9 +377,10 @@ class Check:
         from repository import repository, remote_url
         git(self.export,"remote","set-url","origin",remote_url(repository(a.repo)))
         git(self.export,"checkout","-b","export/openwiz-"+a.version,source)
+        source_blobs = blobs(a.repo, source, [item["path"] for item in plan["files"] if item["path"] not in self.generated])
         for item in plan["files"]:
             path = item["path"]
-            content = self.generated[path] if path in self.generated else blob(a.repo,source,path)
+            content = self.generated[path] if path in self.generated else source_blobs[path]
             mode = "100644" if path in self.generated else sources[path][0]
             require((mode == "120000") == (item.get("mode") == "120000"),
                     "symlink refused: mode 120000 needs its own approved alias row")
@@ -378,8 +407,9 @@ class Check:
         checked_tree = git(self.export,"write-tree").decode().strip()
         committed = tree(self.export,checked_tree,links=True)
         require(set(committed) == paths,"allowlist does not equal export tree")
+        committed_blobs = blobs(self.export, checked_tree, [item["path"] for item in self.report["files"]])
         for item in self.report["files"]:
-            require(sha(blob(self.export,checked_tree,item["path"])) == item["sha256"],"committed export hash differs")
+            require(sha(committed_blobs[item["path"]]) == item["sha256"],"committed export hash differs")
             require(committed[item["path"]][0] == item["mode"],"committed export mode differs")
         self.report.update(source_head=source,public_base=plan["public_base"],export_head=head,
                            export_tree=git(self.export,"rev-parse","HEAD^{tree}").decode().strip(),
@@ -419,8 +449,9 @@ class Check:
         committed = tree(self.export,head,links=True)
         paths = {i["path"] for i in plan["files"]}
         require(set(committed) == paths, "allowlist does not equal export tree")
+        historical_blobs = blobs(self.export, head, [item["path"] for item in plan["files"]])
         for item in plan["files"]:
-            content = blob(self.export,head,item["path"])
+            content = historical_blobs[item["path"]]
             mode = committed[item["path"]][0]
             require(sha(content) == item["sha256"], "published file hash differs from the approved plan")
             require(mode == item["mode"], "published file mode differs from the approved plan")

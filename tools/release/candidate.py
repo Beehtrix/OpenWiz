@@ -579,7 +579,8 @@ def stage(manifest, archive, checksum, target, keep=None):
     import install as installer
     scratch = Path(tempfile.mkdtemp(prefix='release-stage-', dir=keep))
     try:
-        result = installer.install(manifest, archive, checksum, scratch / 'root', target, stage_only=True)
+        result = installer.install(manifest, archive, checksum, scratch / 'root', target,
+                                   stage_only=True, sync_files=False)
     except Exception:
         shutil.rmtree(scratch, ignore_errors=True)
         block('artifact_archive')
@@ -1356,7 +1357,7 @@ def pin_reasons(body, work, own=None, client=None):
         return ['pins_kit_schema_missing']
     if schema_kind != 'ok':
         return ['pins_kit_schema_missing']
-    http = client if client is not None else fetcher.Client()
+    http = client if client is not None else fetcher.Client(None)
     for package, publisher, evidence in parsed:
         driver = package['driver']
         try:

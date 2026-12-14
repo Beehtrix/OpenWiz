@@ -8,10 +8,10 @@ use openwiz_adapter_cloudroom::loop_files::{
     self, Action, Difference, PlanItem, Refusal, RoomCommand, Written,
 };
 use openwiz_adapter_cloudroom::source::CloudRoomSource;
-use openwiz_core::loops::actions;
+use openwiz_core::loops::{actions, binding, cron};
 use serde_json::{Value, json};
 
-use super::{Args, escape_untrusted as esc, loop_plan};
+use super::{Args, Runner, escape_untrusted as esc, loop_plan};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
@@ -804,4 +804,312 @@ fn write_workflow_atomic(
         return Err(e);
     }
     Ok(())
+}
+
+fn write_unit(dir: &Path, name: &str, bytes: &str) -> std::io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let target = dir.join(name);
+    if fs::symlink_metadata(&target).is_ok_and(|m| !m.is_file()) {
+        return Err(ErrorKind::AlreadyExists.into());
+    }
+    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let mut file = fs::File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .open(&tmp)?;
+    let done = file
+        .write_all(bytes.as_bytes())
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&tmp, &target));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum SchedulerCall<'a> {
+    CrontabList,
+    CrontabInstall(&'a str),
+    SystemdReload,
+    SystemdEnable(&'a str),
+}
+
+pub(super) struct Ran {
+    pub ok: bool,
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+const SCHEDULER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn scheduler_argv(call: SchedulerCall<'_>) -> Option<(&'static str, Vec<String>)> {
+    let fixed = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    match call {
+        SchedulerCall::CrontabList => Some(("crontab", fixed(&["-l"]))),
+        SchedulerCall::CrontabInstall(_) => Some(("crontab", fixed(&["-"]))),
+        SchedulerCall::SystemdReload => Some(("systemctl", fixed(&["--user", "daemon-reload"]))),
+        SchedulerCall::SystemdEnable(id) if openwiz_core::loops::marker::is_id(id) => {
+            let mut argv = fixed(&["--user", "enable", "--now"]);
+            argv.push(cron::timer_name(id));
+            Some(("systemctl", argv))
+        }
+        SchedulerCall::SystemdEnable(_) => None,
+    }
+}
+
+pub(super) fn run_scheduler_call(call: SchedulerCall<'_>) -> Result<Ran, String> {
+    use std::io::Read;
+    let (program, argv) = scheduler_argv(call).ok_or("scheduler call refused")?;
+    let input = match call {
+        SchedulerCall::CrontabInstall(text) => Some(text),
+        _ => None,
+    };
+    let shown = format!("{program} {}", argv.join(" "));
+    let stdin = if input.is_some() {
+        std::process::Stdio::piped()
+    } else {
+        std::process::Stdio::null()
+    };
+    let mut child = std::process::Command::new(program)
+        .args(&argv)
+        .stdin(stdin)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{shown}: {e}"))?;
+    if let (Some(text), Some(mut stdin)) = (input, child.stdin.take()) {
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("{shown}: {e}"))?;
+    }
+    let pipe = |r: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out = pipe(
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
+    let err = pipe(
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn Read + Send>),
+    );
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait().map_err(|e| format!("{shown}: {e}"))? {
+            Some(status) => break status,
+            None if started.elapsed() > SCHEDULER_TIMEOUT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{shown}: timed out"));
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(10)),
+        }
+    };
+    let text =
+        |h: std::thread::JoinHandle<Vec<u8>>| String::from_utf8(h.join().unwrap_or_default());
+    Ok(Ran {
+        ok: status.success(),
+        code: status.code(),
+        stdout: text(out).map_err(|_| format!("{shown}: output is not UTF-8"))?,
+        stderr: text(err).unwrap_or_default(),
+    })
+}
+
+fn apply_scheduler(
+    runner: Runner,
+    plan: &loop_plan::SchedulerPlan,
+) -> Result<bool, actions::Refusal> {
+    let unconfirmed = || {
+        actions::Refusal::new(
+            "cron-read",
+            "scheduler",
+            "scheduler read failed before changes could be confirmed",
+        )
+    };
+    let changed = plan.action != cron::Action::Unchanged;
+    if runner == Runner::Cron {
+        let after = plan.crontab_after.as_deref().unwrap_or_default();
+        if changed {
+            let ran = run_scheduler_call(SchedulerCall::CrontabInstall(after))
+                .map_err(|_| unconfirmed())?;
+            if !ran.ok {
+                return Err(unconfirmed());
+            }
+        }
+        return Ok(loop_plan::read_crontab().map_err(|_| unconfirmed())? == after);
+    }
+    let dir = loop_plan::unit_dir().map_err(|_| unconfirmed())?;
+    if changed {
+        for (name, bytes) in &plan.writes {
+            write_unit(&dir, name, bytes).map_err(|_| unconfirmed())?;
+        }
+    }
+    for call in [
+        SchedulerCall::SystemdReload,
+        SchedulerCall::SystemdEnable(&plan.id),
+    ] {
+        let ran = run_scheduler_call(call).map_err(|_| unconfirmed())?;
+        if !ran.ok {
+            return Err(unconfirmed());
+        }
+    }
+    let units = loop_plan::read_units(&dir).map_err(|_| unconfirmed())?;
+    Ok(plan
+        .writes
+        .iter()
+        .all(|(name, bytes)| units.get(name).cloned().flatten().as_deref() == Some(bytes)))
+}
+
+pub fn run_scheduler(
+    runner: Runner,
+    args: &Args,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    let id = args.operands[0].as_str();
+    let project_raw = args.project.as_deref().unwrap_or_default();
+    let shown = args.file.clone().unwrap_or_default();
+    let read = loop_plan::canonical_repo_dir(project_raw).and_then(|project| {
+        let harnesses = loop_plan::load_harnesses(&project, None)?;
+        let entry = loop_plan::read_one_repo_loop(&project, Path::new(project_raw), &shown)?;
+        Ok((project, harnesses, entry))
+    });
+    let (project, harnesses, entry) = match read {
+        Ok(read) => read,
+        Err(why) => {
+            let message = format!("{why}; nothing was applied");
+            let _ = writeln!(stderr, "openwiz: loop apply: {}", esc(&message));
+            if args.json {
+                let doc = json!({
+                    "schema": "openwiz.cli-error.v1", "command": "loop.apply", "exit_code": 1,
+                    "error": {"kind": "read_failed", "message": message},
+                });
+                let _ = writeln!(stdout, "{doc}");
+            }
+            return 1;
+        }
+    };
+    let mut action = "refused".to_owned();
+    let mut writes = Value::Array(Vec::new());
+    let mut read_back = Value::Null;
+    let outcome = if entry.read.id.as_deref() != Some(id) {
+        Err((
+            Outcome::Refused,
+            actions::Refusal::new("loop-id", "id", "the loop file holds another loop id"),
+        ))
+    } else {
+        loop_plan::plan_scheduler(
+            runner,
+            &project,
+            &entry,
+            args.starter.as_deref(),
+            &harnesses,
+        )
+        .map_err(|r| {
+            let failed = r.code == "cron-read";
+            (
+                if failed {
+                    Outcome::Failed
+                } else {
+                    Outcome::Refused
+                },
+                r,
+            )
+        })
+        .and_then(|plan| {
+            action = plan.action.word();
+            writes = loop_plan::writes_json(&plan.writes);
+            let unconfirmed = |_| {
+                (
+                    Outcome::Failed,
+                    actions::Refusal::new(
+                        "cron-binding",
+                        "id",
+                        "the loop binding could not be written",
+                    ),
+                )
+            };
+            let bytes = fs::read(project.join(&entry.repo_rel)).map_err(|_| unconfirmed(()))?;
+            let starter = openwiz_core::loops::starter::Starter::parse(args.starter.as_deref())
+                .map_err(|_| unconfirmed(()))?;
+            let at = binding::locate(&project, id).map_err(|_| unconfirmed(()))?;
+            let bound = binding::Binding::new(id, &entry.repo_rel, &bytes, starter)
+                .map_err(|_| unconfirmed(()))?;
+            binding::write(&at, &bound).map_err(|_| unconfirmed(()))?;
+            let matched = apply_scheduler(runner, &plan).map_err(|r| (Outcome::Failed, r))?;
+            read_back = json!({"unchanged": matched});
+            if !matched {
+                return Err((
+                    Outcome::Failed,
+                    actions::Refusal::new(
+                        "cron-read",
+                        "scheduler",
+                        "scheduler read failed before changes could be confirmed",
+                    ),
+                ));
+            }
+            Ok(match plan.action {
+                cron::Action::Create => Outcome::Created,
+                cron::Action::Update => Outcome::Updated,
+                cron::Action::Unchanged => Outcome::Unchanged,
+            })
+        })
+    };
+    let (outcome, refusals) = match outcome {
+        Ok(outcome) => (outcome, Vec::new()),
+        Err((outcome, r)) => {
+            let mut refusals: Vec<Value> = entry
+                .read
+                .refusals
+                .iter()
+                .map(|x| json!({"file": shown, "code": x.code, "field": x.field, "message": x.message}))
+                .collect();
+            if refusals.is_empty() {
+                refusals.push(loop_plan::refusal_json(&shown, &r));
+            }
+            (outcome, refusals)
+        }
+    };
+    let code = outcome.exit_code();
+    let written = if args.json {
+        let doc = json!({
+            "schema": "openwiz.loop-cron-apply.v1", "command": "apply", "runner": runner.name(),
+            "exit_code": code, "project": project_raw, "id": id, "file": shown,
+            "action": action, "outcome": outcome.word(), "writes": writes,
+            "read_back": read_back, "refusals": refusals,
+        });
+        writeln!(stdout, "{doc}")
+    } else {
+        let mut text = format!("{}: {} {}\n", esc(&shown), runner.name(), outcome.word());
+        for r in &refusals {
+            text.push_str(&format!(
+                "  refused: {} ({}): {}\n",
+                esc(r["code"].as_str().unwrap_or("")),
+                esc(r["field"].as_str().unwrap_or("")),
+                esc(r["message"].as_str().unwrap_or(""))
+            ));
+        }
+        stdout.write_all(text.as_bytes())
+    };
+    if written.is_err() {
+        let _ = writeln!(
+            stderr,
+            "openwiz: loop apply: the output could not be written"
+        );
+        return 1;
+    }
+    code
 }

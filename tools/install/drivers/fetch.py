@@ -233,7 +233,7 @@ def private(path, label='the install root'):
     except OSError:
         raise Refused('%s must be a private directory you own' % label,
                       'create it as mode 0700 and owned by you; nothing was written')
-    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+    if not stat.S_ISDIR(meta.st_mode) or meta.st_uid != os.getuid() or stat.S_IMODE(meta.st_mode) != 0o700:
         raise Refused('%s must be a private directory you own' % label,
                       'set it to mode 0700; nothing was written')
 
@@ -968,7 +968,8 @@ def verify_pin_evidence(client, package, publisher, evidence, manifest):
     proof = body.get('proof') if isinstance(body, dict) else None
     if (not isinstance(body, dict) or body.get('status') != 'verified'
             or body.get('publisher') != publisher or body.get('package') != package
-            or not isinstance(tags, list) or not ({'driver', 'harness'} & set(tags))
+            or not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags)
+            or not ({'driver', 'harness'} & set(tags))
             or not isinstance(proof, dict) or proof.get('receipt') != receipt_path):
         raise Refused("this pin's receipt is not a reviewed receipt for the pinned commit",
                       'do not install it; the receipt must match the package and the kit run')
@@ -1123,7 +1124,8 @@ def market_listing(client, commit, name):
                       'use a snapshot with one listing for this driver; nothing was installed')
     body, listing_id = matches[0]
     tags = body.get('tags')
-    if not isinstance(tags, list) or not ({'driver', 'harness'} & set(tags)):
+    if (not isinstance(tags, list) or not all(isinstance(tag, str) for tag in tags)
+            or not ({'driver', 'harness'} & set(tags))):
         raise Refused('this listing is not a driver',
                       'pick a driver or harness listing; nothing was installed')
     publisher = body.get('publisher')

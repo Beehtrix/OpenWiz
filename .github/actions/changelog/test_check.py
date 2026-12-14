@@ -85,6 +85,76 @@ sys.exit(reply.get("exit", 0))
                 self.assert_case(0, files=[changed, LINE])
                 self.assert_case(0, files=[changed], labels=["no-changelog"])
 
+    def test_adapter_and_kernel_test_files_are_nonproduct(self):
+        for files in [
+            [{"filename": "adapters/boat/test_driver.py", "status": "modified"},
+             {"filename": "adapters/local/test_driver.py", "status": "modified"},
+             {"filename": "kernel/records/model/test_model.py", "status": "modified"},
+             {"filename": "tools/github-app/test_agent_token.py", "status": "modified"}],
+            [{"filename": "adapters/local/harnesses/cursor/test_row.py", "status": "added"}],
+            [{"filename": "adapters/local/driver_test.py", "status": "modified"}],
+            [{"filename": "kernel/driver-kit/test_kit.py", "status": "modified"}],
+            [{"filename": "kernel/records/model/model_test.py", "status": "removed"}],
+            [{"filename": "kernel/driver-kit/fixtures/planted/sample.py", "status": "added"}],
+            [{"filename": "kernel/driver-kit/fixtures/no-proc/python3", "status": "modified"}],
+            [{"filename": "kernel/records-kit/fixtures/valid.json", "status": "modified"}],
+        ]:
+            with self.subTest(nonproduct=files):
+                result, _ = self.run_check(files=files)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("no product change", result.stdout)
+
+        for filename in [
+            "adapters/boat/driver",
+            "adapters/boat/driver.py",
+            "adapters/local/harnesses/cursor/row.json",
+            "adapters/test_fake/driver.py",
+            "adapters/boat/test_.py",
+            "adapters/boat/_test.py",
+            "adapters/boat/test_driver.sh",
+            "adapters/boat/fixtures",
+            "adapters/boat/fixtures/prompt-help.txt",
+            "adapters/cursor/fixtures/kit-host.json",
+            "adapters/capy/fixtures/kit-host.json",
+            "adapters/cursor/fixtures/test_helper.py",
+            "kernel/driver-kit/kit.py",
+            "kernel/driver.v1.md",
+            "kernel/test_kit/kit.py",
+            "contracts/fixtures/ghost/replay-set.json",
+            "crates/cli/src/test_helper.py",
+            "skills/install/test_install.py",
+        ]:
+            with self.subTest(product=filename):
+                self.assert_case(1, files=[{"filename": filename, "status": "modified"}])
+
+        self.assert_case(1, files=[
+            {"filename": "adapters/boat/test_driver.py", "status": "modified"},
+            {"filename": "adapters/boat/driver.py", "status": "modified"},
+        ])
+        self.assert_case(1, files=[
+            {"filename": "adapters/cursor/test_driver.py", "status": "modified"},
+            {"filename": "adapters/cursor/fixtures/kit-host.json", "status": "modified"},
+        ])
+        self.assert_case(1, files=[
+            {"filename": "adapters/boat/test_driver.py", "status": "renamed",
+             "previous_filename": "adapters/boat/driver.py"},
+        ])
+        self.assert_case(1, files=[
+            {"filename": "adapters/cursor/test_driver.py", "status": "renamed",
+             "previous_filename": "adapters/cursor/fixtures/kit-host.json"},
+        ])
+        self.assert_case(1, files=[
+            {"filename": "kernel/driver-kit/kit.py", "status": "renamed",
+             "previous_filename": "kernel/driver-kit/test_kit.py"},
+        ])
+        self.assert_case(0, files=[
+            {"filename": "adapters/cursor/fixtures/kit-host.json", "status": "modified"},
+            LINE,
+        ])
+        self.assert_case(0, files=[
+            {"filename": "adapters/cursor/fixtures/kit-host.json", "status": "modified"},
+        ], labels=["no-changelog"])
+
     def test_invalid_or_removed_line_does_not_count(self):
         for path in ["changes/0.md", "changes/04101.md", "changes/README.md",
                      "changes/4101.MD", "changes/nested/4101.md", "changes/４１０１.md"]:

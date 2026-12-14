@@ -2,6 +2,29 @@
 
 All OpenWiz versions, newest first. How versions work: [RELEASING.md](https://github.com/openwizdev/OpenWiz/blob/main/tools/release/public/RELEASING.md).
 
+## 0.1.1 · 2026-12-01
+
+**OpenWiz 0.1.1: OpenWiz no longer needs CloudRoom: install it and run your first fleet on your own computer, with the Claude Code or Codex you're already signed in to**
+
+**What's new for you**
+
+- After the install, your agent asks once where your agents should run: this computer, with the Claude Code or Codex you are signed in to, boat.dev, or CloudRoom, which is installed and signed in to only if you pick it.
+- On this computer, your first fleet's builders and reviewers start with your own login; a reviewer comes from the other model family when you have both, and a same-family review is marked as one.
+- A scheduled job you approve once wakes your fleet every 10 minutes, "run the fleet now" ticks it at once, and one command each shows, pauses or removes it.
+- `openwiz models show`, `list` and `set` pick the models your orchestrator, builders and reviewers use, from what your installed Claude Code and Codex offer, with no CloudRoom needed.
+
+Live-checked on this release's own build: on a clean Debian 12 x86_64 computer with no network and no logins, the Linux program started and the installer installed it with no glibc errors, the ARM64 Linux program started under emulation, and both Linux builds were checked for glibc 2.34; an earlier 0.1.1 candidate was live-checked on Linux running `openwiz help --agent`, `ls --json` and `show --json`, the CloudRoom driver starting, waking and stopping a real builder, and the GitHub App reading only its one approved repository. Not checked live: a first fleet on this computer with no CloudRoom, the heartbeat, Codex, boat.dev, a native ARM64 Linux computer and anything on a Mac; everything else is tested on synthetic fixtures only.
+
+**Under the hood**
+
+- The installer finds the newest release when the latest is a pre-release, names each failure, checks glibc on Linux, repairs a damaged build and checks updates against `SHA256SUMS`, and a new `install remove` deletes only what it made.
+- `install skills` installs per agent and per skill, keeps your own same-named skill, writes the contracts and skill list its installed scripts read, and no longer reports `installed` when no agent folder exists.
+- The boat.dev, local and CloudRoom drivers refuse a start field that looks like a credential and no longer repeat their host's error text, and on macOS they find and stop a run without reading any other process's environment.
+- The boat.dev driver fails a start at once when its first turn hits a usage limit or an expired login, or when the account cannot push to the repository, and every driver's README says where your login lives.
+- Linux on ARM64 (aarch64) gets its own release build and both Linux builds now need only glibc 2.34, as the install guide says (0.1.0's asked for 2.39); `install preflight` calls CloudRoom optional and knows all four release targets, so an Intel Mac or an ARM64 Linux computer installs and runs agents on this computer or on boat.dev (on ARM64 Linux, from the install guide for now, because the install skill your agent follows still turns ARM Linux away), and the README and install guide now describe the 0.1.1 install.
+
+[Full release on GitHub](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.1)
+
 ## 0.1.0 · 2026-11-21
 
 **OpenWiz 0.01: see your factory in the app, and run builders where you choose**

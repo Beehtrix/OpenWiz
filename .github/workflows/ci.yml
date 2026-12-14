@@ -167,6 +167,7 @@ jobs:
           python3 -I tools/install/access/test_access.py
           python3 -I tools/install/cloudroom/test_cloudroom.py
           python3 -I tools/install/setup/test_check.py
+          python3 -I tools/install/proof/test_proof.py
       - name: The kernel kits' tests (part 1)
         if: matrix.part == 3 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'kernel-kits'))
         run: |

@@ -269,6 +269,10 @@ fn list_save_reads_the_saved_local_host_without_cloudroom() {
     assert!(!sandbox.0.join("calls").exists());
 }
 
+fn place_packaged_cli(dst: &Path) {
+    place::place(super::fixture_cli(), dst);
+}
+
 #[test]
 fn packaged_openwiz_models_reads_local_host_without_openwiz_state_dir() {
     use std::os::unix::fs::DirBuilderExt;
@@ -295,7 +299,7 @@ fn packaged_openwiz_models_reads_local_host_without_openwiz_state_dir() {
         .mode(0o700)
         .create(sandbox.0.join("empty-home"))
         .unwrap();
-    fs::copy(super::fixture_cli(), build.join("openwiz")).unwrap();
+    place_packaged_cli(&build.join("openwiz"));
     fs::write(build.join("install-manifest.json"), "{}\n").unwrap();
     fs::write(
         build.join("runtime/openwiz-build.txt"),
@@ -331,4 +335,48 @@ fn packaged_openwiz_models_reads_local_host_without_openwiz_state_dir() {
     let options = report(output, 0, "new-thread.v1.schema.json", "options");
     assert_eq!(options["source"], "local");
     assert_eq!(options["harnesses"][0]["provider"], "claude-code");
+}
+
+#[test]
+fn packaged_cli_placement_avoids_executable_file_busy_under_concurrent_spawns() {
+    use std::process::Command;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    use std::thread;
+
+    let sandbox = Sandbox::new();
+    let stop = Arc::new(AtomicBool::new(false));
+    let mut workers = Vec::new();
+    for _ in 0..4 {
+        let stop = Arc::clone(&stop);
+        let cli = super::fixture_cli();
+        workers.push(thread::spawn(move || {
+            while !stop.load(Ordering::Relaxed) {
+                let _ = Command::new(cli).arg("--build-identity").output();
+            }
+        }));
+    }
+
+    let mut busy = None;
+    for iteration in 0..40 {
+        let dst = sandbox.0.join(format!("openwiz-{iteration}"));
+        place_packaged_cli(&dst);
+        match Command::new(&dst).arg("--help").output() {
+            Ok(out) => assert!(out.status.success(), "iteration {iteration}"),
+            Err(error) => {
+                busy = Some((iteration, error));
+                break;
+            }
+        }
+    }
+
+    stop.store(true, Ordering::Relaxed);
+    for worker in workers {
+        worker.join().unwrap();
+    }
+    if let Some((iteration, error)) = busy {
+        panic!("iteration {iteration} failed to spawn packaged CLI: {error:?}");
+    }
 }

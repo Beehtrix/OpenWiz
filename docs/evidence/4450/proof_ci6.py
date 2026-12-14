@@ -18,7 +18,7 @@ EXPECTED_COUNTS = {
     'kernel/live-rig/test_rig.py': 20,
     'kernel/live-rig/test_receipt.py': 45,
     'tools/install/tests/init/test_init.py': 23,
-    'tools/install/tests/skills-linked-config/test_linked_config.py': 46,
+    'tools/install/tests/skills-linked-config/test_linked_config.py': 53,
     'tools/install/test_install.py': 18,
     'tools/install/tests/installed-contracts/test_installed_contracts.py': 6,
 }

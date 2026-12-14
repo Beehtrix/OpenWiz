@@ -32,6 +32,14 @@ at commit `8bd97456d8da3cd188ef35fceac39ba1c4979959` (pull request 62):
 | [`contracts/wizloops-t3.v1.md`](../../wizloops-t3.v1.md) | `adapters/t3.v1.md` |
 | `contracts/fixtures/wizloops/t3/` | `adapters/fixtures/t3/` |
 
+The cron and systemd runner rules and fixtures are pinned from `openwizdev/WizLoops`
+at commit `24c4b419f746c9c1b1d0142d15c6aba8b69620c9`:
+
+| Pinned here | WizLoops path at that commit |
+| --- | --- |
+| [`contracts/wizloops-cron.v1.md`](../../wizloops-cron.v1.md) | `adapters/cron.v1.md` |
+| `contracts/fixtures/wizloops/cron/` | `adapters/fixtures/cron/` (`cases.json` and `example.md`) |
+
 The check scripts keep their executable mode. `invalid/crlf.md` keeps its
 carriage returns: it is the format's `encoding` fixture.
 
@@ -179,4 +187,7 @@ c934bbb07915b98014657d1e742722aec66c2a2a45ca5d0349487472572277a6  contracts/fixt
 f668b1c3e2f1c02f1f3fa249bb183172fc6cf72f878af48cdd3cd1d9602c2dc2  contracts/fixtures/wizloops/github-actions/single-number-step.yml
 b88e998481d6878a7dafefa1150121497686771a6e10a7314d934a77888c16fa  contracts/fixtures/wizloops/github-actions/syn-digest/check.sh
 1eb0d4b533e116f4dc0f54553a093d0482378d68ebca8f75a7c69655e31f6cd3  contracts/fixtures/wizloops/github-actions/wildcard-step-or.yml
+a915d2f7419d1bc4a8d2cd780e56fee4b1ff483e3ddaf64e5549057671b35da8  contracts/wizloops-cron.v1.md
+0e79812e7b1496fb0e3d9d5a37b9d3d5afde8da2e62e26fd7c357f3e693f2df2  contracts/fixtures/wizloops/cron/cases.json
+2ea60270b4350da73449868b4f8cd9c19e020ccfceaef3f7989db7169105c451  contracts/fixtures/wizloops/cron/example.md
 ```

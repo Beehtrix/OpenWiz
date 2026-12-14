@@ -3,11 +3,8 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
-import stat
-import sys
 
 DESCRIPTION = """Candidate-bound smoke and risk receipts from a runner checkpoint (#1844, RL3)."""
 

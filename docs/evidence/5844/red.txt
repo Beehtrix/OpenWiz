@@ -1,0 +1,32 @@
+# Red: the unchanged base e7a6cb90. Synthetic spec number; no gh on PATH, so the read fails.
+
+$ python3 -I docs/evidence/5844/check.py
+FAIL contract: exit 1 text leaves out the --json form
+FAIL contract: exit 1 text leaves out the error document a failed read prints with --json
+FAIL contract: exit 1 text leaves out that a failed write also exits 1
+FAIL contract: exit 1 text leaves out that part of the receipt may already be out
+FAIL contract: exit 1 text leaves out that no error document follows a failed write
+FAIL contract: exit 1 text still has the old blanket claim that nothing is printed
+FAIL help: exit 1 text leaves out the --json form
+FAIL help: exit 1 text leaves out the error document a failed read prints with --json
+FAIL help: exit 1 text leaves out that a failed write also exits 1
+FAIL help: exit 1 text leaves out that part of the receipt may already be out
+FAIL help: exit 1 text leaves out that no error document follows a failed write
+FAIL help: exit 1 text still has the old blanket claim that nothing is printed
+FAIL catalogue: exit 1 text leaves out the --json form
+FAIL catalogue: exit 1 text leaves out the error document a failed read prints with --json
+FAIL catalogue: exit 1 text leaves out that part of the receipt may already be out
+FAIL catalogue: exit 1 text leaves out that no error document follows a failed write
+FAIL catalogue: exit 1 text still has the old blanket claim that nothing is printed
+check: 17 failed of 18
+exit 1
+
+# What the base command prints on a failed read, against texts that say nothing is printed:
+$ openwiz receipt 412
+exit 1
+stdout: 
+stderr: openwiz: receipt: #412's tickets couldn't be read: #412 couldn't be read: could not be run: gh could not be started: No such file or directory (os error 2); nothing was printed
+$ openwiz receipt 412 --json
+exit 1
+stdout: {"command":"unknown","error":{"kind":"read_failed","message":"The command could not read its required source or local context."},"exit_code":1,"schema":"openwiz.cli-error.v1"}
+stderr: openwiz: receipt: #412's tickets couldn't be read: #412 couldn't be read: could not be run: gh could not be started: No such file or directory (os error 2); nothing was printed

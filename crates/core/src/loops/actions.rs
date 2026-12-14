@@ -470,6 +470,16 @@ fn posix_dirname(path: &str) -> &str {
     }
 }
 
+fn parse_positive_step(text: &str) -> Option<u8> {
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if text.bytes().all(|b| b == b'0') {
+        return None;
+    }
+    Some(text.parse::<u8>().unwrap_or(u8::MAX))
+}
+
 fn cron_values(text: &str, low: u8, high: u8) -> Result<Vec<u8>, Refusal> {
     let invalid = || {
         Refusal::new(
@@ -481,13 +491,7 @@ fn cron_values(text: &str, low: u8, high: u8) -> Result<Vec<u8>, Refusal> {
     let mut numbers = BTreeSet::new();
     for term in text.split(',') {
         let (base, step_opt) = match term.split_once('/') {
-            Some((b, s)) => {
-                let step: u16 = s.parse().map_err(|_| invalid())?;
-                if step == 0 {
-                    return Err(invalid());
-                }
-                (b, Some(step))
-            }
+            Some((b, s)) => (b, Some(parse_positive_step(s).ok_or_else(invalid)?)),
             None => (term, None),
         };
         let (start, end) = if base == "*" {
@@ -508,10 +512,13 @@ fn cron_values(text: &str, low: u8, high: u8) -> Result<Vec<u8>, Refusal> {
             (start, end)
         };
         let step = step_opt.unwrap_or(1);
-        let mut cur = u16::from(start);
-        while cur <= u16::from(end) {
-            numbers.insert(cur as u8);
-            cur += step;
+        let mut cur = start;
+        while cur <= end {
+            numbers.insert(cur);
+            match cur.checked_add(step) {
+                Some(next) => cur = next,
+                None => break,
+            }
         }
     }
     if numbers.is_empty() {
@@ -630,17 +637,15 @@ fn actions_cron(expression: &str) -> Result<String, Refusal> {
     let both_days = fields[2] != "*" && fields[4] != "*";
     let mut out = Vec::with_capacity(5);
     for (i, field) in fields.iter().enumerate() {
+        let vals = cron_values(field, BOUNDS[i].0, BOUNDS[i].1)?;
         let needs_expand = field.split(',').any(|term| {
             let Some((base, step_str)) = term.split_once('/') else {
                 return false;
             };
-            let step_over = step_str
-                .parse::<u16>()
-                .is_ok_and(|step| step > u16::from(BOUNDS[i].1));
+            let step_over = parse_positive_step(step_str).is_some_and(|step| step > BOUNDS[i].1);
             (base != "*" && !base.contains('-')) || step_over
         }) || (both_days && (i == 2 || i == 4) && field.contains('*'));
         if needs_expand {
-            let vals = cron_values(field, BOUNDS[i].0, BOUNDS[i].1)?;
             let joined = vals
                 .into_iter()
                 .map(|v| v.to_string())
@@ -1059,5 +1064,61 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!((err.code, err.field.as_str()), ("actions-text", "starter"));
+    }
+
+    #[test]
+    fn large_cron_steps_expand_without_overflow_or_false_refusal() {
+        let harnesses = synthetic_harnesses();
+        let empty = BTreeMap::new();
+        let valid_cases = [
+            ("0 9 */65535 * *", "0 9 1 * *"),
+            ("0 9 1/65535 * *", "0 9 1 * *"),
+            ("0 9 1/100000 * *", "0 9 1 * *"),
+            ("0 9 */999999999999999999999999 * *", "0 9 1 * *"),
+            ("*/65535 9 * * *", "0 9 * * *"),
+        ];
+        for (cron, want) in valid_cases {
+            let mut lp = base_loop();
+            lp.trigger = Trigger::Cron {
+                cron: cron.into(),
+                timezone: "UTC".into(),
+            };
+            let wf = plan(&PlanRequest {
+                file: "loops/syn-digest.md",
+                loop_file: &lp,
+                starter: Some("harness:synthetic"),
+                harnesses: &harnesses,
+                accept_utc: false,
+                workflows: Some(&empty),
+            })
+            .unwrap_or_else(|e| panic!("{cron}: {e:?}"))
+            .workflow;
+            assert!(
+                wf.contains(&format!("    - cron: \"{want}\"\n")),
+                "{cron} -> want {want}, got:\n{wf}"
+            );
+        }
+
+        for bad in ["0 9 */0 * *", "0 9 */00 * *", "0 9 */abc * *", "0 9 */ * *"] {
+            let mut lp = base_loop();
+            lp.trigger = Trigger::Cron {
+                cron: bad.into(),
+                timezone: "UTC".into(),
+            };
+            let err = plan(&PlanRequest {
+                file: "loops/syn-digest.md",
+                loop_file: &lp,
+                starter: Some("harness:synthetic"),
+                harnesses: &harnesses,
+                accept_utc: false,
+                workflows: Some(&empty),
+            })
+            .unwrap_err();
+            assert_eq!(
+                (err.code, err.field.as_str()),
+                ("actions-cron", "trigger.cron"),
+                "{bad}"
+            );
+        }
     }
 }

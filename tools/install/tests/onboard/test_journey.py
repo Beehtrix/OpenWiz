@@ -16,6 +16,7 @@ everything else. Fixtures prove the onboarding's gating and its single start,
 never live behaviour.
 """
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import fcntl
 import hashlib
 import importlib.machinery
@@ -175,7 +176,11 @@ class Journey:
         self.openwiz = self.dir / 'bin/openwiz'
         self.openwiz.write_text('#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (sys.executable, HERE / 'fake_openwiz.py'))
         gh = self.dir / 'bin/gh'
-        gh.write_text('#!/bin/sh\nexec "%s" -I -S "%s" "$@"\n' % (sys.executable, FAKE_GH))
+        if not any(ch.isspace() for ch in sys.executable):
+            gh.write_text('#!%s -ISB\nimport sys\nsys.path.insert(0, %r)\nimport fake_gh\nsys.exit(fake_gh.main(sys.argv[1:]))\n'
+                          % (sys.executable, str(HERE)))
+        else:
+            gh.write_text('#!/bin/sh\nexec "%s" -I -S "%s" "$@"\n' % (sys.executable, FAKE_GH))
         room = self.dir / 'bin/room-cli'
         room.write_text('#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (sys.executable, HERE / 'fake_room_cli.py'))
         self.repos = self.dir / 'repos.json'
@@ -185,10 +190,19 @@ class Journey:
             path.chmod(0o755)
         self.world = {'repo': JOURNEY['repo'], 'default': 'main', 'files': dict(FILES), 'issues': [], 'pulls': []}
         self.origin = self.dir / 'origin.git'
-        self.git('init', '-q', '--bare', '-b', 'main', str(self.origin))
-        self.git('init', '-q', '-b', 'main', str(self.dir))
-        self.git('-C', str(self.dir), 'remote', 'add', 'origin', str(self.origin))
-        self.origin_write({'README.md': '# synthetic\n'})
+        base_tpl = os.environ.get('ONBOARD_BASE_TEMPLATE')
+        git_overrides = ('GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR')
+        if base_tpl and not any(k in os.environ for k in git_overrides) and Path(base_tpl, 'origin.git').is_dir():
+            shutil.copytree(Path(base_tpl, 'origin.git'), self.origin)
+            shutil.copytree(Path(base_tpl, '.git'), self.dir / '.git')
+            old_origin = Path(base_tpl, 'origin_url.txt').read_text()
+            cfg = self.dir / '.git/config'
+            cfg.write_text(cfg.read_text().replace(old_origin, str(self.origin)))
+        else:
+            self.git('init', '-q', '--bare', '-b', 'main', str(self.origin))
+            self.git('init', '-q', '-b', 'main', str(self.dir))
+            self.git('-C', str(self.dir), 'remote', 'add', 'origin', str(self.origin))
+            self.origin_write({'README.md': '# synthetic\n'})
         self.checkout = self.dir / 'docs/agents/fleet.md'
         self.checkout.parent.mkdir(parents=True)
         self.checkout.write_text(FILES['docs/agents/fleet.md'])
@@ -366,6 +380,11 @@ class Journey:
 
     def replay(self, until=None):
         """Every turn of the recorded journey, in order, up to step `until` (exclusive)."""
+        launch_tpl = os.environ.get('ONBOARD_LAUNCH_TEMPLATE')
+        if (until == 'launch' and launch_tpl and Path(launch_tpl, 'meta.json').is_file()
+                and not self.calls and not self.extra_env and not self.state.exists()
+                and self.world['files'] == FILES and not self.world['issues'] and not self.world['pulls']):
+            return self._restore_prelaunch(Path(launch_tpl))
         results = []
         for turn in JOURNEY['turns']:
             if until is not None and turn['step'] == until:
@@ -381,6 +400,41 @@ class Journey:
                                              settings=tuple(self.settings[k] for k in ('harness', 'model', 'effort'))))
             elif 'tool' in turn:
                 results.append((turn, self.tool(turn)))
+        return results
+
+    def _restore_prelaunch(self, template):
+        meta = json.loads((template / 'meta.json').read_text())
+        old_setup = meta['setup_dir']
+        state_text = (template / 'onboard.json').read_text().replace(old_setup, str(self.setup_dir))
+        self.state.write_text(state_text)
+        self.state.chmod(0o600)
+        for name in ('world.json', 'repos.json', 'gh.log', 'gh-create.log'):
+            src = template / name
+            if src.is_file():
+                shutil.copy2(src, self.dir / name)
+        setup_folder = self.setup_dir / 'setup'
+        setup_folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.setup_dir.chmod(0o700)
+        setup_state_path = setup_folder / 'state.json'
+        shutil.copy2(template / 'setup_state.json', setup_state_path)
+        setup_state_path.chmod(0o600)
+        self.world = json.loads(self.world_path.read_text())
+        self.spec = meta['spec']
+        self.tickets = json.loads(json.dumps(meta['tickets']))
+        self.approval = dict(meta['approval'])
+        results = []
+        tool_turns = []
+        for turn in JOURNEY['turns']:
+            if turn['step'] == 'launch':
+                break
+            if 'tool' in turn:
+                tool_turns.append(turn)
+        for turn, entry in zip(tool_turns, meta['calls']):
+            proc = subprocess.CompletedProcess(
+                entry['args'], entry['returncode'], entry['stdout'], entry['stderr']
+            )
+            self.calls.append((list(entry['args']), proc))
+            results.append((turn, proc))
         return results
 
 
@@ -1175,32 +1229,96 @@ def journey_plan(module=None):
     return ids
 
 
+def prioritize_journey_plan(ids):
+    heaviest = (
+        'Launch.test_every_builder_profile_the_fleet_can_use_is_the_users_choice',
+        'Launch.test_the_yes_binds_the_preview_the_user_saw',
+    )
+    rank = {tid: i for i, tid in enumerate(heaviest)}
+    return sorted(ids, key=lambda tid: (0 if tid in rank else 1 if tid.startswith('Launch.') else 2, rank.get(tid, 0)))
+
+
+@contextlib.contextmanager
+def build_journey_templates():
+    class _TemplateCase:
+        def __init__(self):
+            self.cleanups = []
+
+        def addCleanup(self, fn, *args):
+            self.cleanups.append((fn, args))
+
+        def cleanup(self):
+            for fn, args in reversed(self.cleanups):
+                fn(*args)
+
+    with tempfile.TemporaryDirectory(prefix='onboard-template-') as raw:
+        root = Path(raw)
+        base_dir = root / 'base'
+        launch_dir = root / 'launch'
+        base_dir.mkdir()
+        launch_dir.mkdir()
+        holder = _TemplateCase()
+        saved = {k: os.environ.pop(k, None) for k in ('ONBOARD_BASE_TEMPLATE', 'ONBOARD_LAUNCH_TEMPLATE')}
+        try:
+            j = Journey(holder)
+            shutil.copytree(j.origin, base_dir / 'origin.git')
+            shutil.copytree(j.dir / '.git', base_dir / '.git')
+            (base_dir / 'origin_url.txt').write_text(str(j.origin))
+            j.replay(until='launch')
+            shutil.copy2(j.state, launch_dir / 'onboard.json')
+            for name in ('world.json', 'repos.json', 'gh.log', 'gh-create.log'):
+                src = j.dir / name
+                if src.is_file():
+                    shutil.copy2(src, launch_dir / name)
+            shutil.copy2(j.setup_dir / 'setup/state.json', launch_dir / 'setup_state.json')
+            meta = {
+                'setup_dir': str(j.setup_dir),
+                'spec': j.spec,
+                'tickets': j.tickets,
+                'approval': j.approval,
+                'calls': [
+                    {'args': args, 'returncode': proc.returncode, 'stdout': proc.stdout, 'stderr': proc.stderr}
+                    for args, proc in j.calls
+                ],
+            }
+            (launch_dir / 'meta.json').write_text(json.dumps(meta))
+        finally:
+            holder.cleanup()
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+        yield {'ONBOARD_BASE_TEMPLATE': str(base_dir), 'ONBOARD_LAUNCH_TEMPLATE': str(launch_dir)}
+
+
 def run_journey_parallel(plan=None, runner=None, jobs=None, timeout=180, stream=None):
     ids = list(journey_plan() if plan is None else plan)
     if not ids or len(set(ids)) != len(ids):
         return 1
+    ordered = prioritize_journey_plan(ids)
     out = sys.stderr if stream is None else stream
     workers = max(1, min(len(ids), journey_jobs() if jobs is None else jobs))
-    env = {**os.environ, 'JOURNEY_SERIAL': '1'}
-    run_one = runner or (lambda tid: subprocess.run(
-        [sys.executable, '-I', str(Path(__file__).resolve()), tid],
-        env=env, capture_output=True, text=True, timeout=timeout,
-    ))
-    completed, failures = {}, []
-    def execute(tid):
-        try:
-            res = run_one(tid)
-        except subprocess.TimeoutExpired as err:
-            return tid, False, f'TIMEOUT {tid}: {err}\n'
-        output = (res.stdout or '') + (res.stderr or '')
-        ok = (res.returncode == 0 and bool(re.search(r'^Ran 1 test in ', output, re.M))
-              and bool(re.search(r'^OK$', output, re.M)))
-        return tid, ok, output
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for tid, ok, output in pool.map(execute, ids):
-            completed[tid] = ok
-            if not ok:
-                failures.append((tid, output))
+    template_ctx = build_journey_templates() if runner is None else contextlib.nullcontext({})
+    with template_ctx as template_env:
+        env = {**os.environ, **template_env, 'JOURNEY_SERIAL': '1'}
+        run_one = runner or (lambda tid: subprocess.run(
+            [sys.executable, '-I', str(Path(__file__).resolve()), tid],
+            env=env, capture_output=True, text=True, timeout=timeout,
+        ))
+        completed, failures = {}, []
+        def execute(tid):
+            try:
+                res = run_one(tid)
+            except subprocess.TimeoutExpired as err:
+                return tid, False, f'TIMEOUT {tid}: {err}\n'
+            output = (res.stdout or '') + (res.stderr or '')
+            ok = (res.returncode == 0 and bool(re.search(r'^Ran 1 test in ', output, re.M))
+                  and bool(re.search(r'^OK$', output, re.M)))
+            return tid, ok, output
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for tid, ok, output in pool.map(execute, ordered):
+                completed[tid] = ok
+                if not ok:
+                    failures.append((tid, output))
     if len(completed) != len(ids) or failures:
         for tid, output in failures:
             out.write(f'FAIL: {tid}\n{output}\n')
@@ -1240,6 +1358,64 @@ class ParallelRunner(unittest.TestCase):
                 out = io.StringIO()
                 self.assertEqual(run_journey_parallel(['A.test_a', 'B.test_b'], runner=bad, jobs=2, stream=out), 1)
                 self.assertIn(needle, out.getvalue())
+
+    def test_fake_gh_dispatches_in_process_without_execv(self):
+        j = Journey(self)
+        j.repos.write_text(github([demo_repository()]))
+        if not any(ch.isspace() for ch in sys.executable):
+            first_line = (j.dir / 'bin/gh').read_text().splitlines()[0]
+            self.assertTrue(first_line.startswith('#!' + sys.executable), first_line)
+        fake_gh = module('onboard_fake_gh_under_test', FAKE_GH)
+        env = j.env()
+        cases = (
+            ('fleet', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], 0, REPO),
+            ('install', ['api', 'user', '--jq', '.login'], 0, 'synthetic-owner'),
+            ('init', ['api', '--include', '-X', 'GET', 'repos/' + REPO], 0, '"full_name"'),
+        )
+        for name, argv, expected_rc, needle in cases:
+            with self.subTest(dispatch=name):
+                buf = io.StringIO()
+                with mock.patch.dict(os.environ, env, clear=False), \
+                        mock.patch('os.execv', side_effect=AssertionError('must not execv')), \
+                        mock.patch('subprocess.run', side_effect=AssertionError('must not spawn subprocess')), \
+                        mock.patch('sys.stdout', buf):
+                    rc = fake_gh.main(argv)
+                self.assertEqual(rc, expected_rc)
+                self.assertIn(needle, buf.getvalue())
+
+    def test_parallel_runner_shares_prelaunch_template_and_prioritizes_launch(self):
+        self.assertTrue(hasattr(sys.modules[__name__], 'prioritize_journey_plan'))
+        self.assertTrue(hasattr(sys.modules[__name__], 'build_journey_templates'))
+        ordered = prioritize_journey_plan(['DemoToInit.test_a', 'Launch.test_b', 'SetupCarry.test_c'])
+        self.assertEqual(ordered[0], 'Launch.test_b')
+        self.assertEqual(sorted(ordered), ['DemoToInit.test_a', 'Launch.test_b', 'SetupCarry.test_c'])
+        with build_journey_templates() as template_env:
+            with mock.patch.dict(os.environ, template_env, clear=False), \
+                    mock.patch.object(Journey, 'git', side_effect=AssertionError('must use base template')), \
+                    mock.patch.object(Journey, 'helper', side_effect=AssertionError('must use prelaunch template')):
+                cloned = Journey(self)
+                cloned.replay(until='launch')
+            self.assertEqual(cloned.spec, 900)
+            self.assertEqual(len(cloned.tickets), 5)
+            self.assertIsNotNone(cloned.approval)
+            self.assertEqual(
+                json.loads(cloned.state.read_text())['setup']['setup_state'],
+                str(cloned.setup_dir),
+            )
+            self.assertIn(str(cloned.origin), (cloned.dir / '.git/config').read_text())
+            self.assertTrue((cloned.setup_dir / 'setup/state.json').is_file())
+            nxt = cloned.helper(['next'])
+            self.assertEqual(nxt.returncode, 0, nxt.stdout + nxt.stderr)
+            self.assertIn(REPO, nxt.stdout)
+            with mock.patch.dict(os.environ, {**template_env, 'GIT_DIR': str(cloned.dir / '.git')}, clear=False):
+                calls = []
+                orig_git = Journey.git
+                def spy_git(inst, *args):
+                    calls.append(args)
+                    return orig_git(inst, *args)
+                with mock.patch.object(Journey, 'git', spy_git):
+                    Journey(self)
+                self.assertGreater(len(calls), 0)
 
 
 if __name__ == '__main__':

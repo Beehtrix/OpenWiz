@@ -8,6 +8,9 @@
       "$ref": "#/$defs/not_built"
     },
     {
+      "$ref": "#/$defs/fire_report"
+    },
+    {
       "$ref": "#/$defs/validate_report"
     },
     {
@@ -30,6 +33,12 @@
     },
     {
       "$ref": "#/$defs/github_actions_export_report"
+    },
+    {
+      "$ref": "#/$defs/cron_plan_report"
+    },
+    {
+      "$ref": "#/$defs/cron_apply_report"
     }
   ],
   "$defs": {
@@ -1219,6 +1228,276 @@
           "items": {
             "$ref": "#/$defs/t3_orphan"
           }
+        }
+      }
+    },
+    "cron_write": {
+      "type": "object",
+      "required": [
+        "target",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bytes": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "cron_plan_item": {
+      "type": "object",
+      "required": [
+        "file",
+        "id",
+        "action",
+        "writes",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_write"
+          }
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "cron_plan_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "project",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-cron-plan.v1"
+        },
+        "command": {
+          "const": "plan"
+        },
+        "runner": {
+          "enum": [
+            "cron",
+            "systemd"
+          ]
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_plan_item"
+          }
+        }
+      }
+    },
+    "cron_apply_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "project",
+        "id",
+        "file",
+        "action",
+        "outcome",
+        "writes",
+        "read_back",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-cron-apply.v1"
+        },
+        "command": {
+          "const": "apply"
+        },
+        "runner": {
+          "enum": [
+            "cron",
+            "systemd"
+          ]
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "created",
+            "updated",
+            "unchanged",
+            "refused",
+            "failed"
+          ]
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_write"
+          }
+        },
+        "read_back": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/github_actions_read_back"
+            }
+          ]
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "fire_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "exit_code",
+        "id",
+        "outcome",
+        "agents_started",
+        "refusal"
+      ],
+      "additionalProperties": false,
+      "description": "openwiz loop fire (LR11 #3804): one run of a cron or systemd loop. quiet and ok exit 0; refused and failed exit 5; unreadable exits 1. refusal is null exactly when the run succeeded.",
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-fire.v1"
+        },
+        "command": {
+          "const": "fire"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            5
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "quiet",
+            "ok",
+            "refused",
+            "failed",
+            "unreadable"
+          ]
+        },
+        "agents_started": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "code",
+                "field",
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
         }
       }
     }

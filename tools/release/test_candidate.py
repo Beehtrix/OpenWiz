@@ -126,6 +126,7 @@ LAUNCH = ('import os, sys; sys.path.insert(0, sys.argv.pop(1)); import candidate
           'i = os.environ.get("WIZSKILLS_INSTALL"); import product_identity, pathlib; '
           'i and setattr(product_identity, "install_locked", lambda root, source, scratch: pathlib.Path(i)); '
           'f = os.environ.get("FETCH"); f and exec(f, vars(candidate)); '
+          'ff = os.environ.get("FAST_FAKES"); ff and exec(ff, {}); '
           'h = os.environ.get("HOLD"); h and exec(h, vars(candidate)); '
           'sys.exit(candidate.main(sys.argv[1:]))')
 
@@ -273,6 +274,139 @@ if path.endswith("/zip"):
 print(json.dumps(value))
 '''
 
+FAKE_GIT_SHA = sha(FAKE_GIT.encode())
+FAKE_GH_SHA = sha(FAKE_GH.encode())
+
+FAST_FAKES = r'''
+import base64, hashlib, json, os, pathlib, shutil, subprocess
+
+_REAL_RUN = subprocess.run
+_REAL_GIT = @REAL@
+_PUBLIC_URL = @URL@
+_BIN = pathlib.Path(os.environ["FAKE_BIN"])
+_USE_GIT = hashlib.sha256((_BIN / "git").read_bytes()).hexdigest() == @GIT_SHA@
+_USE_GH = hashlib.sha256((_BIN / "gh").read_bytes()).hexdigest() == @GH_SHA@
+_VERBS = ("push", "tag", "clone", "fetch", "ls-remote")
+
+
+def _finish(cmd, rc, out_bytes, err_bytes, kwargs):
+    text_mode = bool(kwargs.get("text") or kwargs.get("universal_newlines") or kwargs.get("encoding") or kwargs.get("errors"))
+    enc = kwargs.get("encoding") or "utf-8"
+    errs = kwargs.get("errors") or "strict"
+    out = out_bytes.decode(enc, errs) if text_mode else out_bytes
+    err = err_bytes.decode(enc, errs) if text_mode else err_bytes
+    cap = bool(kwargs.get("capture_output"))
+    res_out = out if (cap or kwargs.get("stdout") == subprocess.PIPE) else None
+    res_err = err if (cap or kwargs.get("stderr") == subprocess.PIPE) else None
+    if kwargs.get("check") and rc != 0:
+        raise subprocess.CalledProcessError(rc, cmd, output=res_out, stderr=res_err)
+    return subprocess.CompletedProcess(cmd, rc, res_out, res_err)
+
+
+def _inproc_gh(cmd, eff_env, kwargs):
+    args = [str(a) for a in cmd[1:]]
+    with open(eff_env["CALLS"], "a") as log:
+        action = "release" if args[:2] == ["release", "create"] else "gh-read"
+        log.write(json.dumps({"tool": "gh", "action": action, "args": args}) + "\n")
+    world = json.loads(pathlib.Path(eff_env["GH_WORLD"]).read_text())
+    store = pathlib.Path(eff_env["RELEASES"])
+    plant = eff_env.get("PLANT", "")
+    if args[:2] == ["release", "create"]:
+        if eff_env.get("FAIL_ACTION") == "release":
+            return _finish(cmd, 42, b"", b"", kwargs)
+        tag = args[2]
+        repo = args[args.index("--repo") + 1]
+        files = [a for a in args[3:] if a.startswith("/") and not a.endswith("notes.md")]
+        notes = pathlib.Path(args[args.index("--notes-file") + 1]).read_text()
+        folder = (store / tag) if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo / tag)
+        if folder.exists():
+            return _finish(cmd, 43, b"", b"", kwargs)
+        (folder / "assets").mkdir(parents=True)
+        for f in files:
+            shutil.copy(f, folder / "assets" / pathlib.Path(f).name)
+        (folder / "meta.json").write_text(json.dumps({"tag": tag, "title": args[args.index("--title") + 1],
+                                                      "notes": notes, "prerelease": "--prerelease" in args,
+                                                      "latest": "--latest=false" not in args}))
+        return _finish(cmd, 42 if eff_env.get("FAIL_ACTION") == "release-response" else 0, b"", b"", kwargs)
+    if args[:2] == ["release", "download"]:
+        repo = args[args.index("--repo") + 1]
+        base = store if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo)
+        folder = base / args[2] / "assets"
+        out_dir = pathlib.Path(args[args.index("--dir") + 1])
+        for f in sorted(folder.iterdir()):
+            data = f.read_bytes()
+            if plant == "asset" and f.name.endswith(".tar.gz") and "linux" in f.name:
+                data += b"synthetic changed download"
+            (out_dir / f.name).write_bytes(data)
+        return _finish(cmd, 0, b"", b"", kwargs)
+    assert args[0] == "api" and not any(x in args for x in ("--method", "-X", "-f", "-F")), args
+    path = next(a for a in args if a.startswith("repos/"))
+    parts = path.split("/")
+    if len(parts) == 6 and parts[0] == "repos" and parts[3:5] == ["releases", "tags"]:
+        if path in world.get("_fail", []):
+            return _finish(cmd, 94, b"", b"", kwargs)
+        repo = parts[1] + "/" + parts[2]
+        base = store if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo)
+        meta = base / parts[5] / "meta.json"
+        if not meta.exists() or plant == "unreadable":
+            return _finish(cmd, 1, b"", b"gh: Not Found (HTTP 404)\n", kwargs)
+        m = json.loads(meta.read_text())
+        assets = [{"name": f.name, "size": f.stat().st_size} for f in sorted((meta.parent / "assets").iterdir())]
+        payload = {"tag_name": m["tag"], "name": m["title"],
+                   "body": {"notes": m["notes"] + "Synthetic edit", "crlf": m["notes"].replace("\n", "\r\n"),
+                            "trimmed": m["notes"].rstrip("\n")}.get(plant, m["notes"]),
+                   "draft": False, "prerelease": m["prerelease"], "immutable": plant != "mutable",
+                   "assets": assets}
+        return _finish(cmd, 0, (json.dumps(payload) + "\n").encode(), b"", kwargs)
+    if len(parts) == 7 and parts[0] == "repos" and parts[3:6] == ["git", "matching-refs", "tags"]:
+        if path in world.get("_fail", []):
+            return _finish(cmd, 94, b"", b"", kwargs)
+        if path in world:
+            return _finish(cmd, 0, (json.dumps(world[path]) + "\n").encode(), b"", kwargs)
+        repo = parts[1] + "/" + parts[2]
+        meta = store / "__repo__" / repo / parts[6] / "meta.json"
+        payload = [{"ref": "refs/tags/" + parts[6]}] if meta.exists() else []
+        return _finish(cmd, 0, (json.dumps(payload) + "\n").encode(), b"", kwargs)
+    if path in world.get("_fail", []):
+        return _finish(cmd, 94, b"", b"", kwargs)
+    if path not in world:
+        return _finish(cmd, 95, b"", ("unexpected fixture read: " + path + "\n").encode(), kwargs)
+    value = world[path]
+    if path.endswith("/zip"):
+        return _finish(cmd, 0, base64.b64decode(value), b"", kwargs)
+    return _finish(cmd, 0, (json.dumps(value) + "\n").encode(), b"", kwargs)
+
+
+def _fast_run(cmd, *args, **kwargs):
+    if (not args and not kwargs.get("shell") and isinstance(cmd, (list, tuple)) and cmd):
+        prog = str(cmd[0])
+        eff_env = kwargs.get("env") if kwargs.get("env") is not None else os.environ
+        if prog == "gh" and _USE_GH and str(_BIN) in eff_env.get("PATH", "").split(os.pathsep)[:1]:
+            return _inproc_gh(cmd, eff_env, kwargs)
+        if prog == "git" and _USE_GIT and str(_BIN) in eff_env.get("PATH", "").split(os.pathsep)[:1]:
+            gargs = [str(a) for a in cmd[1:]]
+            verb = next((a for a in gargs if a in _VERBS), "read")
+            action = "read"
+            if verb == "push":
+                action = "tag-push" if any(":refs/tags/" in a for a in gargs) else "main-push"
+            elif verb == "tag" and "-a" in gargs:
+                action = "tag"
+            with open(eff_env["CALLS"], "a") as log:
+                log.write(json.dumps({"tool": "git", "action": action, "args": gargs}) + "\n")
+            if eff_env.get("FAIL_ACTION") == action or (eff_env.get("FAIL_ACTION") == "fetch" and verb == "fetch"):
+                return _finish(cmd, 42, b"", b"", kwargs)
+            network = verb in _VERBS
+            mapped = [eff_env["PUBLIC_FAKE"] if a == _PUBLIC_URL and network else a for a in gargs]
+            if network and any(a.startswith(("https://", "http://", "ssh://", "git@")) for a in mapped):
+                return _finish(cmd, 97, b"", b"", kwargs)
+            return _REAL_RUN([_REAL_GIT] + mapped, **kwargs)
+    return _REAL_RUN(cmd, *args, **kwargs)
+
+
+subprocess.run = _fast_run
+'''.replace('@REAL@', repr(REAL_GIT)).replace('@URL@', repr(PUBLIC_URL)).replace(
+    '@GIT_SHA@', repr(FAKE_GIT_SHA)).replace('@GH_SHA@', repr(FAKE_GH_SHA))
+
 
 class World(unittest.TestCase):
     def setUp(self):
@@ -296,7 +430,7 @@ class World(unittest.TestCase):
                         PATH=str(self.bin) + os.pathsep + os.environ['PATH'],
                         CALLS=str(self.root / 'calls.jsonl'), PUBLIC_FAKE=str(self.remote),
                         GH_WORLD=str(self.world_path), RELEASES=str(self.releases), TODAY='2026-11-20',
-                        FETCH=FAKE_FETCH)
+                        FETCH=FAKE_FETCH, FAKE_BIN=str(self.bin), FAST_FAKES=FAST_FAKES)
         self.now = int(time.time())
         self.world = {f'repos/{PUBLIC}': {'full_name': PUBLIC, 'visibility': 'public', 'archived': False,
                                           'default_branch': 'main'},
@@ -2822,6 +2956,117 @@ class EarlyPublish(World):
         self.assertEqual(code, 1)
         self.assertIn('immutable_releases_off', out['reasons'])
         self.assertEqual([c for c in self.calls() if c['action'] == 'release'], [])
+
+
+class StagingSync(World):
+    def _single_bundle(self, version=VERSION):
+        folder = self.artifacts(version=version, folder=self.root / f'artifacts-{version}')
+        target = LINUX
+        manifest = folder / f'openwiz-{version}-{target}.manifest.json'
+        archive = folder / f'openwiz-{version}-{target}.tar.gz'
+        return manifest, archive, sha(manifest.read_bytes()), target
+
+    def test_sync_files_false_skips_fsync_only_when_staging(self):
+        manifest, archive, checksum, target = self._single_bundle()
+        probe = (
+            'import json, os, pathlib, sys; '
+            'sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]); '
+            'import install as installer, candidate; '
+            'calls = []; real = os.fsync; '
+            'os.fsync = lambda fd: (calls.append(fd), real(fd))[1]; '
+            'm, a, c, t, root = sys.argv[3:8]; '
+            'keep = pathlib.Path(root) / "keep"; keep.mkdir(); '
+            'staged = candidate.stage(pathlib.Path(m), pathlib.Path(a), c, t, keep=keep); '
+            'stage_calls = len(calls); '
+            'live_root = pathlib.Path(root) / "live"; '
+            'live = installer.install(m, a, c, live_root, t, stage_only=False, sync_files=False); '
+            'print(json.dumps({"stage_calls": stage_calls, "staged_exists": staged.is_dir(), '
+            '"live_calls": len(calls) - stage_calls, "activated": live["activated"], '
+            '"current": os.readlink(live_root / "current")}))'
+        )
+        out = subprocess.check_output(
+            [sys.executable, '-I', '-c', probe, str(ROOT / 'tools/install'), str(HERE),
+             str(manifest), str(archive), checksum, target, str(self.root)],
+            text=True,
+        )
+        data = json.loads(out)
+        self.assertEqual(data['stage_calls'], 0)
+        self.assertTrue(data['staged_exists'])
+        self.assertGreater(data['live_calls'], 0)
+        self.assertTrue(data['activated'])
+        self.assertTrue(data['current'].endswith(self.head))
+
+    def test_staging_and_live_failure_paths_keep_existing_data_for_safe_retry(self):
+        manifest_a, archive_a, checksum_a, target = self._single_bundle(version='0.0.98')
+        (self.repo / 'README.md').write_text('Synthetic second build.\n')
+        self.git(self.repo, 'add', 'README.md')
+        self.git(self.repo, 'commit', '-m', 'Synthetic second build')
+        self.head = self.git(self.repo, 'rev-parse', 'HEAD')
+        manifest_b, archive_b, checksum_b, _ = self._single_bundle(version='0.0.99')
+
+        probe = (
+            'import json, os, pathlib, sys; '
+            'sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]); '
+            'import install as installer, candidate; '
+            'ma, aa, ca, mb, ab, cb, t, root = sys.argv[3:11]; '
+            'root = pathlib.Path(root); live_root = root / "live"; '
+            'first = installer.install(ma, aa, ca, live_root, t, stage_only=False); '
+            'orig_link = os.readlink(live_root / "current"); '
+            'orig_manifest = (pathlib.Path(orig_link) / "install-manifest.json").read_bytes(); '
+            'orig_assets = {a["path"]: (pathlib.Path(orig_link) / a["path"]).read_bytes() '
+            'for a in json.loads(orig_manifest)["assets"]}; '
+            'bad_archive = root / "corrupt.tar.gz"; bad_archive.write_bytes(b"truncated"); '
+            'read_failed = False\n'
+            'try:\n'
+            '    installer.install(mb, bad_archive, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'except installer.Refused:\n'
+            '    read_failed = True\n'
+            'real_fsync = os.fsync\n'
+            'def fail_fsync(fd):\n'
+            '    raise OSError("simulated partial write")\n'
+            'os.fsync = fail_fsync\n'
+            'write_failed = False\n'
+            'try:\n'
+            '    installer.install(mb, ab, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'except OSError:\n'
+            '    write_failed = True\n'
+            'finally:\n'
+            '    os.fsync = real_fsync\n'
+            'builds_dir = live_root / "state/service/builds"\n'
+            'leftover_stage = [p.name for p in builds_dir.iterdir() if p.name.startswith(".stage-")]\n'
+            'preserved = (os.readlink(live_root / "current") == orig_link '
+            'and (pathlib.Path(orig_link) / "install-manifest.json").read_bytes() == orig_manifest '
+            'and all((pathlib.Path(orig_link) / p).read_bytes() == b for p, b in orig_assets.items()))\n'
+            'retry = installer.install(mb, ab, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'keep = root / "stage-keep"; keep.mkdir()\n'
+            'stage_blocked = False\n'
+            'try:\n'
+            '    candidate.stage(pathlib.Path(mb), bad_archive, cb, t, keep=keep)\n'
+            'except candidate.Blocked as exc:\n'
+            '    stage_blocked = exc.reasons == ["artifact_archive"]\n'
+            'leftover_keep = list(keep.iterdir())\n'
+            'stage_retry = candidate.stage(pathlib.Path(mb), pathlib.Path(ab), cb, t, keep=keep)\n'
+            'print(json.dumps({"read_failed": read_failed, "write_failed": write_failed, '
+            '"leftover_stage": leftover_stage, "preserved": preserved, '
+            '"retry_current": os.readlink(live_root / "current"), "retry_build": retry["build"], '
+            '"stage_blocked": stage_blocked, "leftover_keep": len(leftover_keep), '
+            '"stage_retry_exists": stage_retry.is_dir()}))'
+        )
+        out = subprocess.check_output(
+            [sys.executable, '-I', '-c', probe, str(ROOT / 'tools/install'), str(HERE),
+             str(manifest_a), str(archive_a), checksum_a, str(manifest_b), str(archive_b), checksum_b,
+             target, str(self.root)],
+            text=True,
+        )
+        data = json.loads(out)
+        self.assertTrue(data['read_failed'])
+        self.assertTrue(data['write_failed'])
+        self.assertEqual(data['leftover_stage'], [])
+        self.assertTrue(data['preserved'])
+        self.assertEqual(data['retry_current'], data['retry_build'])
+        self.assertTrue(data['stage_blocked'])
+        self.assertEqual(data['leftover_keep'], 0)
+        self.assertTrue(data['stage_retry_exists'])
 
 
 if __name__ == '__main__':

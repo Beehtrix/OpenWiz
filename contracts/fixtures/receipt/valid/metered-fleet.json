@@ -1,0 +1,289 @@
+{
+  "schema": "openwiz.receipt.v1",
+  "kind": "receipt",
+  "as_of": "2030-01-14T11:50:02Z",
+  "repository": "synthetic-owner/example-repo",
+  "spec": 412,
+  "coverage": {
+    "state": "complete",
+    "gaps": []
+  },
+  "window": {
+    "started_at": "2030-01-14T09:02:11Z",
+    "last_record_at": "2030-01-14T11:47:40Z",
+    "open": true
+  },
+  "agents": [
+    {
+      "ticket": 413,
+      "role": "builder",
+      "purpose": "build #413",
+      "harness": "Claude Code",
+      "model": "Opus 5.5 Medium",
+      "skills": [
+        "build-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T09:02:11Z",
+      "last_step_at": "2030-01-14T09:43:02Z",
+      "elapsed_seconds": 2451,
+      "state": "done",
+      "outcome": "merged",
+      "pull_request": 421,
+      "spend": {
+        "state": "metered",
+        "credits": 12.1,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 413,
+      "role": "reviewer",
+      "purpose": "review PR #421",
+      "harness": "Codex",
+      "model": "Sol 6.2 Medium",
+      "skills": [
+        "review-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T09:44:00Z",
+      "last_step_at": "2030-01-14T09:56:10Z",
+      "elapsed_seconds": 730,
+      "state": "done",
+      "outcome": "approved",
+      "pull_request": 421,
+      "spend": {
+        "state": "metered",
+        "credits": 6.3,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 414,
+      "role": "builder",
+      "purpose": "build #414",
+      "harness": "Claude Code",
+      "model": "Opus 5.5 Medium",
+      "skills": [
+        "build-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T09:03:11Z",
+      "last_step_at": "2030-01-14T10:01:20Z",
+      "elapsed_seconds": 3489,
+      "state": "done",
+      "outcome": "merged",
+      "pull_request": 422,
+      "spend": {
+        "state": "metered",
+        "credits": 20.0,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 414,
+      "role": "reviewer",
+      "purpose": "review PR #422",
+      "harness": "Codex",
+      "model": "Sol 6.2 Medium",
+      "skills": [
+        "review-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T09:30:00Z",
+      "last_step_at": "2030-01-14T09:49:05Z",
+      "elapsed_seconds": 1145,
+      "state": "done",
+      "outcome": "caught",
+      "pull_request": 422,
+      "spend": {
+        "state": "metered",
+        "credits": 11.05,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 415,
+      "role": "builder",
+      "purpose": "build #415",
+      "harness": "Claude Code",
+      "model": "Opus 5.5 Medium",
+      "skills": [
+        "build-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T10:00:11Z",
+      "last_step_at": "2030-01-14T10:37:40Z",
+      "elapsed_seconds": 2249,
+      "state": "done",
+      "outcome": "merged",
+      "pull_request": 423,
+      "spend": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "the cost record says unknown"
+      }
+    },
+    {
+      "ticket": 415,
+      "role": "reviewer",
+      "purpose": "review PR #423",
+      "harness": "Codex",
+      "model": "Sol 6.2 Medium",
+      "skills": [
+        "review-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T10:38:30Z",
+      "last_step_at": "2030-01-14T10:47:55Z",
+      "elapsed_seconds": 565,
+      "state": "done",
+      "outcome": "approved",
+      "pull_request": 423,
+      "spend": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "the cost record says unknown"
+      }
+    },
+    {
+      "ticket": 416,
+      "role": "builder",
+      "purpose": "build #416",
+      "harness": "Claude Code",
+      "model": "Opus 5.5 Medium",
+      "skills": [
+        "build-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T10:43:11Z",
+      "last_step_at": "2030-01-14T11:35:20Z",
+      "elapsed_seconds": 3129,
+      "state": "done",
+      "outcome": "in_review",
+      "pull_request": 424,
+      "spend": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "not merged yet"
+      }
+    },
+    {
+      "ticket": 416,
+      "role": "reviewer",
+      "purpose": "review PR #424",
+      "harness": "Codex",
+      "model": "Sol 6.2 Medium",
+      "skills": [
+        "review-ticket@1.0.1"
+      ],
+      "started_at": "2030-01-14T11:36:10Z",
+      "last_step_at": "2030-01-14T11:47:40Z",
+      "elapsed_seconds": 690,
+      "state": "working",
+      "outcome": "reviewing",
+      "pull_request": 424,
+      "spend": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "not merged yet"
+      }
+    }
+  ],
+  "tickets": [
+    {
+      "ticket": 413,
+      "outcome": "merged",
+      "reason": null,
+      "pull_request": 421,
+      "cost": {
+        "state": "metered",
+        "credits": 18.4,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 414,
+      "outcome": "merged",
+      "reason": null,
+      "pull_request": 422,
+      "cost": {
+        "state": "metered",
+        "credits": 31.05,
+        "tokens": null,
+        "reason": null
+      }
+    },
+    {
+      "ticket": 415,
+      "outcome": "merged",
+      "reason": null,
+      "pull_request": 423,
+      "cost": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "the cost record says unknown"
+      }
+    },
+    {
+      "ticket": 416,
+      "outcome": "in_review",
+      "reason": null,
+      "pull_request": 424,
+      "cost": {
+        "state": "unmetered",
+        "credits": null,
+        "tokens": null,
+        "reason": "not merged yet"
+      }
+    }
+  ],
+  "quota": [],
+  "proof": {
+    "duplicate_starts": {
+      "state": "known",
+      "value": 0,
+      "known_count": 4,
+      "total_count": 4,
+      "reason": null
+    },
+    "unapproved_agents": {
+      "state": "known",
+      "value": 0,
+      "known_count": 8,
+      "total_count": 8,
+      "reason": null
+    },
+    "caught_before_merge": {
+      "state": "known",
+      "value": 1,
+      "known_count": 4,
+      "total_count": 4,
+      "reason": null
+    },
+    "left_running": {
+      "state": "known",
+      "value": 0,
+      "known_count": 3,
+      "total_count": 3,
+      "reason": null
+    },
+    "refused_starts": {
+      "state": "known",
+      "value": 1,
+      "known_count": 4,
+      "total_count": 4,
+      "reason": null
+    },
+    "orchestration_wakes": {
+      "state": "unknown",
+      "value": null,
+      "known_count": 0,
+      "total_count": 0,
+      "reason": "the fleet's own check-ins are not recorded one by one"
+    }
+  }
+}

@@ -707,6 +707,28 @@ class Package(unittest.TestCase):
                                                           schema_bytes, driver_bytes, existing_remote=remote)
                 self.assertEqual(candidate.pin_reasons(body_w, work_w, client=FakePinClient(routes_w)), ['pins_evidence_invalid'])
 
+    def test_release_gate_constructs_default_fetcher_client_for_non_empty_pins(self):
+        import candidate
+        schema_bytes = (ROOT / 'kernel/driver-kit/schema.json').read_bytes()
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-default-client-') as temporary:
+            tmp = Path(temporary)
+            pkg, routes = synthetic_pin_release('sample-host', '1.0.0', schema_bytes)
+            work, body = pin_gate_repo(tmp / 'default-client', {'contract': 'openwiz.driver-package.v1', 'pins': [pkg]},
+                                       schema_bytes)
+            fetcher = candidate.driver_fetcher()
+            fake = FakePinClient(routes)
+            seen = []
+
+            def fake_get(client_self, url, role):
+                seen.append((client_self.address, client_self.ssl is not None))
+                return fake.get(url, role)
+
+            from unittest.mock import patch
+            with patch.object(fetcher.Client, 'get', new=fake_get):
+                self.assertEqual(candidate.pin_reasons(body, work), [])
+            self.assertTrue(seen)
+            self.assertTrue(all(address is None and has_ssl for address, has_ssl in seen))
+
 
 def runtime_root(case, root):
     """A synthetic source with every required runtime file; returns its tools/install folder."""

@@ -1342,3 +1342,170 @@ fn b5_limited_builder_restarts_only_on_a_codex_small_builder() {
         assert!(w.writes().is_empty());
     }
 }
+
+#[test]
+fn b5_antigravity_and_grok_builders_route_to_independent_reviewers_and_fallbacks() {
+    let models_rules = format!(
+        "\
+## Models
+
+| Role | Harness | Model | Effort | `room-cli thread spawn` flags |
+| --- | --- | --- | --- | --- |
+| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |
+| Builder | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |
+| Reviewer | Codex | Sol 6.2 | Medium | `--provider codex --model gpt-6.2-sol --reasoning-level medium` |
+| Small builder | follows Builder | | | |
+| Fixer | follows Builder | | | |
+| Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --model gemini-4-neon --reasoning-level high` |
+
+## CI checks
+
+| Check | Runs | Required on |
+| --- | --- | --- |
+| `rust` | tests | `main` |
+
+## Standing merge rules
+
+| Pull request | Review | Merged by, and when |
+| --- | --- | --- |
+| A ticket in an approved plan graph | its reviewer | The loop, as soon as the reviewer's APPROVE names that exact commit and CI is green |
+
+{}",
+        fake::IDENTITY
+    );
+    let same_gemini_rules = format!(
+        "\
+## Models
+
+| Role | Harness | Model | Effort | `room-cli thread spawn` flags |
+| --- | --- | --- | --- | --- |
+| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |
+| Builder | Antigravity | Gemini 4 Neon | Medium | `--provider antigravity --model gemini-4-neon --reasoning-level medium` |
+| Reviewer | Antigravity | Gemini 4 Neon | High | `--provider antigravity --model gemini-4-neon --reasoning-level high` |
+| Small builder | follows Builder | | | |
+| Fixer | follows Builder | | | |
+
+## CI checks
+
+| Check | Runs | Required on |
+| --- | --- | --- |
+| `rust` | tests | `main` |
+
+## Standing merge rules
+
+| Pull request | Review | Merged by, and when |
+| --- | --- | --- |
+| A ticket in an approved plan graph | its reviewer | The loop, as soon as the reviewer's APPROVE names that exact commit and CI is green |
+
+{}",
+        fake::IDENTITY
+    );
+
+    let cases = [
+        (
+            "antigravity_builder_routes_to_claude_when_codex_refused",
+            "antigravity",
+            "gemini-4-neon",
+            &models_rules,
+            Some("codex"),
+            "first_review",
+            Some("claude-code"),
+        ),
+        (
+            "claude_builder_routes_to_antigravity_fallback_when_codex_refused",
+            "claude-code",
+            "claude-opus-5-5",
+            &models_rules,
+            Some("codex"),
+            "first_review",
+            Some("antigravity"),
+        ),
+        (
+            "cursor_grok_builder_routes_to_codex_reviewer",
+            "cursor",
+            "grok-4-7",
+            &models_rules,
+            None,
+            "first_review",
+            Some("codex"),
+        ),
+        (
+            "unknown_builder_provider_still_fails_closed",
+            "syn-harness",
+            "syn-model",
+            &models_rules,
+            None,
+            "look",
+            Some("builder family unknown or conflicting"),
+        ),
+        (
+            "gemini_only_models_never_review_gemini_with_gemini",
+            "antigravity",
+            "gemini-4-neon",
+            &same_gemini_rules,
+            None,
+            "look",
+            Some("review waits: no other-family reviewer"),
+        ),
+    ];
+
+    for (name, provider, model, rules, refused, want_rule, want_detail) in cases {
+        let w = World::new(name);
+        w.change(|s| {
+            s["rules"] = rules.as_str().into();
+            s["threads"]["thr_syn_b"] = json!({
+                "provider": provider,
+                "model": model,
+                "effort": "medium",
+                "archived": false,
+                "prompt": "synthetic builder"
+            });
+            s["comments"]["10"] = json!([{
+                "id": 1910,
+                "created": 1_793_400_010_000_u64,
+                "updated": 1_793_400_010_000_u64,
+                "body": "launch-fleet: start checked, thread thr_syn_b, branch synthetic-branch-10"
+            }]);
+        });
+        w.pr(10);
+        if let Some(refused_family) = refused {
+            w.change(|s| {
+                s["comments"]["110"] = json!([{
+                    "id": 1920,
+                    "created": 1_793_400_020_000_u64,
+                    "updated": 1_793_400_020_000_u64,
+                    "body": format!("launch-fleet: review refused {}: {refused_family} usage limit", fake::HEAD10)
+                }]);
+            });
+        }
+        let o = w.run(&["fleet", "tick", "--dry-run", "--json"]);
+        assert!(
+            o.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let doc: Value = serde_json::from_slice(&o.stdout).unwrap();
+        let ten = doc["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|a| a["ticket"] == 10)
+            .collect::<Vec<_>>();
+        assert_eq!(ten.len(), 1, "{name}: {doc}");
+        assert_eq!(ten[0]["rule"], want_rule, "{name}: {doc}");
+        if want_rule == "first_review" {
+            assert_eq!(
+                ten[0]["facts"]["settings"]["harness"],
+                want_detail.unwrap(),
+                "{name}: {doc}"
+            );
+        } else {
+            assert_eq!(
+                ten[0]["facts"]["reason"],
+                want_detail.unwrap(),
+                "{name}: {doc}"
+            );
+        }
+        assert!(w.writes().is_empty(), "{name}");
+    }
+}

@@ -18,7 +18,7 @@ const MAX_FRAMING_BYTES: usize = 64 * 1024;
 const REQUEST_DEADLINE: Duration = Duration::from_secs(5);
 const DRAIN_DEADLINE: Duration = Duration::from_millis(200);
 const KNOWN_ROUTES: &[&str] = &[
-    "pair", "health", "context", "turns", "complete", "draft", "feedback", "bench",
+    "pair", "health", "context", "turns", "complete", "draft", "feedback", "bench", "predict",
 ];
 
 pub fn bind_loopback(port: u16) -> io::Result<TcpListener> {

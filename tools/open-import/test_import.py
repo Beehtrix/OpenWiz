@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
+import concurrent.futures
 import hashlib
+import io
+import itertools
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -584,5 +589,97 @@ class Import(unittest.TestCase):
                 self.assertEqual(before, [self.snapshot(repo) for repo in (self.source, self.public, sibling)])
 
 
+_PARALLEL_RUNS = {}
+_PARALLEL_SEQ = itertools.count(1)
+
+
+def _iter_tests(suite):
+    for item in suite:
+        yield from (_iter_tests(item) if isinstance(item, unittest.TestSuite) else (item,))
+
+
+def _worker_count(task_count, workers=None):
+    if workers is not None:
+        return max(1, min(int(workers), task_count))
+    raw = os.environ.get('OPENWIZ_TEST_WORKERS')
+    if raw:
+        return max(1, min(int(raw), task_count))
+    detected = os.cpu_count() or 1
+    try:
+        quota, period = Path('/sys/fs/cgroup/cpu.max').read_text().split()[:2]
+        if quota != 'max' and int(period) > 0:
+            detected = min(detected, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return max(1, min(detected, 8, task_count))
+
+
+def _run_one_test(run_id, test_id):
+    cls, method = _PARALLEL_RUNS[run_id][test_id]
+    res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(unittest.TestSuite([cls(method)]))
+    return (test_id, res.testsRun, res.wasSuccessful(),
+            [(str(t), r) for t, r in res.skipped], [(str(t), tb) for t, tb in res.failures],
+            [(str(t), tb) for t, tb in res.errors], [str(t) for t in res.unexpectedSuccesses])
+
+
+def run_parallel(target, *, verbosity=1, workers=None, stream=None):
+    out = stream if stream is not None else sys.stderr
+    suite = target if isinstance(target, unittest.TestSuite) else unittest.defaultTestLoader.loadTestsFromModule(target)
+    cases = {t.id(): (type(t), t._testMethodName) for t in sorted(_iter_tests(suite), key=lambda x: x.id())}
+    ids = list(cases)
+    if not ids:
+        out.write('Ran 0 tests in 0.000s\n\nOK\n')
+        return 0
+    count = _worker_count(len(ids), workers)
+    if count <= 1 or sys.platform != 'linux' or 'fork' not in multiprocessing.get_all_start_methods():
+        res = unittest.TextTestRunner(stream=out, verbosity=verbosity).run(suite)
+        return 0 if res.wasSuccessful() and res.testsRun == len(ids) else 1
+    started, total_run, completed = time.monotonic(), 0, set()
+    all_failures, all_errors, all_skipped, all_unexpected = [], [], [], []
+    run_id = next(_PARALLEL_SEQ)
+    _PARALLEL_RUNS[run_id] = cases
+    try:
+        ctx = multiprocessing.get_context('fork')
+        with concurrent.futures.ProcessPoolExecutor(max_workers=count, mp_context=ctx) as pool:
+            futures = {pool.submit(_run_one_test, run_id, tid): tid for tid in ids}
+            for fut in concurrent.futures.as_completed(futures):
+                tid = futures[fut]
+                try:
+                    got_id, ran, ok, skipped, failures, errors, unexpected = fut.result()
+                except Exception as exc:
+                    all_errors.append((tid, f'{type(exc).__name__}: {exc}\n'))
+                    continue
+                completed.add(got_id)
+                total_run += ran
+                all_failures.extend(failures)
+                all_errors.extend(errors)
+                all_skipped.extend(skipped)
+                all_unexpected.extend(unexpected)
+                out.write('.' if ok and not skipped else ('s' if ok else ('E' if errors else 'F')))
+                out.flush()
+    finally:
+        _PARALLEL_RUNS.pop(run_id, None)
+    out.write('\n')
+    for label, bucket in (('ERROR', all_errors), ('FAIL', all_failures)):
+        for name, tb in bucket:
+            out.write('=' * 70 + f'\n{label}: {name}\n' + '-' * 70 + f'\n{tb}\n')
+    for name in all_unexpected:
+        out.write(f'UNEXPECTED SUCCESS: {name}\n')
+    out.write('-' * 70 + f'\nRan {total_run} tests in {time.monotonic() - started:.3f}s\n\n')
+    ok = (len(completed) == len(ids) and total_run == len(ids)
+          and not all_failures and not all_errors and not all_unexpected)
+    if ok:
+        out.write(f'OK (skipped={len(all_skipped)})\n' if all_skipped else 'OK\n')
+        return 0
+    parts = ([f'failures={len(all_failures)}'] if all_failures else []) + \
+            ([f'errors={len(all_errors)}'] if all_errors else []) + \
+            ([f'unexpected successes={len(all_unexpected)}'] if all_unexpected else []) + \
+            ([f'completed={len(completed)}/{len(ids)}'] if len(completed) != len(ids) or total_run != len(ids) else [])
+    out.write(f"FAILED ({', '.join(parts)})\n")
+    return 1
+
+
 if __name__ == '__main__':
+    if len(sys.argv) == 1:
+        sys.exit(run_parallel(sys.modules[__name__]))
     unittest.main()

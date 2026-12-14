@@ -280,7 +280,7 @@ def install(root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument('--root', default=str(Path(__file__).resolve().parents[2]),
-                        help='the ClosedWiz checkout (default: this one)')
+                        help='the OpenWiz checkout (default: this one)')
     args = parser.parse_args(argv)
     try:
         root = Path(args.root).resolve(strict=True)

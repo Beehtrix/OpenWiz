@@ -8,7 +8,7 @@ ISSUES_JQ = (".[] | select(.pull_request == null)"
              " | {number, state, state_reason, sub_issues: .sub_issues_summary.total, html_url}")
 REFS_JQ = ".[].ref"
 TICKET_JQ = "{number, state, state_reason, pull: (.pull_request != null), html_url}"
-PUBLIC = os.environ.get("FAKE_GH_PUBLIC", "jparker2006/OpenWiz")
+PUBLIC = os.environ.get("FAKE_GH_PUBLIC", "openwizdev/OpenWiz")
 
 
 def fail(message):

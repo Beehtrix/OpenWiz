@@ -8,7 +8,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check import (ALIAS, MODES, Refused, alias, changelog_entry, command, git_env, public_path, require,
+from check import (ALIAS, MODES, Refused, alias, blobs, changelog_entry, command, git_env, public_path, require,
                    sha, shape, unique)
 
 import ladder
@@ -39,17 +39,13 @@ CHECKS = ["plan", "open-development-privacy", "stage", "privacy", "historical-te
           "regression-proofs", "fresh-clone"]
 
 
-def git(repo, *args):
+def git(repo, *args, data=None):
     env = git_env()
     env.update(GH_HOST="github.com", GH_PROMPT_DISABLED="1")
     return command(["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
                     "-c", "core.fsmonitor=false", "-c", "credential.helper=",
                     "-c", "credential.https://github.com.helper=!gh auth git-credential",
-                    "-C", repo, *args], repo, env, timeout=120)
-
-
-def blob(repo, head, path):
-    return git(repo, "show", head+":"+path)
+                    "-C", repo, *args], repo, env, timeout=120, data=data)
 
 
 def tree(repo, head):
@@ -124,10 +120,11 @@ def verify_files(repo, head, data):
             "tree differs from report")
     entries = tree(repo, head)
     require(set(entries) == {f["path"] for f in data["files"]}, "file list differs from report")
+    raw = blobs(repo, head, [item["path"] for item in data["files"]], git_cmd=git)
     contents = {}
     for item in data["files"]:
         path = item["path"]
-        value = blob(repo, head, path)
+        value = raw[path]
         require(sha(value) == item["sha256"], "file hash differs from report")
         require(entries[path][0] == item["mode"], "file mode differs from report")
         if item["mode"] == "120000":

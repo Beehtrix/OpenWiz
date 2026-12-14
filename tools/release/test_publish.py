@@ -71,15 +71,31 @@ if os.environ.get("TREE_KIND") and "ls-tree" in args:
     result = subprocess.run([REAL_GIT]+args, capture_output=True)
     sys.stdout.buffer.write(result.stdout.replace(b" blob ", b" tree ", 1))
     sys.exit(result.returncode)
+def batch_plant(suffix, fake):
+    out = bytearray()
+    for spec in sys.stdin.buffer.read().splitlines():
+        if spec.endswith(suffix):
+            out += b"0"*40 + b" blob " + str(len(fake)).encode() + b"\n" + fake + b"\n"
+        else:
+            res = subprocess.run([REAL_GIT]+args, input=spec+b"\n", capture_output=True)
+            if res.returncode:
+                sys.exit(res.returncode)
+            out += res.stdout
+    sys.stdout.buffer.write(out)
+    sys.exit(0)
 if "/export.git" in " ".join(args):
     if os.environ.get("CLONE_HEAD") and args[-2:] == ["rev-parse", "HEAD"]:
         print(os.environ["CLONE_HEAD"])
         sys.exit(0)
+    if os.environ.get("CLONE_FILE") and "cat-file" in args and "--batch" in args:
+        batch_plant(b":README.md", b"Synthetic changed disposable clone bytes\n")
     if os.environ.get("CLONE_FILE") and "show" in args and any(":README.md" in a for a in args):
         print("Synthetic changed disposable clone bytes")
         sys.exit(0)
 if "/remote.git" in " ".join(args):
     plant = os.environ.get("READBACK_PLANT")
+    if plant == "hash" and "cat-file" in args and "--batch" in args:
+        batch_plant(b":CHANGELOG.md", b"Synthetic changed remote bytes\n")
     if plant == "hash" and "show" in args and any(":CHANGELOG.md" in a for a in args):
         print("Synthetic changed remote bytes")
         sys.exit(0)
@@ -523,6 +539,15 @@ class Publish(unittest.TestCase):
         self.data["export_head"] = self.data["source_head"] = self.oid("HEAD")
         self.save()
         self.refused(self.publish(), "identity")
+
+    def test_verify_files_reads_blobs_in_batch_without_per_file_git_show(self):
+        r = self.publish()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        git_calls = [c["args"] for c in self.calls() if c["tool"] == "git"]
+        blob_shows = [args for args in git_calls if "show" in args and "-s" not in args]
+        batch_calls = [args for args in git_calls if "cat-file" in args and "--batch" in args]
+        self.assertEqual(blob_shows, [], f"per-file git show should be batched: {blob_shows[:5]}")
+        self.assertGreaterEqual(len(batch_calls), 2, f"expected batched cat-file reads: {git_calls}")
 
 
 if __name__ == "__main__":

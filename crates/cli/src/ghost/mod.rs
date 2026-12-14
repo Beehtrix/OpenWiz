@@ -2,6 +2,7 @@ pub mod context;
 pub mod engine;
 pub mod http;
 pub mod pairing;
+pub mod predict;
 pub mod protocol;
 pub mod recall;
 pub mod stdio;

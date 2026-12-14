@@ -535,6 +535,32 @@ class SkipApp(Recording):
         self.assertEqual(setup.check_identity(other, identity), 'identity_verified',
                          'a choice for another repository binds nothing here')
 
+    def test_skip_app_refuses_environment_tokens_without_calling_gh(self):
+        secret = 'synthetic-not-a-token'
+        preview = self.tool('skip-app')
+        before_calls = len(self.calls())
+        for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'):
+            for args in (('skip-app',), ('skip-app', '--yes', '--operation', preview['operation_id'])):
+                with self.subTest(variable=name, args=args):
+                    err = self.tool(*args, ok=False, env={name: secret})
+                    self.assertIn('login_token_environment', err)
+                    self.assertIn(name, err)
+                    self.assertIn('gh auth login', err)
+                    self.assertIn('unset', err)
+                    self.assertNotIn(secret, err)
+        self.assertEqual(len(self.calls()), before_calls)
+        self.assertNotIn('identity', store.Store(str(self.state)).read())
+
+    def test_skip_app_refuses_missing_gh_with_install_next_step(self):
+        empty = self.base / 'empty-path'
+        empty.mkdir()
+        err = self.tool('skip-app', ok=False, env={'PATH': str(empty)})
+        self.assertIn('login_gh_missing', err)
+        self.assertIn('https://cli.github.com', err)
+        self.assertIn('gh auth login', err)
+        self.assertEqual(self.calls(), [])
+        self.assertNotIn('identity', store.Store(str(self.state)).read())
+
 
 from test_check import EveryCodeHasANextStep, GitHubStepsFromTheReview, IntelMac
 

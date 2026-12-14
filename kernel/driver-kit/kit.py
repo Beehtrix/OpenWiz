@@ -839,12 +839,22 @@ class Kit:
         for pid in sorted(self.listed_pids):
             if pid not in rows:
                 continue
-            cwd = self.process_cwd(pid)
+            cwd = self.folder_once_past_exit(pid)
             if cwd is None:
-                if not self.ps('-o', 'stat=').get(pid, 'Z').strip().startswith('Z'):
-                    self.leak('the kit could not resolve a file a process of the driver ran, so it cannot check it')
                 continue
             yield rows[pid], cwd
+
+    def folder_once_past_exit(self, pid, tries=HIDDEN_TRIES):
+        for attempt in range(tries):
+            cwd = self.process_cwd(pid)
+            if cwd is not None:
+                return cwd
+            if self.ps('-o', 'stat=').get(pid, 'Z').strip().startswith('Z'):
+                return None
+            if attempt < tries - 1:
+                time.sleep(HIDDEN_PAUSE)
+        self.leak('the kit could not resolve a file a process of the driver ran, so it cannot check it')
+        return None
 
     def collect_runtime(self):
         for argv, cwd in self.run_processes():

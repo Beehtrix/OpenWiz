@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.machinery import SourceFileLoader
 import shlex
 import shutil
+import subprocess
 import importlib.util
 import errno
 import io
@@ -205,13 +206,24 @@ class Download(Installer):
         target_dir.mkdir(mode=0o700)
         symlink = self.base / 'linked-dl'
         symlink.symlink_to(target_dir)
+        sym_parent = self.base / 'linked-parent'
+        sym_parent.symlink_to(target_dir)
+        under_sym_parent = sym_parent / 'dl'
+        dotdot = target_dir / '..' / 'escaped-dl'
+        unreadable = self.base / 'unreadable'
+        unreadable.mkdir(mode=0o700)
+        unreadable.chmod(0o000)
+        self.addCleanup(unreadable.chmod, 0o700)
         missing_parent = self.base / 'no-such-parent' / 'dl'
         cases = (
             ('relative', 'relative/dl', 'the download folder must be an absolute path'),
             ('nonempty', str(nonempty), 'the download folder must be new or empty'),
             ('file', str(file_path), 'the download folder must be new or empty'),
             ('loose permissions', str(loose), 'path must be private, owned and have the expected type'),
+            ('unreadable permissions', str(unreadable), 'path must be private, owned and have the expected type'),
             ('symlink', str(symlink), 'the download folder must be new or empty'),
+            ('symlinked parent', str(under_sym_parent), 'symlink or non-directory ancestor'),
+            ('dot-dot segment', str(dotdot), 'absolute plain path'),
             ('missing parent', str(missing_parent), 'the download folder parent must exist'),
         )
         for label, folder, expected in cases:
@@ -220,9 +232,12 @@ class Download(Installer):
                 code, value = self.run_entry('download', '--target', TARGET, '--dir', folder, '--version', 'v0.1.0')
                 self.assertEqual((code, value['outcome']), (5, 'refused'), value)
                 self.assertIn(expected, value['reason'])
+                self.assertNotIn('PermissionError', value['reason'])
                 self.assertEqual(Host.seen, [], f'{label}: fetched over network before rejecting --dir')
         self.assertEqual((nonempty / 'existing.txt').read_text(), 'keep')
         self.assertEqual(file_path.read_text(), 'keep')
+        self.assertFalse((target_dir / 'dl').exists())
+        self.assertFalse((self.base / 'escaped-dl').exists())
         self.assertFalse(missing_parent.parent.exists())
 
 
@@ -275,8 +290,20 @@ class Preflight(Installer):
             (folder / tool).chmod(0o755)
         os.environ['PATH'] = str(folder)
 
+    def test_missing_awk_stops_before_first_fleet(self):
+        self.tools('gh', 'git', 'ldd')
+        folder = Path(os.environ['PATH'])
+        (folder / 'ldd').write_text('#!/bin/sh\necho "ldd (GNU libc) 2.36"\n')
+        code, report = self.run_entry('preflight', host=('Linux', 'x86_64'))
+        self.assertEqual((code, report['ready']), (5, False))
+        check = next(c for c in report['checks'] if c['id'] == 'awk')
+        self.assertEqual(check['state'], 'refused')
+        self.assertIn('awk', check['next'])
+        self.assertIn('PATH', check['next'])
+        self.assertFalse(self.root.exists())
+
     def test_an_intel_mac_without_room_cli_reads_ready_and_says_where_agents_run(self):
-        self.tools('gh', 'git')
+        self.tools('gh', 'git', 'awk')
         code, value = self.run_entry('preflight', host=('Darwin', 'x86_64'))
         self.assertEqual((code, value['ready'], value['target']), (0, True, 'x86_64-apple-darwin'), value)
         target = [c for c in value['checks'] if c['id'] == 'target']
@@ -310,7 +337,7 @@ class Preflight(Installer):
                   [python, refused] + linux[1:] + found, ', running only ldd --version'))
         for host, tools, code, target, checks, ldd in cases:
             with self.subTest(host=host, tools=tools):
-                self.tools(*tools)
+                self.tools('awk', *tools)
                 if 'ldd' in tools:
                     (Path(os.environ['PATH']) / 'ldd').write_text(
                         '#!/bin/sh\necho "ldd (Debian GLIBC 2.36-9) 2.36"\n')
@@ -396,6 +423,94 @@ class Path_(Installer):
         self.assertEqual((code, value['outcome']), (0, 'linked'), value)
         self.assertEqual(os.readlink(link), str(self.root / 'current/openwiz'))
         self.assertEqual(self.run_entry('link', '--root', str(self.root), '--yes')[1]['outcome'], 'linked')
+
+    def sh_finds_openwiz(self, path_value, cwd=None):
+        return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(cwd or self.base), capture_output=True,
+                              env={'PATH': path_value, 'HOME': str(self.home)}).returncode == 0
+
+    def test_link_through_a_relative_path_entry_promises_only_this_folder_and_names_the_bin_dir(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        sibling = self.base / 'sibling'
+        sibling.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        for entry in ('.local/bin', './.local/bin/'):
+            with self.subTest(entry=entry):
+                path_value = f'{entry}{os.pathsep}/usr/bin:/bin'
+                os.environ['PATH'] = path_value
+                os.chdir(str(self.home))
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', True), value)
+                self.assertNotIn('any terminal', value['next'])
+                self.assertEqual(value['next'], 'openwiz runs by name only from %s, through the relative PATH entry '
+                                 '%s; to run it elsewhere, add %s to PATH.' % (self.home, entry, bin_dir))
+                self.assertTrue(self.sh_finds_openwiz(path_value, self.home))
+                self.assertFalse(self.sh_finds_openwiz(path_value, sibling))
+                os.chdir(str(sibling))
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', False), value)
+                self.assertEqual(value['next'], 'Add %s to PATH to run openwiz by name.' % bin_dir)
+        path_value = f'.local/bin{os.pathsep}{bin_dir}{os.pathsep}/usr/bin:/bin'
+        os.environ['PATH'] = path_value
+        os.chdir(str(self.home))
+        code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+        self.assertEqual((code, value['on_path'], value['next']), (0, True, 'Run openwiz from any terminal.'), value)
+
+    def test_link_on_path_matches_what_the_shell_can_find(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        bin_dir.mkdir(parents=True)
+        (bin_dir / 'inner').mkdir()
+        elsewhere = self.base / 'elsewhere'
+        (elsewhere / 'deep').mkdir(parents=True)
+        (self.home / '.local/alias').symlink_to(elsewhere / 'deep')
+        (self.home / 'binlink').symlink_to(bin_dir)
+        (self.home / 'sub').symlink_to(bin_dir / 'inner')
+        for label, extra_path, expected in (
+            ('exact', f'{bin_dir}', True),
+            ('trailing-slash', f'{bin_dir}/', True),
+            ('dot-segment', f'{bin_dir}/.', True),
+            ('symlink', f'{self.home}/binlink', True),
+            ('parent-after-symlink-physical', f'{self.home}/sub/..', True),
+            ('literal-tilde', '~/.local/bin', False),
+            ('parent-after-symlink-lexical-only', f'{self.home}/.local/alias/../bin', False),
+            ('parent-of-missing-folder', f'{self.home}/.local/missing/../bin', False),
+            ('absent', '/usr/bin', False),
+        ):
+            with self.subTest(label=label):
+                path_value = f'{extra_path}{os.pathsep}/usr/bin:/bin'
+                os.environ['PATH'] = path_value
+                code, value = self.run_entry('link', '--root', str(self.root), '--yes')
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', expected), value)
+                self.assertEqual(self.sh_finds_openwiz(path_value), expected, label)
+                self.assertEqual(value['next'], 'Run openwiz from any terminal.' if expected else
+                                 'Add %s to PATH to run openwiz by name.' % bin_dir)
+
+    def test_link_preview_reports_on_path_before_the_bin_folder_exists(self):
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        bin_dir = self.home / '.local/bin'
+        self.assertFalse(bin_dir.exists())
+        for label, extra_path, expected in (
+            ('exact', f'{bin_dir}', True),
+            ('trailing-slash', f'{bin_dir}/', True),
+            ('dot-segment', f'{bin_dir}/./', True),
+            ('literal-tilde', '~/.local/bin', False),
+            ('parent-segment', f'{bin_dir}/..', False),
+            ('absent', '/usr/bin', False),
+        ):
+            with self.subTest(label=label):
+                os.environ['PATH'] = f'{extra_path}{os.pathsep}/usr/bin:/bin'
+                code, value = self.run_entry('link', '--root', str(self.root))
+                self.assertEqual((code, value['outcome'], value['on_path']), (0, 'preview', expected), value)
+                self.assertFalse(bin_dir.exists())
+
+    def test_readme_and_install_guide_match_unlinked_first_run_and_install_link(self):
+        readme = (INSTALL.parents[1] / 'README.md').read_text(encoding='utf-8')
+        guide = (INSTALL.parents[1] / 'docs/install.md').read_text(encoding='utf-8')
+        self.assertIn('~/.local/lib/openwiz/current/openwiz --help', readme)
+        self.assertNotIn('\nopenwiz --help\n', readme)
+        self.assertIn('tools/install/install link --root <root>', guide)
+        self.assertIn('tools/install/install link --root <root> --yes', guide)
 
     def test_the_printed_link_commands_carry_a_custom_state_root(self):
         state = self.base / 'synthetic state'

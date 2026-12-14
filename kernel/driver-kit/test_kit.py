@@ -2,6 +2,7 @@
 import argparse
 import importlib.machinery
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -443,6 +444,34 @@ class Kit(unittest.TestCase):
         k.scan = broken
         self.assertEqual(k.sampled('start', {}, {}, ('devin', 'kit-canary-0', 'DEVIN_API_KEY')), ('ok', {}))
         self.assertEqual(k.leaks, ["the kit's process watch failed, so it cannot check the driver"])
+
+    def test_without_proc_a_process_caught_exiting_is_not_an_unresolved_file(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        kit.PROC, kit.HIDDEN_PAUSE = False, 0
+        unresolved = 'the kit could not resolve a file a process of the driver ran, so it cannot check it'
+
+        def runs(states, cwds):
+            k = kit.Kit.__new__(kit.Kit)
+            k.lock, k.leaks, k.listed_pids = threading.RLock(), [], {7}
+            states, cwds = iter(states), iter(cwds)
+
+            def ps(*flags):
+                if flags == ('-o', 'command='):
+                    return {7: 'python3 reader.py'}
+                state = next(states)
+                return {} if state is None else {7: state}
+            k.ps, k.process_cwd = ps, lambda pid: next(cwds)
+            return list(k.run_processes()), k.leaks
+        forever = itertools.repeat
+        cases = {'gone after one running read': (['R', None], forever(None), ([], [])),
+                 'a zombie after one running read': (['R', 'Z'], forever(None), ([], [])),
+                 'gone at once': ([None], forever(None), ([], [])),
+                 'a read that fails once is read again': (forever('S'), [None, '/w'],
+                                                          ([('python3 reader.py', '/w')], [])),
+                 'a live process that never reads fails closed': (forever('S'), forever(None), ([], [unresolved]))}
+        for name, (states, cwds, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(runs(states, cwds), expected)
 
     def test_a_script_whose_path_holds_a_space_is_scanned_on_linux_and_macos(self):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
@@ -2091,11 +2120,77 @@ class Kit(unittest.TestCase):
         plan = {}
         for name, part in map(json.loads, p.stdout.splitlines()):
             plan.setdefault(name, []).append(part)
-        self.assertEqual(sorted(plan), sorted('Kit.' + n for n in unittest.defaultTestLoader.getTestCaseNames(Kit)))
+        self.assertEqual(sorted(plan), sorted([c.__name__ + '.' + n for c in (Kit, AdapterTestHelpers)
+                                               for n in unittest.defaultTestLoader.getTestCaseNames(c)]))
         split = {name: parts for name, parts in plan.items() if parts != ['']}
         self.assertEqual(sorted(map(len, split.values())), [2, 2, 2, 2, 4, 4, 6, 8], 'the split tests')
         for name, parts in split.items():
             self.assertEqual(parts, ['%d/%d' % (k, len(parts)) for k in range(len(parts))], name)
+
+    def test_no_proc_python_wrapper_preserves_cwd_without_cd_subshell(self):
+        wrapper = os.path.join(NO_PROC, 'python3')
+        with open(wrapper) as f:
+            source = f.read()
+        self.assertNotRegex(source, r'(?m)(?:^|[;&|(\s])cd\s',
+                            'no-proc/python3 must not fork a cd subshell while holding caller relative argv')
+        work = os.path.join(self.folder, 'work')
+        spy = os.path.join(self.folder, 'spy')
+        os.makedirs(work)
+        os.makedirs(spy)
+        dirname_spy = os.path.join(spy, 'dirname')
+        with open(dirname_spy, 'w') as f:
+            f.write('#!/bin/sh\necho unexpected dirname subshell >&2\nexit 99\n')
+        os.chmod(dirname_spy, 0o755)
+        os.makedirs(os.path.join(spy, 'python3'))
+        keep = os.path.join(work, 'keep.txt')
+        with open(keep, 'wb') as f:
+            f.write(b'existing-data\n')
+        probe = 'import os, sys; print(os.path.realpath(os.getcwd()), sys.platform, os.path.isdir("/proc/self"))'
+        want = '%s darwin False\n' % os.path.realpath(work)
+        no_env_python = {k: v for k, v in self.env.items() if k != 'NO_PROC_PYTHON'}
+        failed = subprocess.run(
+            [wrapper, '-c', probe], cwd=work,
+            env=dict(no_env_python, PATH=spy + os.pathsep + NO_PROC),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual((failed.returncode, failed.stdout), (127, ''), failed.stderr)
+        with open(keep, 'rb') as f:
+            self.assertEqual(f.read(), b'existing-data\n')
+        cases = (
+            ('absolute', [wrapper, '-c', probe],
+             dict(self.env, PATH=spy + os.pathsep + self.env['PATH'], NO_PROC_PYTHON=sys.executable)),
+            ('relative', [os.path.relpath(wrapper, work), '-c', probe],
+             dict(self.env, PATH=spy + os.pathsep + self.env['PATH'], NO_PROC_PYTHON=sys.executable)),
+            ('path-lookup', ['python3', '-c', probe],
+             dict(no_env_python,
+                  PATH=spy + os.pathsep + NO_PROC + os.pathsep + self.env['PATH'])),
+        )
+        for label, argv, env in cases:
+            with self.subTest(label):
+                p = subprocess.run(argv, cwd=work, env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual((p.returncode, p.stdout), (0, want), p.stderr)
+        with open(keep, 'rb') as f:
+            self.assertEqual(f.read(), b'existing-data\n')
+
+
+ADAPTERS = os.path.join(REPO, 'adapters')
+
+
+class AdapterTestHelpers(unittest.TestCase):
+    def test_no_adapter_test_copies_a_shared_or_another_adapters_helper(self):
+        import ast
+        seen = {}
+        shared = [('kernel/driver-kit', os.path.join(HERE, 'adapter_tests.py'))]
+        tests = [(name, os.path.join(ADAPTERS, name, 'test_driver.py')) for name in sorted(os.listdir(ADAPTERS))]
+        for name, path in shared + tests:
+            if not os.path.isfile(path):
+                continue
+            with open(path) as f:
+                source = f.read()
+            for node in ast.parse(source).body:
+                if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                    seen.setdefault(ast.get_source_segment(source, node), []).append(f'{name}:{node.name}')
+        self.assertEqual(sorted(places for places in seen.values() if len(places) > 1), [])
 
 
 if __name__ == '__main__':

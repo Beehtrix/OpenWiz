@@ -1,0 +1,42 @@
+   Compiling openwiz-cli v0.0.1-dev (<repo>/crates/cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.61s
+     Running tests/ghost_predict.rs (target/debug/deps/ghost_predict-6288219cb7ba7ab5)
+
+running 3 tests
+test predict_blocks_non_loopback_calls_and_handles_local_files_and_model_tier ... FAILED
+test predict_enforces_pairing_host_origin_and_strict_request_shape ... FAILED
+test predict_ranks_synthetic_sources_and_blank_fallback_over_http_and_stdio ... FAILED
+
+failures:
+
+---- predict_blocks_non_loopback_calls_and_handles_local_files_and_model_tier stdout ----
+
+thread 'predict_blocks_non_loopback_calls_and_handles_local_files_and_model_tier' (221080) panicked at crates/cli/tests/ghost_predict.rs:396:9:
+assertion `left == right` failed
+  left: (Some(404), Null)
+ right: (Some(200), Null)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- predict_enforces_pairing_host_origin_and_strict_request_shape stdout ----
+
+thread 'predict_enforces_pairing_host_origin_and_strict_request_shape' (221084) panicked at crates/cli/tests/ghost_predict.rs:344:9:
+assertion `left == right` failed: bad={} r={"refusal":{"code":"unknown_route","message":"Unknown ghost.v1 route \"/ghost/v1/predict\"."}}
+  left: (404, Some("unknown_route"))
+ right: (400, Some("invalid_request"))
+
+---- predict_ranks_synthetic_sources_and_blank_fallback_over_http_and_stdio stdout ----
+
+thread 'predict_ranks_synthetic_sources_and_blank_fallback_over_http_and_stdio' (221086) panicked at crates/cli/tests/ghost_predict.rs:218:5:
+assertion `left == right` failed: http predict failed: {"refusal":{"code":"unknown_route","message":"Unknown ghost.v1 route \"/ghost/v1/predict\"."}}
+  left: 404
+ right: 200
+
+
+failures:
+    predict_blocks_non_loopback_calls_and_handles_local_files_and_model_tier
+    predict_enforces_pairing_host_origin_and_strict_request_shape
+    predict_ranks_synthetic_sources_and_blank_fallback_over_http_and_stdio
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+
+error: test failed, to rerun pass `-p openwiz-cli --test ghost_predict`

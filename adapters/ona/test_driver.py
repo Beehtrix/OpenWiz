@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-import importlib.machinery
-import importlib.util
 import json
 import os
 import secrets
@@ -13,6 +11,9 @@ import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import module, tracker
+sys.path.pop(0)
 ROOT = os.path.join(HERE, '..', '..')
 DRIVER = os.path.join(HERE, 'driver')
 KIT = os.path.join(ROOT, 'kernel', 'driver-kit', 'kit.py')
@@ -35,24 +36,7 @@ KIT_PASS = ['pass version: openwiz:records v1, and the schema is driver v1',
             'key reached its host only from the key helper, in its header']
 
 
-def module(path, name):
-    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, path))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
 fake = module(os.path.join(HERE, 'fixtures', 'fake_ona.py'), 'fake_ona')
-
-
-def tracker(folder):
-    path = os.path.join(folder, 'tracker.json')
-    old = '<!-- openwiz:status v1 -->\nagent: builder\nstate: stopped\nharness: Fake\nmodel: m\n' \
-          'skills: build-ticket@0.1.2\nstep: an earlier run\ntime: 2030-01-02T03:04:05Z\n'
-    with open(path, 'w') as f:
-        json.dump({'record_authors': ['Example-Bot[bot]'], 'comments': [
-            {'id': 1, 'author': 'example-bot[bot]', 'updated_at': '2030-01-02T03:04:05Z', 'body': old}]}, f)
-    return path
 
 
 class Driver(unittest.TestCase):

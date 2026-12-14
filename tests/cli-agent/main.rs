@@ -28,7 +28,10 @@ mod github_token;
 mod init;
 mod loop_actions;
 mod loop_apply;
+mod loop_cron;
 mod loop_export;
+mod loop_fire;
+mod loop_new;
 mod loop_plan;
 mod loop_t3;
 mod loop_validate;
@@ -39,6 +42,7 @@ mod models_forms;
 mod models_local;
 mod models_settings;
 mod process;
+mod receipt;
 mod results;
 mod review;
 #[path = "../../contracts/fixtures/roster/roster_contract.rs"]
@@ -169,6 +173,15 @@ fn cp1_catalogue_covers_the_public_command_flag_and_schema_matrix() {
             "loop.apply.github-actions",
             "--runner --repo-dir --from --starter --utc --harnesses --json --help",
         ),
+        (
+            "loop.plan.cron",
+            "--runner --project --starter --json --help",
+        ),
+        (
+            "loop.apply.cron",
+            "--runner --project --from --starter --json --help",
+        ),
+        ("loop.fire", "--project --starter --json --help"),
         ("github.token", "--repository --read --help"),
         ("init", "--repository --state-dir --json"),
         (
@@ -179,6 +192,7 @@ fn cp1_catalogue_covers_the_public_command_flag_and_schema_matrix() {
         ("context.apply", "--yes --json"),
         ("context.undo", "--json"),
         ("usage", "--json --record"),
+        ("receipt", "--json"),
     ];
     let commands = catalogue["commands"].as_array().unwrap();
     assert_eq!(commands.len(), matrix.len());
@@ -278,6 +292,7 @@ fn cp1_catalogue_covers_the_public_command_flag_and_schema_matrix() {
                 "github" => drop(openwiz_cli::github_token::parse(&args[1..]).unwrap()),
                 "context" => drop(openwiz_cli::context::parse(&args[1..]).unwrap()),
                 "usage" => drop(openwiz_cli::usage_args::parse(&args[1..]).unwrap()),
+                "receipt" => drop(openwiz_cli::receipt::parse(&os).unwrap()),
                 other => panic!("unexpected shipped command {other}"),
             }
         }
@@ -383,6 +398,7 @@ fn cp1_advertised_flags_are_accepted_by_the_shipped_public_parsers() {
             "ls" => "ls",
             "show" => "show thread-synthetic",
             "fleet" => "fleet 123",
+            "receipt" => "receipt 123",
             "fleet.tick.preview" => "fleet tick --dry-run",
             "fleet.due" => "fleet due --github-only",
             // These three parsers are private; their flags are checked through
@@ -400,7 +416,10 @@ fn cp1_advertised_flags_are_accepted_by_the_shipped_public_parsers() {
             | "loop.apply"
             | "loop.export.github-actions"
             | "loop.plan.github-actions"
-            | "loop.apply.github-actions" => continue,
+            | "loop.apply.github-actions"
+            | "loop.plan.cron"
+            | "loop.apply.cron"
+            | "loop.fire" => continue,
             "settings.set" => {
                 for flag in command["flags"].as_array().unwrap() {
                     let mut args =
@@ -511,6 +530,7 @@ fn cp1_advertised_flags_are_accepted_by_the_shipped_public_parsers() {
                     openwiz_cli::fleet::tick::parse(&os).is_ok()
                 }
                 "fleet" => openwiz_cli::fleet::parse(&os).is_ok(),
+                "receipt" => openwiz_cli::receipt::parse(&os).is_ok(),
                 _ => unreachable!(),
             };
             assert!(accepted, "advertised flag rejected: {args:?}");
@@ -657,13 +677,17 @@ fn cp1_catalogue_is_discoverable_without_sources_or_state() {
             "loop.export.github-actions",
             "loop.plan.github-actions",
             "loop.apply.github-actions",
+            "loop.plan.cron",
+            "loop.apply.cron",
+            "loop.fire",
             "github.token",
             "init",
             "init.apply",
             "context",
             "context.apply",
             "context.undo",
-            "usage"
+            "usage",
+            "receipt"
         ]
     );
     assert!(

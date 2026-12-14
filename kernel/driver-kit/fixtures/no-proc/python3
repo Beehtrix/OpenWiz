@@ -1,12 +1,21 @@
 #!/bin/sh
-here=$(cd "$(dirname "$0")" && pwd)
+case "$0" in
+    */*) here=${0%/*}; [ -n "$here" ] || here=/ ;;
+    *) here=. ;;
+esac
 real=$NO_PROC_PYTHON
 if [ -z "$real" ]; then
+    set -f
     IFS=:
     for d in $PATH; do
-        [ "$(cd "$d" 2>/dev/null && pwd)" = "$here" ] && continue
-        [ -x "$d/python3" ] && real=$d/python3 && break
+        [ -n "$d" ] || d=.
+        [ -f "$d/python3" ] && [ -x "$d/python3" ] || continue
+        [ "$d/python3" -ef "$0" ] && continue
+        real=$d/python3
+        break
     done
     unset IFS
+    set +f
 fi
+[ -n "$real" ] || exit 127
 exec "$real" -I "$here/no_proc.py" "$@"
