@@ -683,5 +683,114 @@ class Proof(unittest.TestCase):
         self.assertRegex(err.getvalue(), re.compile('timed out'))
 
 
+    def test_app_authored_records_count_as_a_fleet_merge(self):
+        self.pages(page([app_pr(101, 3)], fleet_md=APP_MD))
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        full, redacted = self.cards()
+        for line in ('fleet merges: 1', 'read: complete (1 merged pull requests read)',
+                     'first start: 2030-01-03T09:00:00Z (ticket #51)', 'first review: 2030-01-03T11:00:00Z (#101)',
+                     'strength: started'):
+            self.assertIn(line + '\n', full)
+        self.assertIn('fleet merges: 1\n', redacted)
+        self.assertNotIn('fleet-app', run.stdout + run.stderr)
+        calls = self.calls()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:2], ['api', 'graphql'])
+        query = next(a for a in calls[0] if a.startswith('query='))
+        self.assertNotIn('mutation', query)
+        self.assertEqual([chosen.split() for chosen in re.findall(r'author \{([^{}]*)\}', query)],
+                         [['__typename', 'login']] * 2)
+
+    def test_only_a_verified_bot_gets_the_bot_form(self):
+        def actor(kind, login):
+            return {'login': login} if kind is None else {'__typename': kind, 'login': login}
+        owner = actor('User', 'example-owner')
+        cases = {
+            'a user with the bare login approves': (actor('User', 'fleet-app'), APP, 2),
+            'a user with the bare login writes the note': (APP, actor('User', 'fleet-app'), 2),
+            'an untyped bare login': (actor(None, 'fleet-app'), APP, 2),
+            'a mannequin with the bare login': (actor('Mannequin', 'fleet-app'), APP, 2),
+            'a user with the suffixed login': (actor('User', 'fleet-app[bot]'), APP, 2),
+            'an untyped suffixed login': (APP, actor(None, 'fleet-app[bot]'), 2),
+            'a type that is not a plain string': (actor({'Bot': None}, 'fleet-app'), APP, 2),
+            'a lower-case type': (actor('bot', 'fleet-app'), APP, 2),
+            'another app': (actor('Bot', 'other-app'), APP, 2),
+            'an app with no login': (actor('Bot', None), APP, 2),
+            'an app with an empty login': (APP, actor('Bot', ''), 2),
+            'an app named like the owner': (APP, actor('Bot', 'example-owner'), 2),
+            'the app in another case': (actor('Bot', 'Fleet-App'), actor('Bot', 'FLEET-APP'), 3),
+            'the app already suffixed': (actor('Bot', 'fleet-app[bot]'), actor('Bot', 'Fleet-App[bot]'), 3),
+            'the typed owner': (owner, owner, 3),
+            'the app approves and the owner writes the note': (APP, owner, 3),
+        }
+        for name, (approver, noter, count) in cases.items():
+            with self.subTest(name):
+                self.pages(page([app_pr(101, 3), app_pr(102, 5), app_pr(103, 7, approver, noter)], fleet_md=APP_MD))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                full = self.cards()[0]
+                self.assertIn(f'fleet merges: {count}\n', full)
+                self.assertIn('read: complete (3 merged pull requests read)\n', full)
+
+    def test_a_look_alike_user_never_stands_in_for_the_app(self):
+        look_alike = {'__typename': 'User', 'login': 'fleet-app'}
+        folder = self.state / 'setup' / 'proof'
+        self.pages(page([app_pr(101, 3), app_pr(102, 5)], fleet_md=APP_MD))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 2\n', self.cards()[0])
+        (folder / 'notes.txt').write_text('mine', encoding='utf-8')
+        both = app_pr(103, 7)
+        verdicts, notes = both['comments'], both['closingIssuesReferences']['nodes'][0]['comments']
+        verdicts['nodes'].insert(0, dict(verdicts['nodes'][0], author=look_alike, createdAt='2030-01-07T10:00:00Z'))
+        notes['nodes'].insert(0, dict(notes['nodes'][0], author=look_alike, createdAt='2030-01-07T08:00:00Z'))
+        verdicts['totalCount'] = notes['totalCount'] = 2
+        self.pages(page([both], fleet_md=APP_MD))
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        saved = self.cards()
+        self.assertIn(saved[0], run.stdout)
+        for line in ('fleet merges: 1', 'first start: 2030-01-07T09:00:00Z (ticket #53)',
+                     'first review: 2030-01-07T11:00:00Z (#103)'):
+            self.assertIn(line + '\n', saved[0])
+        self.assertIn('fleet merges: 1\n', saved[1])
+        (self.fake / 'page-first.fail').touch()
+        run = self.run_tool()
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, '')
+        self.assertIn('Any saved cards were kept.', run.stderr)
+        self.assertEqual(self.cards(), saved)
+        (self.fake / 'page-first.fail').unlink()
+        for kept, reason in ((1, 'a pull request has more comments than one read'),
+                             (0, 'a ticket has more comments than one read')):
+            with self.subTest(reason):
+                unread = app_pr(103, 7)
+                cut = (unread['closingIssuesReferences']['nodes'][0]['comments'], unread['comments'])[kept]
+                cut['nodes'][0]['author'] = look_alike
+                cut['totalCount'] = 101
+                self.pages(page([unread], fleet_md=APP_MD))
+                run = self.run_tool()
+                self.assertEqual(run.returncode, 0, run.stderr)
+                for card in self.cards():
+                    self.assertIn(f'fleet merges: unknown ({reason})\n', card)
+                    self.assertIn('read: incomplete', card)
+        self.pages(page([app_pr(103, 7)], fleet_md=APP_MD))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('fleet merges: 1\n', self.cards()[0])
+        self.assertEqual((folder / 'notes.txt').read_text(), 'mine')
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ['card.txt', 'notes.txt', 'redacted.txt'])
+
+
+APP = {'__typename': 'Bot', 'login': 'fleet-app'}
+APP_MD = FLEET_MD.replace('`fleet-bot`', '`fleet-app[bot]`')
+
+
+def app_pr(number, day, approver=APP, noter=APP):
+    pr = fleet_pr(number, day)
+    pr['comments']['nodes'][0]['author'] = approver
+    pr['closingIssuesReferences']['nodes'][0]['comments']['nodes'][0]['author'] = noter
+    return pr
+
+
 if __name__ == '__main__':
     unittest.main()
