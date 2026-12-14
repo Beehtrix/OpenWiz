@@ -586,24 +586,33 @@ class Local(unittest.TestCase):
                 self.assertNotIn(OPAQUE, p.stderr)
 
     def test_without_proc_as_on_macos_stop_warns_when_lsof_failed_in_a_supervisor_that_has_exited(self):
-        folder, pids = self.harness_handing_off_as_it_exits('claude')
-        broken = os.path.join(self.folder, 'broken-lsof')
-        os.mkdir(broken)
-        with open(os.path.join(broken, 'lsof'), 'w') as f:
-            f.write('#!/bin/sh\necho "lsof: synthetic failure %s" >&2\nexit 1\n' % OPAQUE)
-        os.chmod(os.path.join(broken, 'lsof'), 0o700)
-        macos = dict(self.env, PATH=os.pathsep.join((broken, folder, NO_PROC, self.env['PATH'])),
-                     NO_PROC_PYTHON=sys.executable)
-        code, out = self.start(env=macos)
-        self.assertEqual(code, 0, out)
-        self.handed_off(pids)
-        with open(os.path.join(self.env['OPENWIZ_LOCAL_STATE'], out['run'] + '.json')) as f:
-            supervisor = json.load(f)['turns'][0]['supervisor']
-        self.until(lambda: not alive(supervisor))
-        p = subprocess.run([DRIVER, 'stop'], input=json.dumps(out), env=macos, capture_output=True, text=True, timeout=60)
-        self.assertEqual((p.returncode, json.loads(p.stdout)), (0, dict(out, stopped=True)))
-        self.assertEqual([l for l in p.stderr.splitlines() if 'could not check' in l], [NO_LSOF], p.stderr)
-        self.assertNotIn(OPAQUE, p.stderr)
+        # The turn staying up after it hands off lets the supervisor see the worker as the turn's child (#5886).
+        for lingers in (False, True):
+            with self.subTest(turn_lingers_after_handing_off=lingers):
+                self.tearDown()
+                self.setUp()
+                folder, pids = self.harness_handing_off_as_it_exits('claude')
+                if lingers:
+                    with open(os.path.join(folder, 'claude'), 'a') as f:
+                        f.write('time.sleep(1)\n')
+                broken = os.path.join(self.folder, 'broken-lsof')
+                os.mkdir(broken)
+                with open(os.path.join(broken, 'lsof'), 'w') as f:
+                    f.write('#!/bin/sh\necho "lsof: synthetic failure %s" >&2\nexit 1\n' % OPAQUE)
+                os.chmod(os.path.join(broken, 'lsof'), 0o700)
+                macos = dict(self.env, PATH=os.pathsep.join((broken, folder, NO_PROC, self.env['PATH'])),
+                             NO_PROC_PYTHON=sys.executable)
+                code, out = self.start(env=macos)
+                self.assertEqual(code, 0, out)
+                worker = self.handed_off(pids)
+                with open(os.path.join(self.env['OPENWIZ_LOCAL_STATE'], out['run'] + '.json')) as f:
+                    supervisor = json.load(f)['turns'][0]['supervisor']
+                self.until(lambda: not alive(supervisor))
+                p = subprocess.run([DRIVER, 'stop'], input=json.dumps(out), env=macos, capture_output=True, text=True,
+                                   timeout=60)
+                self.assertEqual((p.returncode, json.loads(p.stdout)), (0, dict(out, stopped=True)))
+                self.assertEqual([l for l in p.stderr.splitlines() if 'could not check' in l], [NO_LSOF], p.stderr)
+                self.assertNotIn(OPAQUE, p.stderr)
 
     def asked_ps_for_environments(self, calls):
         with open(calls) as f:
