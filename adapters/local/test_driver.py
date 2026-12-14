@@ -586,7 +586,6 @@ class Local(unittest.TestCase):
                 self.assertNotIn(OPAQUE, p.stderr)
 
     def test_without_proc_as_on_macos_stop_warns_when_lsof_failed_in_a_supervisor_that_has_exited(self):
-        # The turn staying up after it hands off lets the supervisor see the worker as the turn's child (#5886).
         for lingers in (False, True):
             with self.subTest(turn_lingers_after_handing_off=lingers):
                 self.tearDown()
@@ -604,13 +603,11 @@ class Local(unittest.TestCase):
                              NO_PROC_PYTHON=sys.executable)
                 code, out = self.start(env=macos)
                 self.assertEqual(code, 0, out)
-                worker = self.handed_off(pids)
+                worker_the_supervisor_may_keep = self.handed_off(pids)
                 with open(os.path.join(self.env['OPENWIZ_LOCAL_STATE'], out['run'] + '.json')) as f:
                     supervisor = json.load(f)['turns'][0]['supervisor']
-                # A supervisor keeps every process it saw in its turn, so one that saw the worker waits for the
-                # worker's whole life. End the worker first: then the supervisor exits either way.
-                os.kill(worker, signal.SIGKILL)
-                self.until(lambda: not alive(worker))
+                os.kill(worker_the_supervisor_may_keep, signal.SIGKILL)
+                self.until(lambda: not alive(worker_the_supervisor_may_keep))
                 self.until(lambda: not alive(supervisor))
                 p = subprocess.run([DRIVER, 'stop'], input=json.dumps(out), env=macos, capture_output=True, text=True,
                                    timeout=60)
