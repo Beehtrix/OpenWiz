@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import importlib.machinery
 import importlib.util
@@ -17,6 +18,27 @@ import types
 import unittest
 
 sys.dont_write_bytecode = True
+
+
+def _available_cpus():
+    detected = os.cpu_count() or 1
+    try:
+        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
+        if quota != 'max' and int(period) > 0:
+            detected = min(detected, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return detected
+
+
+def _worker_count(task_count, cap=4):
+    raw = os.environ.get('OPENWIZ_TEST_WORKERS')
+    if raw:
+        try:
+            return max(1, min(int(raw), task_count))
+        except ValueError:
+            pass
+    return max(1, min(_available_cpus(), cap, task_count))
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
 from adapter_tests import alive, read
@@ -292,19 +314,30 @@ class Local(unittest.TestCase):
                 self.no_new_turn(count)
 
     def test_kit_passes_all_five_with_each_harness(self):
-        for harness, effort in (('claude', 'medium'), ('codex', 'medium'), ('claude', 'ultra'), ('codex', 'minimal')):
-            with self.subTest(harness=harness, effort=effort):
-                self.tearDown()
-                self.setUp()
+        cases = (('claude', 'medium'), ('codex', 'medium'), ('claude', 'ultra'), ('codex', 'minimal'))
+
+        def run_case(pair):
+            harness, effort = pair
+            case = Local('test_kit_passes_all_five_with_each_harness')
+            case.setUp()
+            try:
                 p = subprocess.run([sys.executable, '-I', os.path.join(KIT, 'kit.py'), '--driver', DRIVER,
                                     '--repo', 'example/site', '--ticket', '7', '--harness', harness,
-                                    '--model', 'synthetic-1', '--tracker', self.tracker, '--wait', '15',
-                                    '--effort', effort], env=self.env, capture_output=True, text=True, timeout=180)
+                                    '--model', 'synthetic-1', '--tracker', case.tracker, '--wait', '15',
+                                    '--effort', effort], env=case.env, capture_output=True, text=True, timeout=180)
+                return harness, effort, p.returncode, p.stdout.splitlines(), p.stderr
+            finally:
+                case.tearDown()
+
+        with ThreadPoolExecutor(max_workers=_worker_count(len(cases))) as pool:
+            results = list(pool.map(run_case, cases))
+        for harness, effort, code, out, err in results:
+            with self.subTest(harness=harness, effort=effort):
                 said = PASS if effort == 'medium' else [PASS[0], PASS[1].replace(
                     'medium reached a process the run started',
                     'refused %s with the refusal text, a word its README does not list for %s' % (effort, harness))
                 ] + PASS[2:]
-                self.assertEqual((p.returncode, p.stdout.splitlines()), (0, said), p.stderr)
+                self.assertEqual((code, out), (0, said), err)
 
     def test_kit_passes_all_five_with_each_listed_row_reading_this_readme(self):
         loader = importlib.machinery.SourceFileLoader('harness_rows', os.path.join(HERE, 'test_harnesses.py'))
@@ -315,14 +348,19 @@ class Local(unittest.TestCase):
             def stage_effort(self):
                 os.symlink(os.path.join(HERE, 'README.md'), os.path.join(os.path.dirname(self.driver_path), 'README.md'))
 
-        for name in LISTED_ROWS:
+        def run_row(name):
+            folder, row = runner.check_row(runner.ROWS, name)
+            names = set(row['env']) | {k for s in row['effort'].values() if isinstance(s, dict) for k in s['env']} \
+                if isinstance(row['effort'], dict) else set(row['env'])
+            with ThisReadme(runner.ROWS, name, row['program'], runner.check_folder(folder, row),
+                            next(iter(row['modes'])), sorted(names)) as machine:
+                return name, machine.kit(), runner.passes(name, row)
+
+        with ThreadPoolExecutor(max_workers=_worker_count(len(LISTED_ROWS))) as pool:
+            results = list(pool.map(run_row, LISTED_ROWS))
+        for name, actual, expected in results:
             with self.subTest(name):
-                folder, row = runner.check_row(runner.ROWS, name)
-                names = set(row['env']) | {k for s in row['effort'].values() if isinstance(s, dict) for k in s['env']} \
-                    if isinstance(row['effort'], dict) else set(row['env'])
-                with ThisReadme(runner.ROWS, name, row['program'], runner.check_folder(folder, row),
-                                next(iter(row['modes'])), sorted(names)) as machine:
-                    self.assertEqual(machine.kit(), runner.passes(name, row))
+                self.assertEqual(actual, expected)
 
     def test_several_runs_at_once_stop_only_their_own(self):
         answers = []
