@@ -607,6 +607,10 @@ class Local(unittest.TestCase):
                 worker = self.handed_off(pids)
                 with open(os.path.join(self.env['OPENWIZ_LOCAL_STATE'], out['run'] + '.json')) as f:
                     supervisor = json.load(f)['turns'][0]['supervisor']
+                # A supervisor keeps every process it saw in its turn, so one that saw the worker waits for the
+                # worker's whole life. End the worker first: then the supervisor exits either way.
+                os.kill(worker, signal.SIGKILL)
+                self.until(lambda: not alive(worker))
                 self.until(lambda: not alive(supervisor))
                 p = subprocess.run([DRIVER, 'stop'], input=json.dumps(out), env=macos, capture_output=True, text=True,
                                    timeout=60)
