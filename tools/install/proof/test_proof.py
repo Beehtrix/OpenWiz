@@ -693,6 +693,7 @@ class Proof(unittest.TestCase):
                      'strength: started'):
             self.assertIn(line + '\n', full)
         self.assertIn('fleet merges: 1\n', redacted)
+        self.assertNotIn('fleet-app', run.stdout + run.stderr)
         calls = self.calls()
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][:2], ['api', 'graphql'])
