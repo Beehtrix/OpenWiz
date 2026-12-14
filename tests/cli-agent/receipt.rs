@@ -888,6 +888,7 @@ fn receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits() {
             "synthetic-owner/other-repo#421",
         ),
         ("cost-other-pull", "#499", "#499"),
+        ("cost-pull-zero", "#0", "#0"),
         (
             "cost-other-pull-named",
             "synthetic-owner/example-repo#499",
@@ -901,6 +902,7 @@ fn receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits() {
     let paid = vec![(json!(12.1), Value::Null), (json!(6.3), Value::Null)];
     for (test, pull) in [
         ("cost-own-pull", "#421"),
+        ("cost-own-pull-padded", "#0421"),
         ("cost-own-pull-named", "Synthetic-Owner/Example-Repo#421"),
     ] {
         let mut world = World::metered();
