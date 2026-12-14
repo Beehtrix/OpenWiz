@@ -141,8 +141,22 @@ minutes, rounded down.
 | Code | Meaning |
 | --- | --- |
 | 0 | The receipt was printed, complete or partial |
-| 1 | The spec, its ticket list or the record authors could not be read; nothing was printed |
+| 1 | The spec, its ticket list or the record authors could not be read, or the receipt could not be written |
 | 2 | Usage error |
+
+What exit 1 leaves on standard output depends on the failure and the form:
+
+| Exit 1 after | Text form | With `--json` |
+| --- | --- | --- |
+| A failed read | Standard output is empty | Standard output holds one `openwiz.cli-error.v1` document, with `exit_code` 1 and `error.kind` `read_failed` |
+| A failed write of the receipt | Some of the receipt may already be on standard output | Some of the receipt may already be on standard output, and no error document follows it |
+
+A failed read also says why in one line on standard error, in both forms. The
+write row is the [CLI contract](cli.v1.md)'s broken-output limitation: a
+stream that failed cannot carry an error document. The command reports only a
+failed write it sees: one that fails as the last buffered part is flushed at
+exit keeps exit 0 and leaves a receipt that is cut short. A caller checks that
+the output is whole as well as the exit code.
 
 ## Fixtures
 

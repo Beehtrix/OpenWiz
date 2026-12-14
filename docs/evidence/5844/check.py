@@ -1,19 +1,9 @@
 #!/usr/bin/env python3
-"""#5844: the receipt contract, help and catalogue describe exit 1 the same way.
-
-Usage, from the repository root: python3 -I docs/evidence/5844/check.py [ROOT]
-Exit 0 when every text states every fact, 1 when one does not, 2 on unreadable input.
-"""
 import json
 import re
 import sys
 
-# Each fact is one phrase every exit 1 text must carry, compared after joining
-# wrapped lines. The facts are what the shipped command does (tests/cli-agent/receipt.rs
-# and contracts/cli.v1.md): a failed read prints nothing in text form and one
-# openwiz.cli-error.v1 document with --json; a failed write may leave part of the
-# receipt on standard output and no error document follows it.
-FACTS = [
+EXIT_1_FACTS_EVERY_TEXT_STATES = [
     ('the --json form', r'--json'),
     ('the error document a failed read prints with --json', r'openwiz\.cli-error\.v1'),
     ('that a failed write also exits 1', r'could not be written|output failed'),
@@ -76,7 +66,7 @@ def main():
         return 2
     missing = 0
     for name, text in texts:
-        for label, pattern in FACTS:
+        for label, pattern in EXIT_1_FACTS_EVERY_TEXT_STATES:
             if not re.search(pattern, text):
                 print(f'FAIL {name}: exit 1 text leaves out {label}')
                 missing += 1
@@ -85,9 +75,9 @@ def main():
                 print(f'FAIL {name}: exit 1 text still has {label}')
                 missing += 1
     if missing:
-        print(f'check: {missing} failed of {len(texts) * (len(FACTS) + len(STALE))}')
+        print(f'check: {missing} failed of {len(texts) * (len(EXIT_1_FACTS_EVERY_TEXT_STATES) + len(STALE))}')
         return 1
-    print(f'check: ok, {len(texts)} texts state {len(FACTS)} facts each')
+    print(f'check: ok, {len(texts)} texts state {len(EXIT_1_FACTS_EVERY_TEXT_STATES)} facts each')
     return 0
 
 

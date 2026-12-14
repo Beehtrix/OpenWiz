@@ -39,7 +39,9 @@ pub const HELP: &str = "receipt <spec>
 
 pub const EXIT_CODES: &str = "  0  receipt: the receipt was printed, complete or partial
   1  receipt: the spec, its ticket list or the record authors couldn't be read;
-     nothing was printed
+     stdout is empty, or with --json holds one openwiz.cli-error.v1 document
+  1  receipt: the receipt could not be written; some of it may already be on
+     stdout, and no JSON error follows
 ";
 
 pub fn parse(args: &[OsString]) -> Result<crate::fleet::FleetArgs, String> {
