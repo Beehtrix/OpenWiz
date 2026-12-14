@@ -1,0 +1,22 @@
+# Red: the unchanged base 96a53d12, before the README change.
+# guide.md is docs/install.md at tag v0.1.2 (d7ca6694); base.md is README.md at 96a53d12.
+
+$ git show v0.1.2:docs/install.md > guide.md; git show 96a53d12:README.md > base.md
+$ python3 -I docs/evidence/5890/check.py README.md guide.md base.md
+FAIL Status: does not say 'OpenWiz 0.1.2 is the current release, published 2026-12-13'
+FAIL Status: does not say '](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.2)'
+FAIL Status: does not say 'The previous release is OpenWiz 0.1.1'
+FAIL Status: does not say 'the install skill shipped with 0.1.2 still turns ARM Linux away'
+FAIL README: a sentence calls another release current: '**Status:** OpenWiz 0.1.1 ("OpenWiz 0.02") is the current release, pub'
+FAIL README: a sentence calls another release current: 'OpenWiz 0.1.1 ("OpenWiz 0.02") is the current release ([v0.1.1](https:'
+FAIL Release sections: found ['### OpenWiz 0.1.1', '### OpenWiz 0.1.0'], expected ['### OpenWiz 0.1.2', '### OpenWiz 0.1.1', '### OpenWiz 0.1.0'] in that order
+FAIL 0.1.2 section: does not say 'OpenWiz 0.1.2 is the current release'
+FAIL 0.1.2 section: does not say '](https://github.com/openwizdev/OpenWiz/releases/tag/v0.1.2)'
+FAIL 0.1.2 section: does not say 'published 2026-12-13'
+FAIL 0.1.2 section: does not say 'tested on synthetic fixtures only'
+FAIL 0.1.1 section: does not say 'is the previous release'
+FAIL 0.1.0 section: does not say 'is an earlier release'
+FAIL README: still links the v0.1.1 install guide
+FAIL Status: 0 links into the v0.1.2 install guide, expected exactly 1
+check: 15 failed
+exit 1
