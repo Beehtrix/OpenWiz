@@ -30,7 +30,7 @@ def sha(n):
 
 
 def comment(login, body, at):
-    return {'author': {'login': login}, 'body': body, 'createdAt': at}
+    return {'author': {'login': login}, 'body': body, 'createdAt': at, 'lastEditedAt': None}
 
 
 def fleet_pr(number, day, **change):
@@ -309,9 +309,20 @@ class Proof(unittest.TestCase):
         self.assertEqual(len(blocks), 1)
         self.assertNotRegex(blocks[0], r'\$openwiz\b')
         lines = blocks[0].strip().splitlines()
-        self.assertEqual(lines[0], 'git clone --depth 1 https://github.com/openwizdev/OpenWiz "$openwiz_proof"')
+        self.assertIn('git clone --depth 1 https://github.com/openwizdev/OpenWiz "$openwiz_proof"', lines)
         self.assertIn('python3 -I -B "$openwiz_proof"/tools/install/proof/proof.py --repo <owner>/<repo> '
                       '--state-dir <state>', lines[-1])
+        git = self.fake / 'git'
+        git.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_GH_DIR/git.args"\n', encoding='utf-8')
+        git.chmod(0o755)
+        env = {'PATH': f'{self.fake}:/usr/bin:/bin', 'FAKE_GH_DIR': str(self.fake), 'TMPDIR': str(self.tmp),
+               'HOME': str(self.tmp)}
+        run = subprocess.run(['sh', '-c', '\n'.join(lines[:-1])], env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        destination = (self.fake / 'git.args').read_text().split('\n')[-2]
+        self.assertTrue(destination)
+        self.assertTrue(Path(destination).resolve().is_relative_to(self.tmp.resolve()))
+        self.assertEqual(stat.S_IMODE(Path(destination).stat().st_mode), 0o700)
 
     def test_first_events_the_read_cannot_establish_are_qualified(self):
         visible = fleet_pr(101, 3)
@@ -356,6 +367,13 @@ class Proof(unittest.TestCase):
                     comment(BOT, NOTE, '2030-01-08T09:00:00Z')]}}]}},
             'verdict without a time': {'comments': {'totalCount': 1, 'nodes': [
                 {'author': {'login': BOT}, 'body': f'VERDICT: APPROVE at {head}'}]}},
+            'verdict edited after merge': {'comments': {'totalCount': 1, 'nodes': [dict(
+                comment(BOT, f'VERDICT: APPROVE at {head}', '2030-01-07T11:00:00Z'), lastEditedAt='2030-01-08T10:00:00Z')]}},
+            'verdict without an edit time': {'comments': {'totalCount': 1, 'nodes': [
+                {'author': {'login': BOT}, 'body': f'VERDICT: APPROVE at {head}', 'createdAt': '2030-01-07T11:00:00Z'}]}},
+            'builder note edited after merge': {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                    dict(comment(BOT, NOTE, '2030-01-07T09:00:00Z'), lastEditedAt='2030-01-08T09:00:00Z')]}}]}},
         }
         for name, change in late.items():
             with self.subTest(name):
@@ -370,6 +388,11 @@ class Proof(unittest.TestCase):
         self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **on_time)]))
         self.assertEqual(self.run_tool().returncode, 0)
         self.assertIn('fleet merges: 3\n', self.cards()[0])
+        edited = {'comments': {'totalCount': 1, 'nodes': [dict(
+            comment(BOT, f'VERDICT: APPROVE at {sha(101)}', '2030-01-03T11:00:00Z'), lastEditedAt='2030-01-03T11:30:00Z')]}}
+        self.pages(page([fleet_pr(101, 3, **edited)]))
+        self.assertEqual(self.run_tool().returncode, 0)
+        self.assertIn('first review: at or before 2030-01-03T11:30:00Z (#101)\n', self.cards()[0])
 
     def test_redacted_card_is_path_free_on_incomplete_reads(self):
         self.pages(page([fleet_pr(101, 3)], fleet_md=None))
@@ -430,6 +453,23 @@ class Proof(unittest.TestCase):
         self.pages(page([fleet_pr(101, 3), fleet_pr(102, 5), fleet_pr(103, 7, **crlf)]))
         self.assertEqual(self.run_tool().returncode, 0)
         self.assertIn('fleet merges: 3\n', self.cards()[0])
+
+    def test_a_note_counts_exactly_when_the_pinned_status_reader_accepts_it(self):
+        spec = importlib.util.spec_from_file_location(
+            'pinned_status', HERE.parents[2] / '.wizskills' / 'skills' / 'launch-fleet' / 'scripts' / 'status.py')
+        status = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(status)
+        for step in ('opened the pull request', '> quoted example', 'said "done"', 'said \u201cdone\u201d',
+                     'edited /tmp/notes', 'kept token=abc123', 'resumed thr_syn', 'read file:notes'):
+            with self.subTest(step):
+                body = NOTE.replace('step: opened the pull request', f'step: {step}')
+                change = {'closingIssuesReferences': {'totalCount': 1, 'nodes': [{
+                    'number': 53, 'parent': {'number': 40}, 'comments': {'totalCount': 1, 'nodes': [
+                        comment(BOT, body, '2030-01-07T09:00:00Z')]}}]}}
+                self.pages(page([fleet_pr(103, 7, **change)]))
+                self.assertEqual(self.run_tool().returncode, 0)
+                self.assertEqual('fleet merges: 1\n' in self.cards()[0], status.parse(body) is not None)
+        self.assertIsNone(status.parse(NOTE.replace('step: opened', 'step: > opened')))
 
     def test_a_failed_second_write_keeps_the_saved_pair(self):
         self.standard()
