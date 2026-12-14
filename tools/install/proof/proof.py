@@ -89,13 +89,13 @@ QUERY = '''query($owner: String!, $name: String!, $cursor: String, $settings: Bo
       pageInfo { hasNextPage endCursor }
       nodes {
         number title mergedAt headRefOid
-        comments(last: 100) { totalCount nodes { author { login } body createdAt lastEditedAt } }
+        comments(last: 100) { totalCount nodes { author { __typename login } body createdAt lastEditedAt } }
         closingIssuesReferences(first: 10) {
           totalCount
           nodes {
             number
             parent { number }
-            comments(first: 100) { totalCount nodes { author { login } body createdAt lastEditedAt } }
+            comments(first: 100) { totalCount nodes { author { __typename login } body createdAt lastEditedAt } }
           }
         }
       }
@@ -181,10 +181,21 @@ def items(value):
     return value if isinstance(value, list) else []
 
 
+def record_login(author):
+    author = obj(author)
+    login = author.get('login')
+    if not isinstance(login, str):
+        return None
+    login = login.lower()
+    suffixed = login.endswith('[bot]')
+    if author.get('__typename') == 'Bot':
+        return login if suffixed else f'{login}[bot]'
+    return None if suffixed else login
+
+
 def by(nodes, authors):
     for node in items(nodes):
-        login = obj(obj(node).get('author')).get('login')
-        if isinstance(login, str) and login.lower() in authors and isinstance(node.get('body'), str):
+        if record_login(obj(node).get('author')) in authors and isinstance(node.get('body'), str):
             yield node
 
 

@@ -332,6 +332,24 @@ struct Cost {
     total: Result<u64, String>,
     builder: Option<u64>,
     reviewer: Option<u64>,
+    pull: Option<(String, String)>,
+}
+
+impl Cost {
+    fn elsewhere(&self, repository: &str, own: Option<Number>) -> Option<String> {
+        let (name, number) = self.pull.as_ref()?;
+        let here = name.is_empty() || name.eq_ignore_ascii_case(repository);
+        let covers = format!("{}#{number}", if here { "" } else { name });
+        match own {
+            Some(own) if here && number.parse().ok() == Some(own) => None,
+            Some(own) => Some(format!(
+                "the cost record covers PR {covers}, not this agent's PR #{own}"
+            )),
+            None => Some(format!(
+                "the cost record covers PR {covers}; this agent has no pull request"
+            )),
+        }
+    }
 }
 
 fn cost(records: &[Record]) -> Option<Cost> {
@@ -344,14 +362,16 @@ fn cost(records: &[Record]) -> Option<Cost> {
         total: Err(why.to_owned()),
         builder: None,
         reviewer: None,
+        pull: None,
     };
-    let pull = |rest: &'_ str| -> Option<String> {
-        let (name, tail) = rest.strip_prefix("(PR ")?.split_once(')')?;
-        digits(name.rsplit_once('#')?.1).then(|| tail.to_owned())
+    let pull = |rest: &'_ str| -> Option<(String, String, String)> {
+        let (named, tail) = rest.strip_prefix("(PR ")?.split_once(')')?;
+        let (name, number) = named.rsplit_once('#')?;
+        digits(number).then(|| (name.to_owned(), number.to_owned(), tail.to_owned()))
     };
     if let Some(rest) = line.strip_prefix("launch-fleet: cost unknown ") {
         return Some(match pull(rest) {
-            Some(tail) if tail.is_empty() || tail.starts_with(':') => {
+            Some((_, _, tail)) if tail.is_empty() || tail.starts_with(':') => {
                 unknown("the cost record says unknown")
             }
             _ => unknown("the cost record could not be read"),
@@ -360,7 +380,7 @@ fn cost(records: &[Record]) -> Option<Cost> {
     let read = || {
         let rest = line.strip_prefix("launch-fleet: cost: Ticket #")?;
         let (ticket, rest) = rest.split_once(" cost ")?;
-        let tail = pull(rest).filter(|_| digits(ticket))?;
+        let (name, number, tail) = pull(rest).filter(|_| digits(ticket))?;
         let (roles, total) = tail.strip_prefix(": ")?.rsplit_once("; total ")?;
         let total = if total.split([',', ' ']).next() == Some("unknown") {
             Err("the cost record says unknown".to_owned())
@@ -381,6 +401,7 @@ fn cost(records: &[Record]) -> Option<Cost> {
             total,
             builder: role("builder "),
             reviewer: role("reviewer "),
+            pull: Some((name, number)),
         })
     };
     Some(read().unwrap_or_else(|| unknown("the cost record could not be read")))
@@ -550,9 +571,13 @@ pub fn project(input: &Input) -> Receipt {
                 (None, Err(why)) => Err(why.clone()),
             };
             for agent in rows.iter_mut().filter(|a| a.role == role) {
-                agent.spend = Spend::of(match &agent.elsewhere {
-                    Some(why) => Err(why.clone()),
-                    None => spend.clone(),
+                let covers = read
+                    .as_ref()
+                    .and_then(|c| c.elsewhere(&input.repository, agent.pull_request));
+                agent.spend = Spend::of(match (&agent.elsewhere, covers, &spend) {
+                    (Some(why), _, _) => Err(why.clone()),
+                    (None, Some(why), Ok(_)) => Err(why),
+                    (None, _, spend) => spend.clone(),
                 });
             }
         }

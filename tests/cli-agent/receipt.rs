@@ -928,3 +928,74 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
         )
     );
 }
+
+#[test]
+fn receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits() {
+    let cost = |pull: &str, builder: &str| {
+        format!(
+            "cost: Ticket #413 cost (PR {pull}): builder {builder} credits, unknown tokens; reviewer 6.30 credits, unknown tokens; CI unknown; total 18.40 credits, unknown tokens, unknown runner minutes"
+        )
+    };
+    let spends = |world: &World, test: &str| {
+        let receipt = world.json(test);
+        let agents = receipt["agents"].as_array().unwrap()[..2].to_vec();
+        assert_eq!(
+            receipt["tickets"][0]["cost"]["credits"],
+            json!(18.4),
+            "{test}"
+        );
+        assert_eq!(
+            receipt["agents"][2]["spend"]["credits"],
+            json!(20.0),
+            "{test}"
+        );
+        agents
+            .iter()
+            .map(|a| (a["spend"]["credits"].clone(), a["spend"]["reason"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let unpaid = |covers: &str| {
+        let why = json!(format!(
+            "the cost record covers PR {covers}, not this agent's PR #421"
+        ));
+        vec![(Value::Null, why.clone()), (Value::Null, why)]
+    };
+    for (test, pull, covers) in [
+        (
+            "cost-other-repo",
+            "synthetic-owner/other-repo#421",
+            "synthetic-owner/other-repo#421",
+        ),
+        ("cost-other-pull", "#499", "#499"),
+        ("cost-pull-zero", "#0", "#0"),
+        (
+            "cost-other-pull-named",
+            "synthetic-owner/example-repo#499",
+            "#499",
+        ),
+    ] {
+        let mut world = World::metered();
+        world.tickets[0].comments[3] = record("09:58:00", &cost(pull, "12.10"));
+        assert_eq!(spends(&world, test), unpaid(covers), "{test}");
+    }
+    let paid = vec![(json!(12.1), Value::Null), (json!(6.3), Value::Null)];
+    for (test, pull) in [
+        ("cost-own-pull", "#421"),
+        ("cost-own-pull-padded", "#0421"),
+        ("cost-own-pull-named", "Synthetic-Owner/Example-Repo#421"),
+    ] {
+        let mut world = World::metered();
+        world.tickets[0].comments[3] = record("09:58:00", &cost(pull, "12.10"));
+        assert_eq!(spends(&world, test), paid, "{test}");
+    }
+    let mut newest = World::metered();
+    newest.tickets[0].comments[3] = record("09:58:00", &cost("#421", "12.10"));
+    newest.tickets[0].comments.push(record(
+        "10:30:00",
+        &cost("synthetic-owner/other-repo#421", "12.10"),
+    ));
+    assert_eq!(
+        spends(&newest, "cost-newest-elsewhere"),
+        unpaid("synthetic-owner/other-repo#421")
+    );
+}
