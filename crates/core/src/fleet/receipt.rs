@@ -290,6 +290,18 @@ fn note(body: &str) -> Option<Note<'_>> {
     })
 }
 
+/// The version of a status marker, `<!-- openwiz:status v<N> -->` with N in digits; `"1"` only for
+/// the exact supported marker.
+fn marker(line: &str) -> Option<&str> {
+    if line == STATUS_MARKER {
+        return Some("1");
+    }
+    let v = line
+        .strip_prefix("<!-- openwiz:status v")?
+        .strip_suffix(" -->")?;
+    (digits(v) && v != "1").then_some(v)
+}
+
 fn pull_of(link: &str, repository: &str) -> Option<Number> {
     let (name, number) = link
         .strip_prefix("https://github.com/")?
@@ -444,10 +456,17 @@ pub fn project(input: &Input) -> Receipt {
         };
         let from = agents.len();
         for record in own.iter().chain(pr) {
-            if first(record) != STATUS_MARKER {
-                continue;
-            }
-            let read = note(&record.body);
+            let unsupported = match marker(first(record)) {
+                None => continue,
+                Some("1") => None,
+                Some(v) if v.len() <= 6 => Some(format!(
+                    "its status note is version {v}, which this reader does not support"
+                )),
+                Some(_) => {
+                    Some("its status note is of a version this reader does not support".to_owned())
+                }
+            };
+            let read = unsupported.is_none().then(|| note(&record.body)).flatten();
             if read.as_ref().is_some_and(|n| n.role == Role::Unknown) {
                 continue;
             }
@@ -459,7 +478,7 @@ pub fn project(input: &Input) -> Receipt {
                 .map(|link| pull_of(link, &input.repository));
             let pull_request = linked.unwrap_or(t.pull_request);
             let elsewhere = match (linked, t.pull_request) {
-                (None, _) => None,
+                (None, _) => unsupported,
                 (Some(Some(p)), Some(own)) if p == own => None,
                 (Some(Some(p)), Some(own)) => Some(format!(
                     "its status note names PR #{p}; the cost record covers PR #{own}"

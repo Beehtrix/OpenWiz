@@ -861,6 +861,7 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
     world.tickets[0].comments.extend([
         said("11:00:00", BOT, &marked("v2")),
         said("11:01:00", BOT, &marked("v10")),
+        said("11:01:30", BOT, &marked("v1234567")),
         said("11:02:00", "syn-stranger", &marked("v3")),
         said("11:03:00", BOT, &marked("v")),
         said("11:04:00", BOT, &marked("v2x")),
@@ -869,8 +870,15 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
     let receipt = world.json("unsupported-version");
     let agents = receipt["agents"].as_array().unwrap();
     let odd: Vec<_> = agents.iter().filter(|a| a["role"] == "unknown").collect();
-    assert_eq!((agents.len(), odd.len()), (10, 2), "{agents:?}");
-    for (row, version) in odd.iter().zip(["2", "10"]) {
+    assert_eq!((agents.len(), odd.len()), (11, 3), "{agents:?}");
+    let why =
+        |v: &str| format!("its status note is version {v}, which this reader does not support");
+    let reasons = [
+        why("2"),
+        why("10"),
+        "its status note is of a version this reader does not support".to_owned(),
+    ];
+    for (row, reason) in odd.iter().zip(reasons) {
         assert_eq!(
             (&row["ticket"], &row["state"], &row["outcome"]),
             (&json!(413), &json!("unknown"), &json!("unknown")),
@@ -883,10 +891,7 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
         assert_eq!(row["skills"], json!([]));
         assert_eq!(row["last_step_at"], Value::Null);
         assert_eq!(row["spend"]["credits"], Value::Null);
-        assert_eq!(
-            row["spend"]["reason"],
-            format!("its status note is version {version}, which this reader does not support")
-        );
+        assert_eq!(row["spend"]["reason"], reason);
     }
     assert_eq!(receipt["agents"][0]["spend"]["credits"], json!(12.1));
     assert_eq!(
@@ -894,7 +899,7 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
         ("known".to_owned(), json!(0))
     );
     let (_, text, _, _) = world.run("unsupported-version-text", &["412"]);
-    assert!(text.contains("\nagents: 10 started"), "{text}");
+    assert!(text.contains("\nagents: 11 started"), "{text}");
 
     world.tickets[0].comments.push(said(
         "11:06:00",
@@ -909,12 +914,12 @@ fn receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_re
         .filter(|a| a["role"] == "unknown")
         .cloned()
         .collect();
-    assert_eq!(odd.len(), 3);
+    assert_eq!(odd.len(), 4);
     assert_eq!(
         (
-            &odd[2]["state"],
-            &odd[2]["model"],
-            &odd[2]["spend"]["reason"]
+            &odd[3]["state"],
+            &odd[3]["model"],
+            &odd[3]["spend"]["reason"]
         ),
         (
             &json!("unknown"),
