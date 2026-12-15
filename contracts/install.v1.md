@@ -143,8 +143,8 @@ The step needs no Rust, Cargo, Node or npm. `tools/install/install install`
 links `~/.local/bin/openwiz` to `<ROOT>/current/openwiz` by default under the
 install's yes (creating `~/.local/bin` through owned real directories only),
 never over an existing file or foreign link; `--no-link` skips it (`install link`
-previews/creates it separately). When `~/.local/bin` is not on `PATH` (or only
-via a relative entry), it prints `export PATH="$HOME/.local/bin:$PATH"`
+previews/creates it separately). When `~/.local/bin` is not on `PATH` (or only via a relative entry, or shadowed
+by an earlier `openwiz`), it prints `export PATH="$HOME/.local/bin:$PATH"`
 (`path_command` and `next`) and reads or writes no shell profile.
 The installed command is the build's own `openwiz`, beside its `runtime/`,
 reached through `<ROOT>/current/openwiz`. Its `init` uses the packaged setup
