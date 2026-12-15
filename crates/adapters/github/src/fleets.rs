@@ -1,4 +1,3 @@
-use std::fmt;
 use std::num::NonZeroU64;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -14,7 +13,7 @@ use openwiz_core::fleet::model::{
 use openwiz_core::model::Timestamp;
 use openwiz_core::ops::is_version_text;
 use openwiz_core::source::SourceError;
-use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde_json::Value;
 
 use crate::allowlist::{Invocation, Module};
 use crate::{PROGRAM, process};
@@ -186,7 +185,7 @@ impl GitHubFleets {
         read: &str,
         argv: &[&str],
         deadline: Instant,
-        read_answer: impl FnOnce(&Json) -> Got<T>,
+        read_answer: impl FnOnce(&Value) -> Got<T>,
     ) -> Result<T, Failed> {
         let out = self.call(read, argv, deadline)?;
         parse_with_strict_json(&out, read, read_answer)
@@ -196,15 +195,15 @@ impl GitHubFleets {
 fn parse_with_strict_json<T>(
     out: &[u8],
     read: &str,
-    read_answer: impl FnOnce(&Json) -> Got<T>,
+    read_answer: impl FnOnce(&Value) -> Got<T>,
 ) -> Result<T, Failed> {
-    let tree = serde_json::from_slice::<StrictJson>(out).map_err(|_| {
+    let tree = crate::json_once::parse(out, false).map_err(|_| {
         failed(
             GapKind::Malformed,
             format!("{read} printed something that isn't one JSON value with each key once"),
         )
     })?;
-    read_answer(&tree.0).map_err(|bad| bad.failed(read))
+    read_answer(&tree).map_err(|bad| bad.failed(read))
 }
 
 fn parse_issues(out: &[u8]) -> Result<Vec<IssueRow>, Failed> {
@@ -455,83 +454,6 @@ fn version_of(out: &[u8]) -> Option<NonEmpty> {
         .flatten()
 }
 
-#[derive(Clone, Debug, PartialEq)]
-enum Json {
-    Null,
-    Bool(bool),
-    Int(i128),
-    Fraction,
-    String(String),
-    Array(Vec<Json>),
-    Object(Vec<(String, Json)>),
-}
-
-struct StrictJson(Json);
-
-struct JsonVisitor;
-
-impl<'de> Visitor<'de> for JsonVisitor {
-    type Value = Json;
-
-    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a JSON value with no key given twice")
-    }
-
-    fn visit_unit<E: de::Error>(self) -> Result<Json, E> {
-        Ok(Json::Null)
-    }
-
-    fn visit_bool<E: de::Error>(self, b: bool) -> Result<Json, E> {
-        Ok(Json::Bool(b))
-    }
-
-    fn visit_i64<E: de::Error>(self, n: i64) -> Result<Json, E> {
-        Ok(Json::Int(n.into()))
-    }
-
-    fn visit_u64<E: de::Error>(self, n: u64) -> Result<Json, E> {
-        Ok(Json::Int(n.into()))
-    }
-
-    fn visit_f64<E: de::Error>(self, _: f64) -> Result<Json, E> {
-        Ok(Json::Fraction)
-    }
-
-    fn visit_str<E: de::Error>(self, s: &str) -> Result<Json, E> {
-        Ok(Json::String(s.to_owned()))
-    }
-
-    fn visit_string<E: de::Error>(self, s: String) -> Result<Json, E> {
-        Ok(Json::String(s))
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Json, A::Error> {
-        let mut items = Vec::new();
-        while let Some(StrictJson(item)) = seq.next_element()? {
-            items.push(item);
-        }
-        Ok(Json::Array(items))
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Json, A::Error> {
-        let mut entries: Vec<(String, Json)> = Vec::new();
-        while let Some(key) = map.next_key::<String>()? {
-            if entries.iter().any(|(k, _)| *k == key) {
-                return Err(de::Error::custom("a key given twice"));
-            }
-            let StrictJson(value) = map.next_value()?;
-            entries.push((key, value));
-        }
-        Ok(Json::Object(entries))
-    }
-}
-
-impl<'de> Deserialize<'de> for StrictJson {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        d.deserialize_any(JsonVisitor).map(StrictJson)
-    }
-}
-
 #[derive(Debug, PartialEq, Eq)]
 struct Bad {
     gap: GapKind,
@@ -562,23 +484,23 @@ fn bad<T>(gap: GapKind, at: &str, what: &'static str) -> Got<T> {
     })
 }
 
-fn object<'j>(v: &'j Json, at: &str, keys: &[&str]) -> Got<Vec<&'j Json>> {
-    let Json::Object(entries) = v else {
+fn object<'j>(v: &'j Value, at: &str, keys: &[&str]) -> Got<Vec<&'j Value>> {
+    let Value::Object(entries) = v else {
         return bad(GapKind::WrongType, at, "not an object");
     };
-    if entries.iter().any(|(k, _)| !keys.contains(&k.as_str())) {
+    if entries.keys().any(|k| !keys.contains(&k.as_str())) {
         return bad(GapKind::Malformed, at, "a key it shouldn't have");
     }
     keys.iter()
-        .map(|key| match entries.iter().find(|(k, _)| k == key) {
-            Some((_, value)) => Ok(value),
+        .map(|key| match entries.get(*key) {
+            Some(value) => Ok(value),
             None => bad(GapKind::MissingField, &format!("{at}.{key}"), "missing"),
         })
         .collect()
 }
 
-fn list<T>(v: &Json, at: &str, item: impl Fn(&Json, &str) -> Got<T>) -> Got<Vec<T>> {
-    let Json::Array(items) = v else {
+fn list<T>(v: &Value, at: &str, item: impl Fn(&Value, &str) -> Got<T>) -> Got<Vec<T>> {
+    let Value::Array(items) = v else {
         return bad(GapKind::WrongType, at, "not a list");
     };
     items
@@ -588,42 +510,50 @@ fn list<T>(v: &Json, at: &str, item: impl Fn(&Json, &str) -> Got<T>) -> Got<Vec<
         .collect()
 }
 
-fn string<'j>(v: &'j Json, at: &str) -> Got<&'j str> {
+fn string<'j>(v: &'j Value, at: &str) -> Got<&'j str> {
     match v {
-        Json::String(s) => Ok(s),
+        Value::String(s) => Ok(s),
         _ => bad(GapKind::WrongType, at, "not text"),
     }
 }
 
-fn non_empty(v: &Json, at: &str) -> Got<NonEmpty> {
+fn non_empty(v: &Value, at: &str) -> Got<NonEmpty> {
     match NonEmpty::new(string(v, at)?) {
         Some(s) => Ok(s),
         None => bad(GapKind::Malformed, at, "empty"),
     }
 }
 
-fn boolean(v: &Json, at: &str) -> Got<bool> {
+fn boolean(v: &Value, at: &str) -> Got<bool> {
     match v {
-        Json::Bool(b) => Ok(*b),
+        Value::Bool(b) => Ok(*b),
         _ => bad(GapKind::WrongType, at, "not true or false"),
     }
 }
 
-fn count(v: &Json, at: &str) -> Got<u64> {
+fn count(v: &Value, at: &str) -> Got<u64> {
     match v {
-        Json::Int(n) => u64::try_from(*n).or_else(|_| bad(GapKind::Malformed, at, "below zero")),
+        Value::Number(n) => {
+            if let Some(u) = n.as_u64() {
+                Ok(u)
+            } else if n.as_i64().is_some() {
+                bad(GapKind::Malformed, at, "below zero")
+            } else {
+                bad(GapKind::WrongType, at, "not a whole number")
+            }
+        }
         _ => bad(GapKind::WrongType, at, "not a whole number"),
     }
 }
 
-fn number(v: &Json, at: &str) -> Got<Number> {
+fn number(v: &Value, at: &str) -> Got<Number> {
     match Number::new(count(v, at)?) {
         Some(n) => Ok(n),
         None => bad(GapKind::Malformed, at, "not 1 or more"),
     }
 }
 
-fn commit(v: &Json, at: &str) -> Got<Commit> {
+fn commit(v: &Value, at: &str) -> Got<Commit> {
     match Commit::parse(string(v, at)?) {
         Some(c) => Ok(c),
         None => bad(GapKind::Malformed, at, "not a full commit"),
@@ -631,17 +561,17 @@ fn commit(v: &Json, at: &str) -> Got<Commit> {
 }
 
 fn null_or<'j, T>(
-    v: &'j Json,
+    v: &'j Value,
     at: &str,
-    read: impl FnOnce(&'j Json, &str) -> Got<T>,
+    read: impl FnOnce(&'j Value, &str) -> Got<T>,
 ) -> Got<Option<T>> {
     match v {
-        Json::Null => Ok(None),
+        Value::Null => Ok(None),
         v => read(v, at).map(Some),
     }
 }
 
-fn repository_of(v: &Json) -> Got<Repository> {
+fn repository_of(v: &Value) -> Got<Repository> {
     let f = object(v, "", &["nameWithOwner"])?;
     let full = string(f[0], ".nameWithOwner")?;
     match full.split_once('/') {
@@ -654,7 +584,7 @@ fn repository_of(v: &Json) -> Got<Repository> {
     }
 }
 
-fn issue_row(v: &Json, at: &str) -> Got<IssueRow> {
+fn issue_row(v: &Value, at: &str) -> Got<IssueRow> {
     let keys = [
         "blockedBy",
         "body",
@@ -691,7 +621,7 @@ fn issue_row(v: &Json, at: &str) -> Got<IssueRow> {
     })
 }
 
-fn milestone(v: &Json, at: &str) -> Got<Milestone> {
+fn milestone(v: &Value, at: &str) -> Got<Milestone> {
     let f = object(v, at, &["description", "dueOn", "number", "title"])?;
     string(f[0], &format!("{at}.description"))?;
     null_or(f[1], &format!("{at}.dueOn"), string)?;
@@ -701,7 +631,7 @@ fn milestone(v: &Json, at: &str) -> Got<Milestone> {
     })
 }
 
-fn label(v: &Json, at: &str) -> Got<NonEmpty> {
+fn label(v: &Value, at: &str) -> Got<NonEmpty> {
     let f = object(v, at, &["color", "description", "id", "name"])?;
     for (i, key) in [(0, "color"), (1, "description"), (2, "id")] {
         string(f[i], &format!("{at}.{key}"))?;
@@ -709,7 +639,7 @@ fn label(v: &Json, at: &str) -> Got<NonEmpty> {
     non_empty(f[3], &format!("{at}.name"))
 }
 
-fn links(v: &Json, at: &str) -> Got<Links> {
+fn links(v: &Value, at: &str) -> Got<Links> {
     let f = object(v, at, &["nodes", "totalCount"])?;
     let nodes = list(f[0], &format!("{at}.nodes"), |v, at| {
         let n = object(v, at, &["id", "number", "state", "title", "url"])?;
@@ -728,10 +658,10 @@ fn links(v: &Json, at: &str) -> Got<Links> {
 }
 
 #[cfg(test)]
-fn pr_row(v: &Json, at: &str) -> Got<PrRow> {
+fn pr_row(v: &Value, at: &str) -> Got<PrRow> {
     stock_pr_row(v, at).map(|row| row.pr)
 }
-fn stock_pr_row(v: &Json, at: &str) -> Got<StockPr> {
+fn stock_pr_row(v: &Value, at: &str) -> Got<StockPr> {
     let keys = [
         "baseRefName",
         "closingIssuesReferences",
@@ -802,7 +732,7 @@ fn stock_pr_row(v: &Json, at: &str) -> Got<StockPr> {
     }
 }
 
-fn closing_reference(v: &Json, at: &str) -> Got<Link> {
+fn closing_reference(v: &Value, at: &str) -> Got<Link> {
     let f = object(v, at, &["id", "number", "repository", "url"])?;
     let r = object(f[2], &format!("{at}.repository"), &["id", "name", "owner"])?;
     string(r[0], &format!("{at}.repository.id"))?;
@@ -817,7 +747,7 @@ fn closing_reference(v: &Json, at: &str) -> Got<Link> {
     })
 }
 
-fn check(v: &Json, at: &str) -> Got<Check> {
+fn check(v: &Value, at: &str) -> Got<Check> {
     let f = object(v, at, &["bucket", "name"])?;
     let result = match string(f[0], &format!("{at}.bucket"))? {
         "pass" => CheckResult::Pass,
@@ -839,7 +769,7 @@ fn check(v: &Json, at: &str) -> Got<Check> {
     })
 }
 
-fn on_base_of(v: &Json) -> Got<bool> {
+fn on_base_of(v: &Value) -> Got<bool> {
     let f = object(v, "", &["status", "behind_by"])?;
     let behind = count(f[1], ".behind_by")?;
     match (string(f[0], ".status")?, behind) {
@@ -854,11 +784,11 @@ fn on_base_of(v: &Json) -> Got<bool> {
     }
 }
 
-fn batch_of(v: &Json, prs: &[MergedPr]) -> Got<Vec<Got<bool>>> {
-    let Json::Object(root) = v else {
+fn batch_of(v: &Value, prs: &[MergedPr]) -> Got<Vec<Got<bool>>> {
+    let Value::Object(root) = v else {
         return bad(GapKind::WrongType, "", "not an object");
     };
-    let has_errors = root.iter().any(|(k, _)| k == "errors");
+    let has_errors = root.contains_key("errors");
     let top = object(
         v,
         "",
@@ -868,15 +798,15 @@ fn batch_of(v: &Json, prs: &[MergedPr]) -> Got<Vec<Got<bool>>> {
             &["data"]
         },
     )?;
-    if has_errors && !matches!(top[1], Json::Array(errors) if errors.is_empty()) {
+    if has_errors && !matches!(top[1], Value::Array(errors) if errors.is_empty()) {
         return bad(GapKind::Malformed, ".errors", "GraphQL reported errors");
     }
     let data = object(top[0], ".data", &["repository"])?;
-    let Json::Object(repo) = data[0] else {
+    let Value::Object(repo) = data[0] else {
         return bad(GapKind::WrongType, ".data.repository", "not an object");
     };
     let aliases: Vec<_> = (0..prs.len()).map(|i| format!("r{i}")).collect();
-    if repo.iter().any(|(k, _)| !aliases.contains(k)) {
+    if repo.keys().any(|k| !aliases.contains(k)) {
         return bad(
             GapKind::Malformed,
             ".data.repository",
@@ -888,15 +818,15 @@ fn batch_of(v: &Json, prs: &[MergedPr]) -> Got<Vec<Got<bool>>> {
         .zip(aliases)
         .map(|(pr, alias)| {
             let at = format!(".data.repository.{alias}");
-            match repo.iter().find(|(k, _)| k == &alias) {
-                Some((_, value)) => ancestry_of(value, &at, &pr.merge_commit),
+            match repo.get(&alias) {
+                Some(value) => ancestry_of(value, &at, &pr.merge_commit),
                 None => bad(GapKind::MissingField, &at, "missing"),
             }
         })
         .collect())
 }
 
-fn ancestry_of(v: &Json, at: &str, merge: &Commit) -> Got<bool> {
+fn ancestry_of(v: &Value, at: &str, merge: &Commit) -> Got<bool> {
     let f = object(v, at, &["target", "comparison"])?;
     let oid = |v, at: &str| -> Got<Commit> {
         let f = object(v, at, &["oid"])?;
@@ -1001,8 +931,8 @@ pub(crate) mod fast;
 mod tests {
     use super::*;
 
-    fn tree(text: &str) -> Json {
-        serde_json::from_str::<StrictJson>(text).expect("JSON").0
+    fn tree(text: &str) -> Value {
+        crate::json_once::parse(text.as_bytes(), false).expect("JSON")
     }
 
     #[test]
@@ -1088,10 +1018,11 @@ mod tests {
 
     #[test]
     fn a_reader_takes_only_the_exact_shape() {
-        assert!(serde_json::from_str::<StrictJson>(r#"{"a": 1, "a": 1}"#).is_err());
+        assert!(crate::json_once::parse(br#"{"a": 1, "a": 1}"#, false).is_err());
         assert!(
-            serde_json::from_str::<StrictJson>(
-                r#"[{"bucket": "pass", "bucket": "pass", "name": "x"}]"#
+            crate::json_once::parse(
+                br#"[{"bucket": "pass", "bucket": "pass", "name": "x"}]"#,
+                false,
             )
             .is_err()
         );
@@ -1330,7 +1261,7 @@ mod tests {
         let extra = al1_pr_wire(r#", "title":"synthetic-a", "unexpected":"synthetic""#);
         assert!(list(&tree(&extra), "", pr_row).is_err());
         let duplicate = al1_pr_wire(r#", "title":"synthetic-a", "title":"synthetic-b""#);
-        assert!(serde_json::from_str::<StrictJson>(&duplicate).is_err());
+        assert!(crate::json_once::parse(duplicate.as_bytes(), false).is_err());
     }
 
     #[test]

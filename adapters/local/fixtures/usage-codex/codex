@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+import base64
+import json
+import os
+import sys
+import time
+
+sys.dont_write_bytecode = True
+READS = ('initialize', 'initialized', 'account/rateLimits/read')
+WINDOWS = {
+    'primary': {'usedPercent': 18, 'windowDurationMins': 300, 'resetsAt': 1894309200},
+    'secondary': {'usedPercent': 42, 'windowDurationMins': 10080, 'resetsAt': 1894492800},
+}
+
+
+def log(entry):
+    path = os.environ.get('FAKE_CODEX_LOG')
+    if path:
+        with open(path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(entry) + '\n')
+
+
+def send(obj):
+    sys.stdout.write((obj if isinstance(obj, str) else json.dumps(obj)) + '\n')
+    sys.stdout.flush()
+
+
+def limits(mode, used):
+    snap = {'limitId': 'codex', 'limitName': None, 'primary': dict(WINDOWS['primary']),
+            'secondary': dict(WINDOWS['secondary']), 'credits': None, 'planType': 'plus'}
+    if used is not None:
+        snap['primary']['usedPercent'] = used
+    if mode == 'primary-only':
+        snap['secondary'] = None
+    elif mode == 'no-windows':
+        snap['primary'] = snap['secondary'] = None
+    elif mode == 'over-100':
+        snap['primary']['usedPercent'] = 140
+    elif mode == 'no-reset':
+        snap['secondary']['resetsAt'] = None
+    elif mode == 'odd-window':
+        snap['primary']['windowDurationMins'] = 90
+    elif mode == 'same-window':
+        snap['secondary']['windowDurationMins'] = 300
+    elif mode == 'list-window':
+        snap['primary']['windowDurationMins'] = []
+    elif mode == 'object-window':
+        snap['secondary']['windowDurationMins'] = {}
+    elif mode == 'string-window':
+        snap['primary']['windowDurationMins'] = '300'
+    marker = os.environ.get('FAKE_LEAK_MARKER', 'acct' + '_fake_77')
+    return {'rateLimits': snap, 'accountId': marker,
+            'rateLimitResetCredits': {'availableCount': 1, 'credits': [
+                {'id': 'credit-' + marker, 'grantedAt': 1894000000, 'resetType': 'codexRateLimits',
+                 'status': 'available', 'title': 'user' + '@' + 'example.invalid'}]}}
+
+
+def due_for_refresh_within_five_minutes(auth):
+    tokens = auth.get('tokens')
+    if not isinstance(tokens, dict):
+        return False
+    try:
+        part = tokens['access_token'].split('.')[1]
+        exp = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']
+    except (KeyError, IndexError, ValueError, AttributeError, TypeError):
+        return True
+    return exp <= time.time() + 300
+
+
+def refresh_through_the_auth_link_like_codex(home):
+    target = os.path.realpath(os.path.join(home, 'auth.json'))
+    tmp = target + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump({'fake_used': 18, 'tokens': {'access_token': 'replacement-token'}}, f)
+    os.replace(tmp, target)
+    log({'refreshed': True})
+
+
+def main():
+    if sys.argv[1:] != ['app-server']:
+        log({'argv': sys.argv[1:]})
+        return 2
+    mode = os.environ.get('FAKE_CODEX_MODE', '')
+    home = os.environ.get('CODEX_HOME') or os.path.join(os.environ['HOME'], '.codex')
+    log({'start': True, 'cwd': os.getcwd(), 'home': home,
+         'codex_env': sorted(k for k in os.environ if k.startswith('CODEX_'))})
+    os.makedirs(home, exist_ok=True)
+    sqlite_home = os.environ.get('CODEX_SQLITE_HOME') or home
+    os.makedirs(sqlite_home, exist_ok=True)
+    for folder, name in ((home, 'installation_id'), (sqlite_home, 'state_5.sqlite')):
+        with open(os.path.join(folder, name), 'w', encoding='utf-8') as f:
+            f.write('synthetic startup write\n')
+    try:
+        with open(os.path.join(home, 'auth.json'), encoding='utf-8') as f:
+            auth = json.load(f)
+    except FileNotFoundError:
+        auth = None
+    except ValueError:
+        auth = 'unusable'
+    for line in sys.stdin:
+        msg = json.loads(line)
+        method = msg.get('method')
+        log({'method': method, 'params': msg.get('params')})
+        if method not in READS:
+            log({'forbidden': method})
+            return 3
+        if method == 'initialize':
+            send({'id': msg['id'], 'result': {'userAgent': 'fake', 'codexHome': '/home/synthetic/.codex'}})
+            send({'method': 'remoteControl/status/changed', 'params': {'serverName': 'mch_synthetic_box'}})
+        elif method == 'account/rateLimits/read':
+            if isinstance(auth, dict) and (mode == 'refresh' or due_for_refresh_within_five_minutes(auth)):
+                refresh_through_the_auth_link_like_codex(home)
+            if mode == 'hang':
+                time.sleep(60)
+            elif mode == 'signed-out' or not isinstance(auth, dict):
+                send({'id': msg['id'], 'error': {
+                    'code': -32600, 'message': 'codex account authentication required to read rate limits'}})
+            elif mode == 'api-key':
+                send({'id': msg['id'], 'error': {
+                    'code': -32600, 'message': 'chatgpt authentication required to read rate limits'}})
+            elif mode == 'garbage':
+                send('not json at all ' + os.environ.get('FAKE_LEAK_MARKER', ''))
+            elif mode == 'exit':
+                return 1
+            else:
+                send({'id': msg['id'], 'result': limits(mode, auth.get('fake_used'))})
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

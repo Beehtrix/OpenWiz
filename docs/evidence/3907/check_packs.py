@@ -39,6 +39,11 @@ def contrast(one, other):
     return (high + 0.05) / (low + 0.05)
 
 
+def nonempty_greetings_are_distinct(greetings):
+    nonempty = [value.casefold() for value in greetings if value]
+    return len(set(nonempty)) == len(nonempty)
+
+
 class CharacterPacks(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -65,11 +70,17 @@ class CharacterPacks(unittest.TestCase):
         self.assertEqual([pack for pack in MINE if pack not in shipped], [], "every pack folder must ship")
         for pack in MINE:
             self.assertEqual(read(pack, "persona.json")["family"], "character", pack)
-        for field in ("name", "vibe", "greeting"):
+        for field in ("name", "vibe"):
             values = [read(pack, "persona.json")[field].casefold() for pack in shipped]
             self.assertEqual(len(set(values)), len(shipped), f"each pack needs its own {field}")
+        greetings = [read(pack, "persona.json")["greeting"] for pack in shipped]
+        self.assertTrue(nonempty_greetings_are_distinct(greetings), "each nonempty greeting must be distinct")
         names = [plain(read(pack, "persona.json")["name"]) for pack in shipped]
         self.assertEqual(len(set(names)), len(shipped), "names may not differ only by spacing or case")
+
+    def test_empty_greetings_are_allowed_while_duplicate_nonempty_greetings_fail(self):
+        self.assertTrue(nonempty_greetings_are_distinct(["", "", "Hello.", "Hi."]))
+        self.assertFalse(nonempty_greetings_are_distinct(["", "Hello.", "hello."]))
 
     def test_names_avoid_brands_even_with_spacing_or_case_changed(self):
         taken = {plain(name) for name in BRANDS_FOUND_IN_REVIEW}

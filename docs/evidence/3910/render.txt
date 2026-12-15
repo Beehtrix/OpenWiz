@@ -1,0 +1,25 @@
+Observation, not a committed test: each fun pack's persona.json read by the merged CLI renderer
+(openwiz_cli::persona::render_from_json, from #4164) on the Message, Error and Help surfaces with
+synthetic facts and a synthetic next command. A throwaway integration test asserted RenderMode::Styled
+and exactly one byte-for-byte copy of the plain facts and next command in each output, then printed it.
+Run with cargo 1.97.1 and --ignore-rust-version (the project names 1.99.1); CI is the toolchain of record.
+All nine renders (three packs, three surfaces) were Styled; the Error surface of each is kept below.
+
+--- gen-z-intern Error
+[Persona] Lowkey a small L, but here is exactly what happened:
+error: plan 12 has 2 tickets without owned paths
+  tickets: #4001, #4002
+next: openwiz plan check --spec 12 --fix 'owned paths'
+[Persona] That's the update, no cap.
+--- shakespearean Error
+[Persona] Alas, a mishap hath befallen us; the plain account followeth:
+error: plan 12 has 2 tickets without owned paths
+  tickets: #4001, #4002
+next: openwiz plan check --spec 12 --fix 'owned paths'
+[Persona] Thus ends the telling; fare thee well.
+--- sports-play-by-play Error
+[Persona] Flag on the play! Here is the official ruling:
+error: plan 12 has 2 tickets without owned paths
+  tickets: #4001, #4002
+next: openwiz plan check --spec 12 --fix 'owned paths'
+[Persona] That's the call from the booth; back to you.

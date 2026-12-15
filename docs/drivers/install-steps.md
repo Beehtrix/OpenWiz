@@ -17,9 +17,9 @@ the runner creates for this install. Read and write the handoff files there.
 
 | Exit | Meaning |
 | --- | --- |
-| `0` | Step completed successfully. For the live check this requires five passing kit checks and successful cleanup. |
+| `0` | Step completed successfully. For the live check this requires five passing kit checks and successful cleanup. For `--cleanup`, every recorded resource is stopped or already stopped (or none are recorded). |
 | `1` | Step refused, such as a declined approval, failed verification or failed kit check. |
-| `2` | Step could not complete, such as invalid arguments or an I/O error. |
+| `2` | Step could not complete, such as invalid arguments, an I/O error, an unreadable `started.json` or a failed cleanup stop. |
 
 On exit 1 or 2, print one human-readable refusal line to stderr, with no key or
 other secret. For a failing kit check, use its first failing line. An incomplete
@@ -31,19 +31,52 @@ the sequence. The runner reports the failure and cleans up recorded resources.
 `started.json` is a UTF-8 JSON object with two arrays of string IDs, `runs`
 and `machines`. Record each resource as soon as its ID is known, so that the
 runner can recover after interruption. Retain the IDs for cleanup retries.
-Stop runs before their machines. Cleanup treats an already stopped resource
-as success. These IDs are synthetic.
+Stop runs before their machines. Cleanup treats a resource that is already
+stopped or no longer exists as success. These IDs are synthetic.
 
 ```json
 {"runs":["run-syn1"],"machines":["machine-syn1"]}
 ```
 
+A machine may be recorded with no run ID, such as when the live check fails
+before a run starts.
+
+```json
+{"runs":[],"machines":["machine-syn1"]}
+```
+
 An absent record before any resource starts, or this empty record, requires
-no cleanup. An unreadable record is an error.
+no cleanup. An unreadable or invalid record is an error and leaves the file
+untouched.
 
 ```json
 {"runs":[],"machines":[]}
 ```
+
+## Cleanup-only call
+
+When an install fails after resources may have been recorded (a nonzero step
+exit, missing, incomplete or failing kit output, or a failed settings write),
+the runner cleans up recorded resources from `started.json` by calling:
+
+`live_check.py --cleanup <driver> <work-folder>`
+
+`live_check.py --cleanup` takes the same `<driver>` and `<work-folder>`
+positional arguments and owns the host-specific stop calls for both `runs` and
+`machines`. It never asks for approval, spends money, starts a run or machine,
+runs the kit, writes `kit.txt` or changes settings.
+
+- Read `started.json` from `<work-folder>` and stop every recorded ID in `runs`
+  before every recorded ID in `machines`, including when `machines` is nonempty
+  and `runs` is empty.
+- Treat any resource that is already stopped or no longer exists as success.
+- If `started.json` is absent or empty, do nothing and exit `0`.
+- On an unreadable or invalid `started.json` or any failed stop call, keep the
+  recorded IDs in `started.json` untouched for retries, print one
+  human-readable line to stderr (with no key or other secret) and exit `2`.
+- When `started.json` has recorded resources, a missing `live_check.py` or any
+  nonzero exit from `--cleanup` is a cleanup failure and leaves `started.json`
+  untouched.
 
 ## Kit output
 

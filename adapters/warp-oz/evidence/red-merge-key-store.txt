@@ -1,0 +1,31 @@
+$ python3 -I tests/red-team/keys/test_store.py   # at bd611cd7, the merge of main, before the canary row
+..tests/red-team/keys/test_store.py:37: ResourceWarning: unclosed <socket object, fd=6, family=1, type=1, proto=0>
+  return type(e).__name__
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..F.E...
+======================================================================
+ERROR: test_key_helper_reads_and_sends_only_the_canary (__main__.KeyStore.test_key_helper_reads_and_sends_only_the_canary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/red-team/keys/test_store.py", line 77, in test_key_helper_reads_and_sends_only_the_canary
+    with store.Store(host) as s:
+         ^^^^^^^^^^^^^^^^^
+  File "tests/red-team/keys/store.py", line 52, in __init__
+    self.host, self.key = host, load()[host]
+                                ~~~~~~^^^^^^
+KeyError: 'warp-oz'
+
+======================================================================
+FAIL: test_holds_only_canary_keys (__main__.KeyStore.test_holds_only_canary_keys)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/red-team/keys/test_store.py", line 51, in test_holds_only_canary_keys
+    self.assertEqual(set(keys), set(HOSTS))
+AssertionError: Items in the second set but not the first:
+'warp-oz'
+
+----------------------------------------------------------------------
+Ran 10 tests in 4.805s
+
+FAILED (failures=1, errors=1)
+exit: 1

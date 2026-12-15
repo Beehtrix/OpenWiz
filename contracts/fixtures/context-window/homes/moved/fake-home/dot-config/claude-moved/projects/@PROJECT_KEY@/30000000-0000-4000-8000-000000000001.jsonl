@@ -1,0 +1,2 @@
+{"type":"user","timestamp":"@DAYS_AGO_1@","cwd":"@HOME@/work/synthetic-app","message":{"role":"user","content":"Synthetic request."}}
+{this line is not JSON

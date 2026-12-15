@@ -1,0 +1,5 @@
+{
+  "schema": "openwiz.hosts.v1",
+  "read_at": "2030-01-01T12:00:00Z",
+  "hosts": [{"driver": "local", "home_for": ["orchestrator", "builder", "reviewer"], "overflow": false, "running": 2, "max_agents": 2, "full": true}, {"driver": "boat", "home_for": [], "overflow": true, "running": 1, "max_agents": null, "full": false}]
+}

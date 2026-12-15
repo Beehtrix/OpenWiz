@@ -258,8 +258,59 @@ class SignIn(Recording):
         self.assertEqual(self.sign_ins(), [])
 
     def test_an_environment_token_is_refused_not_used_as_the_browser_login(self):
-        result = self.tool('sign-in', '--yes', env={'GH_TOKEN': 'synthetic-not-a-token'})
-        self.assertEqual(result['code'], 'login_token_environment')
+        secret = 'synthetic-not-a-token'
+        for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'):
+            for args in (('sign-in',), ('sign-in', '--yes')):
+                with self.subTest(variable=name, args=args):
+                    result = self.tool(*args, env={name: secret})
+                    self.assertEqual((result['code'], result['login']), ('login_token_environment', None))
+                    step = result.get('next')
+                    self.assertIsInstance(step, str)
+                    self.assertTrue(step and '\n' not in step, step)
+                    self.assertIn(name, step)
+                    self.assertIn('gh auth login', step)
+                    self.assertIn('unset', step)
+                    self.assertNotIn(secret, step)
+        both = self.tool('sign-in', env={'GH_TOKEN': secret, 'GITHUB_TOKEN': secret})
+        self.assertEqual(both['code'], 'login_token_environment')
+        self.assertIn('GH_TOKEN', both['next'])
+        self.assertIn('GITHUB_TOKEN', both['next'])
+        self.assertNotIn(secret, both['next'])
+        self.assertEqual(self.calls(), [])
+        guide = (HERE.parents[2] / 'docs/install.md').read_text(encoding='utf-8')
+        step3 = guide.split('3. **Setup and logins.**', 1)[1].split('\n4. **', 1)[0]
+        self.assertIn('`identity_unreadable`', step3)
+        self.assertIn('`login_token_environment`', step3)
+        self.assertIn('GITHUB_TOKEN', step3)
+        self.assertIn('gh auth login', step3)
+        self.assertIn('unset', step3)
+
+    def test_status_refuses_environment_tokens_like_sign_in(self):
+        self.update_scenario(account='synthetic-owner')
+        secret = 'synthetic-not-a-token'
+        for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'):
+            with self.subTest(variable=name):
+                result = self.tool('status', env={name: secret})
+                self.assertEqual((result['code'], result['login']), ('login_token_environment', None))
+                step = result.get('next')
+                self.assertIsInstance(step, str)
+                self.assertIn(name, step)
+                self.assertIn('gh auth login', step)
+                self.assertIn('unset', step)
+                self.assertNotIn(secret, step)
+        self.assertEqual(self.calls(), [])
+
+    def test_missing_gh_reports_login_gh_missing_with_next_for_status_and_sign_in(self):
+        empty = self.base / 'empty-path'
+        empty.mkdir()
+        for command in (('status',), ('sign-in',), ('sign-in', '--yes')):
+            with self.subTest(command=command):
+                result = self.tool(*command, env={'PATH': str(empty)})
+                self.assertEqual((result['code'], result['login']), ('login_gh_missing', None))
+                step = result.get('next')
+                self.assertIsInstance(step, str)
+                self.assertIn('https://cli.github.com', step)
+                self.assertIn('gh auth login', step)
         self.assertEqual(self.calls(), [])
 
     def test_the_selected_repository_access_is_read_back(self):
@@ -268,6 +319,99 @@ class SignIn(Recording):
         self.assertEqual(self.tool('sign-in')['repository'], 'identity_verified')
         self.update_scenario(push={'synthetic-owner': {REPOSITORY: False}})
         self.assertEqual(self.tool('sign-in')['repository'], 'identity_no_push')
+
+
+class FileGuards(Recording):
+    def _refused_sign_in(self):
+        result = subprocess.run([sys.executable, '-I', '-B', str(TOOL), 'sign-in', '--yes'],
+                                capture_output=True, text=True, env=self.env,
+                                stdin=subprocess.DEVNULL, timeout=10)
+        self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('refused:', result.stderr)
+        self.assertEqual(self.sign_ins(), [])
+        return result.stderr
+
+    def test_pending_refuses_symlink_fifo_loose_mode_hardlink_and_oversized(self):
+        self.prepare()
+        pending = self.state / 'setup/github-login-pending.json'
+        outside = self.base / 'outside.json'
+        outside.write_text('{"pid": null}')
+
+        os.symlink(outside, pending)
+        self._refused_sign_in()
+        pending.unlink()
+
+        pending.write_text('{"pid": null}')
+        pending.chmod(0o644)
+        self._refused_sign_in()
+        pending.unlink()
+
+        pending.write_text('{"pid": null}')
+        pending.chmod(0o600)
+        alias = self.state / 'setup/hardlink.json'
+        os.link(pending, alias)
+        self._refused_sign_in()
+        alias.unlink()
+        pending.unlink()
+
+        os.mkfifo(pending, 0o600)
+        self._refused_sign_in()
+        pending.unlink()
+
+        pending.write_text('{"pid": ' + ' ' * 5000 + 'null}')
+        pending.chmod(0o600)
+        self._refused_sign_in()
+        pending.unlink()
+
+    def test_lock_refuses_symlink_fifo_loose_mode_and_hardlink(self):
+        self.prepare()
+        lock = self.state / 'setup/.github-login.lock'
+        outside = self.base / 'outside.lock'
+        outside.write_text('')
+
+        os.symlink(outside, lock)
+        self._refused_sign_in()
+        lock.unlink()
+
+        lock.write_text('')
+        lock.chmod(0o644)
+        self._refused_sign_in()
+        lock.unlink()
+
+        lock.write_text('')
+        lock.chmod(0o600)
+        alias = self.state / 'setup/lock-hardlink'
+        os.link(lock, alias)
+        self._refused_sign_in()
+        alias.unlink()
+        lock.unlink()
+
+        os.mkfifo(lock, 0o600)
+        self._refused_sign_in()
+        lock.unlink()
+
+    def test_mark_pending_uses_random_excl_temp_and_refuses_symlink_target(self):
+        saved = self.prepare()
+        import github_login
+        predictable = saved.dir / f'.{github_login.PENDING}.{os.getpid()}.tmp'
+        outside = self.base / 'trap.tmp'
+        outside.write_text('untouched')
+        os.symlink(outside, predictable)
+        github_login.mark_pending(saved, 4242)
+        self.assertEqual(outside.read_text(), 'untouched')
+        self.assertEqual(json.loads((saved.dir / github_login.PENDING).read_text()), {'pid': 4242})
+        self.assertEqual(os.stat(saved.dir / github_login.PENDING).st_mode & 0o777, 0o600)
+        predictable.unlink()
+        (saved.dir / github_login.PENDING).unlink()
+
+        os.symlink(outside, saved.dir / github_login.PENDING)
+        with self.assertRaises(store.Refused):
+            github_login.mark_pending(saved, False)
+        self.assertTrue((saved.dir / github_login.PENDING).is_symlink())
+        with self.assertRaises(store.Refused):
+            github_login.mark_pending(saved, 4242)
+        self.assertTrue((saved.dir / github_login.PENDING).is_symlink())
 
 
 class Packaged(Recording):
@@ -390,6 +534,32 @@ class SkipApp(Recording):
         self.update_scenario(push={'synthetic-owner': {'synthetic-owner/another': True}})
         self.assertEqual(setup.check_identity(other, identity), 'identity_verified',
                          'a choice for another repository binds nothing here')
+
+    def test_skip_app_refuses_environment_tokens_without_calling_gh(self):
+        secret = 'synthetic-not-a-token'
+        preview = self.tool('skip-app')
+        before_calls = len(self.calls())
+        for name in ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'):
+            for args in (('skip-app',), ('skip-app', '--yes', '--operation', preview['operation_id'])):
+                with self.subTest(variable=name, args=args):
+                    err = self.tool(*args, ok=False, env={name: secret})
+                    self.assertIn('login_token_environment', err)
+                    self.assertIn(name, err)
+                    self.assertIn('gh auth login', err)
+                    self.assertIn('unset', err)
+                    self.assertNotIn(secret, err)
+        self.assertEqual(len(self.calls()), before_calls)
+        self.assertNotIn('identity', store.Store(str(self.state)).read())
+
+    def test_skip_app_refuses_missing_gh_with_install_next_step(self):
+        empty = self.base / 'empty-path'
+        empty.mkdir()
+        err = self.tool('skip-app', ok=False, env={'PATH': str(empty)})
+        self.assertIn('login_gh_missing', err)
+        self.assertIn('https://cli.github.com', err)
+        self.assertIn('gh auth login', err)
+        self.assertEqual(self.calls(), [])
+        self.assertNotIn('identity', store.Store(str(self.state)).read())
 
 
 from test_check import EveryCodeHasANextStep, GitHubStepsFromTheReview, IntelMac

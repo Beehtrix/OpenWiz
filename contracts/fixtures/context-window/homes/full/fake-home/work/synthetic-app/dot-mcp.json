@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "synthetic-docs": {
+      "command": "synthetic-docs-server",
+      "args": []
+    }
+  }
+}

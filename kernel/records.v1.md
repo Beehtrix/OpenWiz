@@ -65,11 +65,13 @@ Nothing else is stored. A tool reads the rest from GitHub itself:
 
 ## 6. The host setting
 
-A project says where its agents run in one file on its default branch, `docs/agents/host.md`. It holds one setting line, `Host: <name>`, where `<name>` is a driver's folder in OpenWiz's `adapters/` (such as `local`, `cloudroom` or `boat`): lowercase letters, digits and single hyphens, at most 40 characters, as a [driver v1](driver.v1.md) names itself. The rest of the file is prose for people.
+A project says where its agents run in one file on its default branch, `docs/agents/host.md`. It holds one setting line, `Host: <names>`, which lists 1 to 8 hosts, comma-separated, in preference order: `Host: local` or `Host: local, boat`. Spaces around a name are ignored. Each name keeps today's form: a driver's folder in OpenWiz's `adapters/` (such as `local`, `cloudroom` or `boat`), in lowercase letters, digits and single hyphens, at most 40 characters, as a [driver v1](driver.v1.md) names itself, and no name may appear twice. The rest of the file is prose for people.
+
+A start tries the hosts in order. A full answer moves on to the next host ([driver v1, Full](driver.v1.md#full)). Any other refusal ends the start, as today, and the next host is never tried in its place. When every host answers full, the start waits: nothing starts, it is not a failed start, and it is tried again later. The run is saved with the host whose driver took it. H2 and H4 are unchanged, and caps never appear in the file.
 
 - **H1.** Onboarding asks once and writes the file. The person changes it by asking their agent, which edits that one line; nothing else changes.
 - **H2.** A start reads the setting on the default branch as it is then, and calls that host's driver. A wake or a stop uses the run's saved driver, the one that started it, even after the setting changes.
-- **H3.** A file without exactly one valid setting line starts nothing: the tool says what is wrong. A project with no file has chosen no host, and its tools keep their own default.
+- **H3.** A file without exactly one valid setting line starts nothing: the tool says what is wrong. A malformed list is not a valid line and starts nothing too: no name, more than 8, a repeated name, an empty entry or a name outside today's form. A project with no file has chosen no host, and its tools keep their own default.
 - **H4.** The setting names a host and nothing more: never a login, token, key, machine or account.
 
 The kit doesn't check the setting: it reads the tracker, not the repository's files.

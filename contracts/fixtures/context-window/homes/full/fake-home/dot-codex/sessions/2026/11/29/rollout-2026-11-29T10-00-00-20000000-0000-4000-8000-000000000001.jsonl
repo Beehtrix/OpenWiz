@@ -1,0 +1,5 @@
+{"timestamp":"@DAYS_AGO_1@","type":"session_meta","payload":{"id":"20000000-0000-4000-8000-000000000001","timestamp":"@DAYS_AGO_1@","cwd":"@HOME@/work/synthetic-app","originator":"synthetic","cli_version":"0.0.0"}}
+{"timestamp":"@DAYS_AGO_1@","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\": [\"sed\", \"-n\", \"1,200p\", \"@HOME@/.codex/skills/grill/SKILL.md\"]}","call_id":"call_synthetic_01"}}
+{"timestamp":"@DAYS_AGO_1@","type":"response_item","payload":{"type":"function_call_output","call_id":"call_synthetic_01","output":"Synthetic skill text."}}
+{"timestamp":"@DAYS_AGO_1@","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\": [\"sed\", \"-n\", \"1,200p\", \"@HOME@/work/synthetic-app/.agents/skills/lint-fix/SKILL.md\"]}","call_id":"call_synthetic_02"}}
+{"timestamp":"@DAYS_AGO_1@","type":"response_item","payload":{"type":"function_call_output","call_id":"call_synthetic_02","output":"Synthetic skill text."}}

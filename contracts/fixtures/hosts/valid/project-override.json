@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "project_override",
+  "about": "A project's ordered host list replaces every role's list for that project only, the reviewer's included.",
+  "role": "reviewer",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {"example/app": ["boat", "local"]}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {},
+  "answers_full": ["boat"],
+  "expect": {"hosts": [{"driver": "boat", "max_agents": null, "env": {}}, {"driver": "local", "max_agents": 2, "env": {}}], "start": "local", "warning": null}
+}

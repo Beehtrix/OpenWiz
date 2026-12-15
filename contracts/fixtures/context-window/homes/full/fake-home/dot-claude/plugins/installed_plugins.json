@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "plugins": {
+    "diagrams@synthetic-market": [
+      {
+        "scope": "user",
+        "installPath": "@HOME@/.claude/plugins/cache/synthetic-market/diagrams/1.0.0",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

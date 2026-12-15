@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import contextlib
 import errno
+import gzip
 import io
 import json
 import os
@@ -61,11 +63,12 @@ class HotComponents(unittest.TestCase):
         if files is None:
             files = dict(sorted(PAYLOADS[kind](version).items()))
         stream = io.BytesIO()
-        with tarfile.open(fileobj=stream, mode='w:gz', format=tarfile.USTAR_FORMAT) as bundle:
-            for rel, (mode, text) in files.items():
-                info = tarfile.TarInfo(rel)
-                info.size, info.mode = len(text.encode()), mode
-                bundle.addfile(info, io.BytesIO(text.encode()))
+        with gzip.GzipFile(filename='', mode='wb', fileobj=stream, mtime=0) as gz:
+            with tarfile.open(fileobj=gz, mode='w', format=tarfile.USTAR_FORMAT) as bundle:
+                for rel, (mode, text) in files.items():
+                    info = tarfile.TarInfo(rel)
+                    info.size, info.mode = len(text.encode()), mode
+                    bundle.addfile(info, io.BytesIO(text.encode()))
         folder = Path(tempfile.mkdtemp(dir=self.root.parent))
         archive, manifest = folder / 'payload.tar.gz', folder / 'component.json'
         archive.write_bytes(stream.getvalue())
@@ -326,7 +329,7 @@ class HotComponents(unittest.TestCase):
         kind = 'skills'
         self.run_action('adopt', kind, '0.1.0')
         real_write = install.write
-        real_read = Path.read_bytes
+        real_read = hot_components.hot_swap.read_regular_bytes
         places = self.places[kind]
         stage = places[1].parent / '.openwiz-stage-grill'
 
@@ -335,23 +338,168 @@ class HotComponents(unittest.TestCase):
                 raise OSError(errno.EIO, 'staging write failed')
             return real_write(path, data, mode)
 
-        def fail_read(path):
-            if stage.is_dir() and path.name == 'run.sh':
+        def fail_read(path, *args, **kwargs):
+            if stage.is_dir() and Path(path).name == 'run.sh':
                 raise KeyboardInterrupt()
-            return real_read(path)
+            return real_read(path, *args, **kwargs)
 
         for action, version, fault, error in (
                 ('swap', '0.1.1', patch.object(install, 'write', side_effect=fail_write), OSError),
-                ('back', None, patch.object(Path, 'read_bytes', fail_read), KeyboardInterrupt)):
+                ('back', None, patch.object(hot_components.hot_swap, 'read_regular_bytes', fail_read), KeyboardInterrupt)):
             with self.subTest(action=action):
+                payload = self.payload(kind, version) if version else {}
                 try:
                     with fault, self.assertRaises(error):
-                        self.run_action(action, kind, version)
+                        self.run_action(action, kind, **payload)
                     self.assertEqual([i for i, p in enumerate(places) if (p.parent / stage.name).exists()], [])
                 finally:
                     if stage.exists():
                         shutil.rmtree(stage)
-                    self.assertEqual(self.run_action(action, kind, version)['outcome'], 'swapped')
+                    self.assertEqual(self.run_action(action, kind, **payload)['outcome'], 'swapped')
+
+    def test_adopt_rejects_unsupported_tar_types_before_extraction(self):
+        kind = 'market-item'
+        payload = self.payload(kind, '0.1.0')
+        before = self.snapshot()
+        for member_type in (tarfile.GNUTYPE_SPARSE, tarfile.CONTTYPE):
+            with self.subTest(member_type=member_type):
+                member = tarfile.TarInfo('listing.json')
+                member.type, member.mode = member_type, 0o600
+                with patch.object(tarfile.TarFile, '__iter__', return_value=iter([member])), \
+                        patch.object(tarfile.TarFile, 'extractfile', return_value=io.BytesIO()) as extract:
+                    with self.assertRaisesRegex(install.Refused, 'unsafe payload member'):
+                        self.run_action('adopt', kind, **payload)
+                    extract.assert_not_called()
+                self.assertEqual(self.snapshot(), before)
+
+    def test_swap_checks_remaining_logical_bytes_before_extraction(self):
+        kind, version = 'market-item', '0.1.1'
+        self.run_action('adopt', kind, '0.1.0')
+        files = PAYLOADS[kind](version)
+        files['extra.txt'] = (0o600, 'new')
+        payload = self.payload(kind, version, files=files)
+        before = self.snapshot()
+        exact_size = len(files['listing.json'][1].encode()) + 3
+        with patch.object(hot_components, 'MAX_LOGICAL_BYTES', exact_size - 1, create=True), \
+                patch.object(tarfile.TarFile, 'extractfile', autospec=True,
+                             side_effect=tarfile.TarFile.extractfile) as extract:
+            with self.assertRaisesRegex(install.Refused, 'logical byte limit'):
+                self.run_action('swap', kind, **payload)
+            self.assertEqual([call.args[1].name for call in extract.call_args_list], ['listing.json'])
+        self.assertEqual(self.snapshot(), before)
+        with patch.object(hot_components, 'MAX_LOGICAL_BYTES', exact_size, create=True):
+            self.assertEqual(self.run_action('swap', kind, **payload)['outcome'], 'swapped')
+        self.assert_on(kind, version)
+        self.assertEqual((self.places[kind][0] / 'extra.txt').read_bytes(), b'new')
+        self.assertEqual(self.row(kind)['last_good'], '0.1.0')
+
+    def test_short_member_read_leaves_installed_data_for_retry(self):
+        kind = 'driver'
+        self.run_action('adopt', kind, '0.1.0')
+        payload = self.payload(kind, '0.1.1')
+        before = self.snapshot()
+        extractfile = tarfile.TarFile.extractfile
+
+        def short_read(bundle, member):
+            if member.name == 'schema.json':
+                return io.BytesIO(b'{')
+            return extractfile(bundle, member)
+
+        with patch.object(tarfile.TarFile, 'extractfile', short_read):
+            with self.assertRaisesRegex(install.Refused, 'incomplete payload member'):
+                self.run_action('swap', kind, **payload)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.run_action('swap', kind, **payload)['outcome'], 'swapped')
+        self.assert_on(kind, '0.1.1')
+        self.assertEqual(self.row(kind)['last_good'], '0.1.0')
+        for path, data in self.config.items():
+            self.assertEqual(path.read_bytes(), data, path)
+        retained = hot_components.store(self.root / 'state', kind, IDS[kind], '0.1.0')
+        self.assertEqual(
+            {path: data for path, data in self.snapshot().items() if retained in path.parents},
+            {path: data for path, data in before.items() if retained in path.parents},
+        )
+        self.assertEqual(self.settings.read_bytes(), before[self.settings])
+
+    def test_payload_rejects_oversized_archive_decompressed_bytes_members_and_symlinks(self):
+        kind = 'market-item'
+        small = self.payload(kind, '0.1.1')
+        with patch.object(hot_components, 'MAX_ARCHIVE_BYTES', 16):
+            with self.assertRaisesRegex(install.Refused, 'archive exceeds byte limit'):
+                hot_components.read_payload(kind, IDS[kind], **small)
+
+        expanded = self.payload(kind, '0.1.2', files={'big.txt': (0o600, 'a' * 16384)})
+        self.assertLess(expanded['archive'].stat().st_size, 1024)
+        with patch.object(hot_components, 'MAX_PAYLOAD_BYTES', 4096):
+            with self.assertRaisesRegex(install.Refused, 'payload exceeds byte limit'):
+                hot_components.read_payload(kind, IDS[kind], **expanded)
+
+        many = self.payload(kind, '0.1.3', files={f'f{i}.txt': (0o600, 'x') for i in range(4)})
+        with patch.object(hot_components, 'MAX_PAYLOAD_MEMBERS', 3):
+            with self.assertRaisesRegex(install.Refused, 'too many payload members'):
+                hot_components.read_payload(kind, IDS[kind], **many)
+
+        linked = small['archive'].parent / 'link.tar.gz'
+        linked.symlink_to(small['archive'])
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_components.read_payload(kind, IDS[kind], small['manifest'], linked)
+
+        corrupt_dir = Path(tempfile.mkdtemp(dir=self.root.parent))
+        corrupt = corrupt_dir / 'bad.tar.gz'
+        corrupt.write_bytes(b'not-gzip-data')
+        bad_manifest = corrupt_dir / 'component.json'
+        bad_manifest.write_text(json.dumps(dict(
+            schema=SCHEMA, record='component-manifest', kind=kind, id=IDS[kind],
+            version='0.1.4', sha256=install.sha(b'not-gzip-data'))))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(hot_components.main([
+                'adopt', '--kind', kind, '--id', IDS[kind], '--root', str(self.root),
+                '--manifest', str(bad_manifest), '--archive', str(corrupt)]), 1)
+
+    def test_refuses_symlink_oversized_manifest_and_unsafe_digest_or_origin(self):
+        kind = 'market-item'
+        small = self.payload(kind, '0.1.1')
+        linked_manifest = small['manifest'].parent / 'link-manifest.json'
+        linked_manifest.symlink_to(small['manifest'])
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_components.read_payload(kind, IDS[kind], linked_manifest, small['archive'])
+
+        with patch.object(hot_components.hot_swap, 'MAX_JSON_BYTES', 16):
+            with self.assertRaisesRegex(install.Refused, 'exceeds byte limit'):
+                hot_components.read_payload(kind, IDS[kind], small['manifest'], small['archive'])
+
+        self.run_action('adopt', kind, '0.1.0')
+        stored = hot_components.store(self.root / 'state', kind, IDS[kind], '0.1.0')
+        digest_file = stored / hot_components.DIGEST
+        digest_copy = self.root.parent / 'digest-copy'
+        digest_copy.write_text(digest_file.read_text())
+        digest_file.unlink()
+        digest_file.symlink_to(digest_copy)
+        with self.assertRaises(install.Refused):
+            hot_components.keep(self.root / 'state', kind, IDS[kind], '0.1.0', digest_copy.read_text(), {})
+        digest_file.unlink()
+        install.write(digest_file, digest_copy.read_bytes(), 0o600)
+        digest_file.chmod(0o644)
+        with self.assertRaises(install.Refused):
+            hot_components.keep(self.root / 'state', kind, IDS[kind], '0.1.0', digest_copy.read_text(), {})
+
+        source_dir = self.root.parent / 'stage-source'
+        source_dir.mkdir(mode=0o700)
+        outside = self.root.parent / 'outside.txt'
+        outside.write_text('secret')
+        (source_dir / 'listing.json').symlink_to(outside)
+        place = self.places[kind][0]
+        shipped = hot_components.tree(place)
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_components.stage(place, source_dir, shipped, {'listing.json': (0o600, '0' * 64)})
+
+    def test_payload_stays_deterministic_across_clock_ticks(self):
+        ticks = iter([1_700_000_000.0, 1_700_000_001.0, 1_700_000_002.0])
+        with patch('gzip.time.time', side_effect=lambda: next(ticks, 1_700_000_003.0)):
+            first = self.payload('driver', '0.1.1')
+            second = self.payload('driver', '0.1.1')
+            self.assertEqual(first['archive'].read_bytes(), second['archive'].read_bytes())
+            self.test_a_folder_in_the_way_or_a_link_inside_is_refused()
 
 
 if __name__ == '__main__':

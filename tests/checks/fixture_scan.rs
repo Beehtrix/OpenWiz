@@ -1305,8 +1305,127 @@ fn scan_file(path: &Path) -> Vec<String> {
     scan_text(path, &text)
 }
 
+fn policy_fields(value: &Value, fields: &[&str]) -> bool {
+    value.as_object().is_some_and(|object| {
+        object.len() == fields.len() && fields.iter().all(|key| object.contains_key(*key))
+    })
+}
+
+fn policy_version(value: &Value) -> bool {
+    value.as_str().is_some_and(|version| {
+        !version.starts_with('v')
+            && is_version(version)
+            && version
+                .split('.')
+                .all(|part| part == "0" || !part.starts_with('0'))
+    })
+}
+
+fn policy_release_record(record: &Value) -> bool {
+    policy_fields(record, &["schema", "record", "latest", "pulled"])
+        && record["schema"] == "openwiz.hot-update.v1"
+        && record["record"] == "release-record"
+        && policy_version(&record["latest"])
+        && record["pulled"].as_array().is_some_and(|pulled| {
+            pulled.iter().all(|entry| {
+                policy_fields(entry, &["version", "last_good", "reason"])
+                    && policy_version(&entry["version"])
+                    && policy_version(&entry["last_good"])
+                    && matches!(
+                        entry["reason"].as_str(),
+                        Some("live-check-failed" | "regression-threshold")
+                    )
+            })
+        })
+}
+
+fn policy_case(case: &Value) -> bool {
+    let expected = &case["expected"];
+    policy_fields(case, &["id", "offer", "updates", "yes", "expected"])
+        && case["id"]
+            .as_str()
+            .and_then(|id| id.strip_prefix("syn-"))
+            .is_some_and(|id| {
+                id.split('-').all(|part| {
+                    !part.is_empty()
+                        && part
+                            .bytes()
+                            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+                })
+            })
+        && matches!(
+            case["offer"].as_str(),
+            Some("patch" | "minor" | "major" | "pulled" | "bad-checksum")
+        )
+        && (case["updates"].is_null()
+            || matches!(case["updates"].as_str(), Some("ask" | "auto-patches")))
+        && case["yes"].is_boolean()
+        && policy_fields(
+            expected,
+            &[
+                "decision",
+                "selected",
+                "may_change_selection",
+                "may_restart",
+            ],
+        )
+        && matches!(
+            expected["decision"].as_str(),
+            Some("apply" | "await-confirmation" | "refuse-checksum-invalid")
+        )
+        && policy_version(&expected["selected"])
+        && expected["may_change_selection"].is_boolean()
+        && expected["may_restart"].is_boolean()
+}
+
+fn scan_hot_update_policy(text: &str, bad: &mut Vec<String>) {
+    let Ok(matrix) = crate::strict_json::parse(text.as_bytes()) else {
+        bad.push("hot-update policy fixtures require strict JSON with unique keys".to_owned());
+        return;
+    };
+    if bad.is_empty() && !private_looking(&matrix.to_string()).is_empty() {
+        bad.push("hot-update policy contains private-looking data after JSON decoding".to_owned());
+    }
+
+    if !policy_fields(&matrix, &["offers", "cases"]) {
+        bad.push("unrecognized hot-update policy matrix".to_owned());
+        return;
+    }
+    let offers_ok = policy_fields(
+        &matrix["offers"],
+        &["patch", "minor", "major", "pulled", "bad-checksum"],
+    ) && matrix["offers"].as_object().is_some_and(|offers| {
+        offers.values().all(|offer| {
+            policy_fields(offer, &["selected", "verification", "release"])
+                && policy_version(&offer["selected"])
+                && matches!(
+                    offer["verification"].as_str(),
+                    Some("verified" | "checksum-invalid")
+                )
+                && policy_release_record(&offer["release"])
+        })
+    });
+    if !offers_ok {
+        bad.push("unrecognized policy offer in hot-update fixture".to_owned());
+    }
+    if !matrix["cases"]
+        .as_array()
+        .is_some_and(|cases| !cases.is_empty() && cases.iter().all(policy_case))
+    {
+        bad.push("unrecognized policy case in hot-update fixture".to_owned());
+    }
+}
+
 fn scan_text(path: &Path, text: &str) -> Vec<String> {
     let mut bad: Vec<String> = private_looking_in(text, folder(path));
+    match path.strip_prefix(FIXTURES).ok().and_then(Path::to_str) {
+        Some("hot-update-policy/cases.json") => {
+            scan_hot_update_policy(text, &mut bad);
+            return bad;
+        }
+        Some("hot-update-policy/test_cases.py") => return bad,
+        _ => {}
+    }
     let in_fake = path.starts_with(FAKE) || path.starts_with(FAKE_GH);
     let is_envelope = path.components().any(|c| c.as_os_str() == "envelopes");
     if in_fake || path.file_name().is_some_and(|n| n == "README.md") {
@@ -1397,6 +1516,69 @@ fn fixtures_contain_only_synthetic_values() {
         }
     }
     assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn hot_update_policy_scan_reads_only_the_exact_fixtures() {
+    let dir = Path::new(FIXTURES).join("hot-update-policy");
+    for (name, other_paths) in [
+        ("cases.json", ["nested/cases.json", "other.json"]),
+        ("test_cases.py", ["nested/test_cases.py", "other.py"]),
+    ] {
+        let path = dir.join(name);
+        let bad = scan_file(&path);
+        assert!(bad.is_empty(), "{name}: {:?}", &bad[..bad.len().min(3)]);
+        let text = fs::read_to_string(path).unwrap();
+        for other in other_paths {
+            assert!(!scan_text(&dir.join(other), &text).is_empty(), "{other}");
+        }
+    }
+}
+
+#[test]
+fn hot_update_policy_scan_refuses_malformed_or_private_data() {
+    let dir = Path::new(FIXTURES).join("hot-update-policy");
+    let path = dir.join("cases.json");
+    let text = fs::read_to_string(&path).unwrap();
+    let duplicate = text.replacen(
+        r#""latest": "0.2.10""#,
+        r#""lat\u0065st": "0.2.8", "latest": "0.2.10""#,
+        1,
+    );
+    for invalid in [
+        duplicate.as_str(),
+        text.trim_end().strip_suffix('}').unwrap(),
+    ] {
+        let bad = scan_text(&path, invalid);
+        assert!(
+            bad.iter().any(|finding| finding.contains("strict JSON")),
+            "{bad:?}"
+        );
+    }
+
+    let mut matrix = crate::strict_json::parse(text.as_bytes()).unwrap();
+    matrix["offers"]["pulled"]["release"]["pulled"][0]["syntheticExtra"] = json!(true);
+    let bad = scan_text(&path, &matrix.to_string());
+    assert!(
+        bad.iter()
+            .any(|finding| finding.contains("unrecognized policy offer")),
+        "{bad:?}"
+    );
+
+    let encoded = text.replacen("syn-patch-no-default", r"syn-\u0073k-example", 1);
+    let bad = scan_text(&path, &encoded);
+    assert!(
+        bad.iter()
+            .any(|finding| finding.contains("private-looking")),
+        "{bad:?}"
+    );
+
+    let source = concat!("# planted ", "gh", "p_example\n");
+    let bad = scan_text(&dir.join("test_cases.py"), source);
+    assert!(
+        bad.iter().any(|finding| finding == concat!("gh", "p_")),
+        "{bad:?}"
+    );
 }
 
 #[test]

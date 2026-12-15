@@ -9,7 +9,7 @@ use super::ROOT;
 const HEADER: [&str; 5] = ["Name", "Kind", "Driver", "Roles", "Writes as"];
 const KINDS: [&str; 3] = ["harness", "host", "bot"];
 const ROLES: [&str; 4] = ["orchestrator", "builder", "reviewer", "helper"];
-const CASES: [&str; 7] = [
+const CASES: [&str; 10] = [
     "mixed",
     "namespaced",
     "long-model",
@@ -17,6 +17,9 @@ const CASES: [&str; 7] = [
     "other-user",
     "starting",
     "no-roster",
+    "full",
+    "all-full",
+    "full-then-failed",
 ];
 const CODES: [&str; 16] = [
     "heading-form",
@@ -419,7 +422,14 @@ fn note_model(name: &str) -> String {
     format!("{shown} default effort")
 }
 
-fn pick(entries: &[Entry], repository: &str, ticket: u64, role: &str, choice: &Value) -> Value {
+fn pick(
+    entries: &[Entry],
+    repository: &str,
+    ticket: u64,
+    role: &str,
+    choice: &Value,
+    full: &BTreeSet<String>,
+) -> Value {
     let base = json!({"ticket": ticket, "role": role, "choice": choice});
     let with = |mut v: Value, extra: Value| {
         for (k, x) in extra.as_object().unwrap() {
@@ -440,11 +450,16 @@ fn pick(entries: &[Entry], repository: &str, ticket: u64, role: &str, choice: &V
         );
         return with(base, json!({"pick": null, "waits": "driver", "look": look}));
     }
-    let found = entries
+    let candidates: Vec<&Entry> = entries
         .iter()
-        .find(|e| e.roles.iter().any(|r| r == role) && (e.kind != "harness" || e.name == harness));
-    let Some(e) = found else {
+        .filter(|e| e.roles.iter().any(|r| r == role) && (e.kind != "harness" || e.name == harness))
+        .collect();
+    if candidates.is_empty() {
         let look = format!("roster: no entry may take the {role} role with {harness}");
+        return with(base, json!({"pick": null, "waits": "roster", "look": look}));
+    }
+    let Some(e) = candidates.into_iter().find(|e| !full.contains(&e.name)) else {
+        let look = format!("roster: every entry for the {role} role is full; the start waits");
         return with(base, json!({"pick": null, "waits": "roster", "look": look}));
     };
     let picked = json!({
@@ -464,6 +479,32 @@ fn pick(entries: &[Entry], repository: &str, ticket: u64, role: &str, choice: &V
         },
     });
     with(base, json!({"pick": picked, "waits": null, "look": null}))
+}
+
+fn full_names(case: &str, p: &Value, entries: &[Entry]) -> BTreeSet<String> {
+    let Some(full) = p.get("full") else {
+        return BTreeSet::new();
+    };
+    let at = format!("{case}: ticket {} full", p["ticket"]);
+    let names: Vec<&str> = full
+        .as_array()
+        .unwrap_or_else(|| panic!("{at} is a list: {full}"))
+        .iter()
+        .map(|n| {
+            n.as_str()
+                .unwrap_or_else(|| panic!("{at} holds names: {n}"))
+        })
+        .collect();
+    let set: BTreeSet<String> = names.iter().map(|n| n.to_string()).collect();
+    assert!(!names.is_empty(), "{at} is empty: leave it out");
+    assert_eq!(set.len(), names.len(), "{at} names an entry twice");
+    for name in &set {
+        assert!(
+            entries.iter().any(|e| &e.name == name),
+            "{at} names no entry: {name}"
+        );
+    }
+    set
 }
 
 #[test]
@@ -491,14 +532,19 @@ fn every_case_reads_and_picks_as_its_fixture_says() {
         let picks = want["picks"].as_array().unwrap();
         assert!(!picks.is_empty(), "{case}: no picks");
         for p in picks {
+            let full = full_names(case, p, &entries);
             let mut got = pick(
                 &entries,
                 repository,
                 p["ticket"].as_u64().unwrap(),
                 p["role"].as_str().unwrap(),
                 &p["choice"],
+                &full,
             );
             got["start"] = p["start"].clone();
+            if p.get("full").is_some() {
+                got["full"] = p["full"].clone();
+            }
             if &got != p {
                 let keys = ["pick", "waits", "look"];
                 let diff: Vec<String> = keys

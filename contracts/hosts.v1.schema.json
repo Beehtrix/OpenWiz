@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/openwizdev/OpenWiz/blob/main/contracts/hosts.v1.schema.json",
+  "title": "openwiz.hosts.v1",
+  "description": "The hosts contract (spec #3426, ticket #3427): the busy snapshot .openwiz/hosts.v1.json, and the fixture cases under contracts/fixtures/hosts/. contracts/hosts.v1.md has the rules this schema can't express: an override names only turned-on drivers; a snapshot names each driver once, has at most one overflow, and is full exactly when running reaches max_agents.",
+  "oneOf": [
+    {"$ref": "#/$defs/snapshot"},
+    {"$ref": "#/$defs/case"},
+    {"$ref": "#/$defs/snapshot_case"}
+  ],
+  "$defs": {
+    "host": {
+      "description": "A driver's name, as records v1 section 6 names a host.",
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "home_role": {"enum": ["orchestrator", "builder", "reviewer"]},
+    "utc": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "max_agents": {"type": ["integer", "null"], "minimum": 1},
+    "settings": {
+      "description": "The settings file's hosts and drivers sections, with the settings contract's field names.",
+      "type": "object",
+      "required": ["hosts", "drivers"],
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {
+          "type": "object",
+          "required": ["home", "overflow", "max_agents", "projects"],
+          "additionalProperties": false,
+          "properties": {
+            "home": {
+              "type": "object",
+              "required": ["orchestrator", "builder", "reviewer"],
+              "additionalProperties": false,
+              "properties": {"orchestrator": {"$ref": "#/$defs/host"}, "builder": {"$ref": "#/$defs/host"}, "reviewer": {"$ref": "#/$defs/host"}}
+            },
+            "overflow": {
+              "type": ["object", "null"],
+              "required": ["serves", "host"],
+              "additionalProperties": false,
+              "properties": {"serves": {"const": "builder"}, "host": {"$ref": "#/$defs/host"}}
+            },
+            "max_agents": {"$ref": "#/$defs/max_agents"},
+            "projects": {
+              "type": "object",
+              "propertyNames": {"type": "string", "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}/[A-Za-z0-9._-]{1,100}$"},
+              "additionalProperties": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"$ref": "#/$defs/host"}}
+            }
+          }
+        },
+        "drivers": {
+          "type": "object",
+          "required": ["local"],
+          "propertyNames": {"$ref": "#/$defs/host"},
+          "additionalProperties": {"type": "boolean"}
+        }
+      }
+    },
+    "entry": {
+      "description": "One host of a start's ordered list: its driver, the max_agents that applies to it (a home host only) and the cap variable passed for the start.",
+      "type": "object",
+      "required": ["driver", "max_agents", "env"],
+      "additionalProperties": false,
+      "properties": {
+        "driver": {"$ref": "#/$defs/host"},
+        "max_agents": {"$ref": "#/$defs/max_agents"},
+        "env": {"type": "object", "propertyNames": {"pattern": "^OPENWIZ_[A-Z0-9_]+_MAX$"}, "additionalProperties": {"type": "string", "pattern": "^[1-9][0-9]*$"}}
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["schema", "rule", "about", "role", "project", "settings", "host_md", "roster_drivers", "caps", "running", "answers_full", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "openwiz.hosts.v1.case"},
+        "rule": {"type": "string", "pattern": "^[a-z_]+$"},
+        "about": {"type": "string", "minLength": 1},
+        "role": {"enum": ["orchestrator", "builder", "small_builder", "fixer", "reviewer"]},
+        "project": {"type": "string", "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}/[A-Za-z0-9._-]{1,100}$"},
+        "settings": {"description": "null when the home has no settings file.", "if": {"type": "null"}, "else": {"$ref": "#/$defs/settings"}},
+        "host_md": {"type": ["string", "null"]},
+        "roster_drivers": {"type": ["array", "null"], "minItems": 1, "items": {"$ref": "#/$defs/host"}},
+        "caps": {"type": "object", "propertyNames": {"$ref": "#/$defs/host"}, "additionalProperties": {"type": "string", "pattern": "^OPENWIZ_[A-Z0-9_]+_MAX$"}},
+        "running": {"type": "object", "propertyNames": {"$ref": "#/$defs/host"}, "additionalProperties": {"type": "integer", "minimum": 0}},
+        "answers_full": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/host"}},
+        "expect": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["hosts", "start", "warning"],
+              "additionalProperties": false,
+              "properties": {
+                "hosts": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/$defs/entry"}},
+                "start": {"description": "The driver that takes the start, or wait when every host is full.", "$ref": "#/$defs/host"},
+                "warning": {"type": ["string", "null"]}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["refused"],
+              "additionalProperties": false,
+              "properties": {"refused": {"type": "string", "pattern": "^no turned-on driver for the [a-z_]+ role: turn one on in Settings, or tell Wiz$"}}
+            }
+          ]
+        }
+      }
+    },
+    "snapshot": {
+      "description": "The busy snapshot, .openwiz/hosts.v1.json in the home checkout.",
+      "type": "object",
+      "required": ["schema", "read_at", "hosts"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "openwiz.hosts.v1"},
+        "read_at": {"$ref": "#/$defs/utc"},
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["driver", "home_for", "overflow", "running", "max_agents", "full"],
+            "additionalProperties": false,
+            "properties": {
+              "driver": {"$ref": "#/$defs/host"},
+              "home_for": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/home_role"}},
+              "overflow": {"type": "boolean"},
+              "running": {"type": "integer", "minimum": 0},
+              "max_agents": {"$ref": "#/$defs/max_agents"},
+              "full": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "snapshot_case": {
+      "type": "object",
+      "required": ["schema", "rule", "about", "tick_minutes", "now", "file", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "openwiz.hosts.v1.snapshot-case"},
+        "rule": {"type": "string", "pattern": "^[a-z_]+$"},
+        "about": {"type": "string", "minLength": 1},
+        "tick_minutes": {"type": "integer", "minimum": 1},
+        "now": {"$ref": "#/$defs/utc"},
+        "file": {"description": "The file as read: null when missing, a string when its text is shown as it is, else the snapshot object.", "type": ["object", "string", "null"]},
+        "expect": {"type": "object", "required": ["available"], "additionalProperties": false, "properties": {"available": {"type": "boolean"}}}
+      }
+    }
+  }
+}

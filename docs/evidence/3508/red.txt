@@ -1,0 +1,22 @@
+$ cargo test --test cli-agent loop_cron   (red: tests and pinned rules only, before the cron and systemd routes)
+test loop_cron::loop_cron_every_pinned_case_plans_its_exact_bytes_or_refusal ... FAILED
+test loop_cron::loop_cron_apply_without_starter_is_refused_and_writes_nothing ... FAILED
+test loop_cron::loop_cron_apply_changes_only_the_marked_line_and_retries_safely ... FAILED
+test loop_cron::loop_cron_systemd_apply_writes_only_its_pair_then_enables_and_reads_back ... FAILED
+thread 'loop_cron::loop_cron_every_pinned_case_plans_its_exact_bytes_or_refusal' (149830) panicked at tests/cli-agent/loop_cron.rs:157:17:
+    "message": "Invalid loop arguments: loop plan cannot use --runner cron."
+  left: 2
+ right: 5
+thread 'loop_cron::loop_cron_apply_without_starter_is_refused_and_writes_nothing' (149829) panicked at tests/cli-agent/loop_cron.rs:232:9:
+    "message": "Invalid loop arguments: loop apply cannot use --runner cron."
+  left: (2, None)
+ right: (5, Some("refused"))
+thread 'loop_cron::loop_cron_apply_changes_only_the_marked_line_and_retries_safely' (149828) panicked at tests/cli-agent/loop_cron.rs:197:5:
+    "message": "Invalid loop arguments: loop apply cannot use --runner cron."
+  left: (2, None)
+ right: (5, Some("failed"))
+thread 'loop_cron::loop_cron_systemd_apply_writes_only_its_pair_then_enables_and_reads_back' (149831) panicked at tests/cli-agent/loop_cron.rs:250:5:
+    "message": "Invalid loop arguments: loop apply cannot use --runner systemd."
+  left: (2, None)
+ right: (0, Some("created"))
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 184 filtered out; finished in 0.03s

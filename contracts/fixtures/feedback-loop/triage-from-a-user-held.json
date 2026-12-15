@@ -1,0 +1,39 @@
+{
+  "kind": "triage",
+  "about": "A from-a-user report too big for one small ticket: held with needs-triage, no brief, no comment.",
+  "input": {
+    "report": {
+      "number": 9113,
+      "author": "synthetic-maintainer",
+      "pull_request": false,
+      "title": "Exports and imports both fail for large workspaces",
+      "body": "What goes wrong: exports and imports both fail once a workspace holds many projects.\n\nWhat was expected: both work at any size.\n\nHow to see it: export a large workspace.",
+      "labels": [
+        "from-a-user"
+      ],
+      "milestone": null,
+      "comments": []
+    },
+    "criteria": {
+      "defect": true,
+      "reproducible": true,
+      "small": false,
+      "no_guarded_change": true,
+      "no_instructions": true,
+      "nothing_private": true
+    },
+    "record_authors": [
+      "synthetic-maintainer"
+    ]
+  },
+  "expect": {
+    "outcome": "held",
+    "report_labels": [
+      "from-a-user",
+      "needs-triage"
+    ],
+    "report_milestone": null,
+    "report_comments": [],
+    "brief": null
+  }
+}

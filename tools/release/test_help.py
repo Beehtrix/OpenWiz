@@ -15,6 +15,7 @@ HELP = [
     ('tools/install/cloudroom/cloudroom.py', ['--help'], 'stdout', 0, "OpenWiz setup's CloudRoom step: install,"),
     ('tools/install/install', ['--help'], 'stdout', 0, "OpenWiz's install entry (#1109): the"),
     ('tools/install/install.py', ['--help'], 'stdout', 0, 'Verified, offline package installation. Python'),
+    ('tools/install/proof/proof.py', ['--help'], 'stdout', 0, 'Read back your own fleet merges from GitHub'),
     ('tools/install/pull.py', ['--help'], 'stdout', 0, 'Fixed published-release transport. No source'),
     ('tools/install/setup/github_login.py', ['--help'], 'stdout', 0, 'OpenWiz setup: GitHub browser sign-in'),
     ('tools/install/setup/setup.py', ['--help'], 'stdout', 0, 'OpenWiz setup: prepare one project'),
@@ -68,6 +69,26 @@ class Help(unittest.TestCase):
                 run = subprocess.run([sys.executable, '-I', '-c', loader, str(ROOT / path)], cwd=ROOT,
                                      capture_output=True, text=True, timeout=30)
                 self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+
+    def test_release_top_level_help_lists_all_three_subcommands(self):
+        env = dict(os.environ, COLUMNS='200')
+        for flag in ('--help', '-h'):
+            with self.subTest(flag=flag):
+                run = subprocess.run([sys.executable, '-I', str(ROOT / 'tools/release/release'), flag],
+                                     cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+                for token in ('{check,candidate,publish}', 'check', 'candidate', 'publish'):
+                    self.assertIn(token, run.stdout)
+        for sub, words in (
+            ('check', 'usage: release check'),
+            ('candidate', 'Prepare, evaluate and publish one'),
+            ('publish', 'Publish an exact checked export,'),
+        ):
+            with self.subTest(sub=sub):
+                run = subprocess.run([sys.executable, '-I', str(ROOT / 'tools/release/release'), sub, '--help'],
+                                     cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+                self.assertIn(words, ' '.join(run.stdout.split()))
 
 
 if __name__ == '__main__':

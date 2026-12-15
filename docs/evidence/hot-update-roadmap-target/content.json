@@ -1,0 +1,30 @@
+{
+  "fixture": "synthetic-public-roadmap-v1",
+  "heading": "Roadmap",
+  "description": "From public GitHub records.",
+  "section_order": ["Now", "Most wanted", "Next"],
+  "now_caption": "Specs in progress",
+  "vote_action": "+1 on GitHub",
+  "empty_label": "None right now.",
+  "missing_label": "Unavailable",
+  "populated": {
+    "now": [
+      {"title": "Run agents on more hosts", "url": "https://github.com/synthetic-wiz/roadmap-fixture/issues/101"},
+      {"title": "Recover interrupted work", "url": "https://github.com/synthetic-wiz/roadmap-fixture/issues/102"}
+    ],
+    "most_wanted": [
+      {"title": "Pause a fleet from the board", "votes": 12, "url": "https://github.com/synthetic-wiz/roadmap-fixture/issues/201"},
+      {"title": "Show who is reviewing a pull request", "votes": 4, "url": "https://github.com/synthetic-wiz/roadmap-fixture/issues/202"}
+    ],
+    "next": [
+      {"title": "Share reusable project setups"}
+    ]
+  },
+  "variants": {
+    "empty": {"now": [], "most_wanted": [], "next": []},
+    "zero_vote": {"section": "most_wanted", "record": 1, "votes": 0},
+    "long_title": {"section": "most_wanted", "record": 1, "title": "Show who is reviewing a pull request and what each reviewer is waiting for"},
+    "sparse": {"keep": {"now": [0], "most_wanted": [], "next": []}},
+    "missing_data": {"section": "most_wanted", "record": 1, "votes": null, "url": null}
+  }
+}

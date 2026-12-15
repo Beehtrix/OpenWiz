@@ -1,0 +1,11 @@
+{
+  "schema": "openwiz.persona.v1",
+  "id": "gen-z-intern",
+  "light": {"background": "#FBF7FF", "surface": "#FFFFFF", "text": "#1F1433", "muted": "#5B4B78", "accent": "#7C3AED", "border": "#D9CCF2"},
+  "dark": {"background": "#140F1F", "surface": "#1E1730", "text": "#F6F1FF", "muted": "#B7A8D6", "accent": "#C4A1FF", "border": "#3D3159"},
+  "sounds": {
+    "needs_you": {"waveform": "triangle", "frequency_hz": 880, "duration_ms": 90, "gain": 0.05},
+    "status": {"waveform": "sine", "frequency_hz": 660, "duration_ms": 60, "gain": 0.03}
+  },
+  "room": {"palette": ["#140F1F", "#C4A1FF", "#5EEAD4"], "lighting": "neon desk glow with a soft purple haze", "mood": ["playful", "upbeat"]}
+}

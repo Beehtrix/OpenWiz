@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-import importlib.machinery, importlib.util, json, os, secrets, shutil, signal, subprocess, sys, tempfile, time, unittest
+import json, os, secrets, shutil, signal, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import module
+sys.path.pop(0)
 ROOT, DRIVER = os.path.join(HERE, '..', '..'), os.path.join(HERE, 'driver')
 KIT = os.path.join(ROOT, 'kernel', 'driver-kit', 'kit.py')
 KEY = 'synthetic-capy-' + 'Kit0Value' * 2
@@ -12,12 +15,6 @@ PROMPT = 'Build the ticket: example/site#7, with the build-ticket skill.'
 WOKEN = 'You were woken: read the ticket again and carry on.'
 NO_EFFORT = "this host can't set effort: remove the effort for this harness in your Models table or Roster to run it at the host's default"
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
-
-def module(path, name):
-    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, path))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
 
 fake = module(os.path.join(HERE, 'fixtures', 'fake_capy.py'), 'fake_capy')
 

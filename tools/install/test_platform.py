@@ -111,6 +111,8 @@ class Platforms(unittest.TestCase):
         self.assertIn('Windows through WSL', platforms)
         self.assertIn('**Unsupported.**', platforms)
         self.assertIn('Native Windows', platforms)
+        self.assertIn('OpenWiz 0.1.3', platforms)
+        self.assertNotIn('OpenWiz 0.2.0', platforms)
 
 
 if __name__ == '__main__':

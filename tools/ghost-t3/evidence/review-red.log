@@ -1,0 +1,39 @@
+Synthetic Chrome regression proof on reviewed head 8b7d3ad.
+python3 -I tools/ghost-t3/test_sidecar.py ExtensionTests.test_extension_does_not_register_before_site_authorization ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization BrowserTests.test_reload_starts_an_independent_stream BrowserTests.test_concurrent_tabs_start_independent_streams BrowserTests.test_multiline_prefix_and_acceptance BrowserTests.test_latest_completion_survives_held_typed_over_feedback
+Exit 1. Assertion summaries (second-tab case rerun after waiting for the composer):
+FAIL: test_extension_does_not_register_before_site_authorization (__main__.ExtensionTests.test_extension_does_not_register_before_site_authorization)
+AssertionError: Lists differ: [{'matches': ['http://*/*', 'https://*/*'][62 chars]le'}] != []
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=False, variant=0, route='complete')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=False, variant=0, route='feedback')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=1, route='complete')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=1, route='feedback')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=2, route='complete')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=2, route='feedback')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=3, route='complete')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=3, route='feedback')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=4, route='complete')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization) (authorized=True, variant=4, route='feedback')
+AssertionError: 200 != 403
+FAIL: test_relay_refuses_other_origins_frames_and_missing_authorization (__main__.ExtensionTests.test_relay_refuses_other_origins_frames_and_missing_authorization)
+AssertionError: Tuples differ: ([{'prefix': 'J1', 'surface': 't3-code', 's[681 chars]n'}]) != ([], [])
+FAIL: test_reload_starts_an_independent_stream (__main__.BrowserTests.test_reload_starts_an_independent_stream)
+AssertionError: None != ' all recs'
+FAIL: test_concurrent_tabs_start_independent_streams (__main__.BrowserTests.test_concurrent_tabs_start_independent_streams)
+AssertionError: None != ' all recs'
+FAIL: test_multiline_prefix_and_acceptance (__main__.BrowserTests.test_multiline_prefix_and_acceptance) (markup='<p>J1</p><p>dem</p>')
+AssertionError: 'J1demo' != 'J1\ndemo'
+FAIL: test_multiline_prefix_and_acceptance (__main__.BrowserTests.test_multiline_prefix_and_acceptance) (markup='<div>J1</div><div>dem</div>')
+AssertionError: 'J1demo' != 'J1\ndemo'
+FAIL: test_multiline_prefix_and_acceptance (__main__.BrowserTests.test_multiline_prefix_and_acceptance) (markup='<p>J1<br><em>dem</em></p>')
+AssertionError: 'J1demo' != 'J1\ndemo'
+FAIL: test_latest_completion_survives_held_typed_over_feedback (__main__.BrowserTests.test_latest_completion_survives_held_typed_over_feedback)
+AssertionError: Lists differ: ['J1', 'J1xy'] != ['J1', 'J1x', 'J1xy']

@@ -1,0 +1,314 @@
+$ python3 -I adapters/warp-oz/test_driver.py   # R4 and R8 proofs before the fix (env -u OPENWIZ_GITHUB_APP_KEY)
+# Run ids are the fake host's random UUIDs. Lines over 400 characters are cut. Synthetic credential-shaped values and the fake host test key are replaced by placeholders.
+.FFFFFFFFFF.FF.FFFF...FFFFF.....
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CLAUDE_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_ENVIRONMENT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CODEX_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CLAUDE_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_ENVIRONMENT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CODEX_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CLAUDE_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CLAUDE_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_ENVIRONMENT')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_ENVIRONMENT looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start) (value='<synthetic credential shape>', variable='OPENWIZ_WARP_CODEX_LOGIN')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 347, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual((code, out.get('error')), (1, variable + ' looks like a credential'))
+AssertionError: Tuples differ: (0, None) != (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+First differing element 0:
+0
+1
+
+- (0, None)
++ (1, 'OPENWIZ_WARP_CODEX_LOGIN looks like a credential')
+
+======================================================================
+FAIL: test_a_credential_shaped_login_name_or_environment_is_refused_before_start (__main__.Driver.test_a_credential_shaped_login_name_or_environment_is_refused_before_start)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 349, in test_a_credential_shaped_login_name_or_environment_is_refused_before_start
+    self.assertEqual(self.calls(), [])
+AssertionError: Lists differ: [{'method': 'POST', 'path': '/api/v1/agent[3001 chars]a5'}] != []
+
+First list contains 9 additional elements.
+First extra element 0:
+{'method': 'POST', 'path': '/api/v1/agent/runs', 'body': {'prompt': 'Build the ticket: example/site#7, with the build-ticket skill.', 'config': {'harness': {'type': 'claude'}, 'harness_auth_secrets': {'claude_auth_secret_name': '<synthetic credential shape>'}}}, 'authorization': '<the fake host test key header>'}
+
++ []
+- [{'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'environment_id': '<synthetic credential shape>',
+-                       'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': 'SYN_CLAUDE_LOGIN'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'codex'},
+-                       'harness_auth_secrets': {'codex_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'environment_id': '<synthetic credential shape>',
+-                       'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': 'SYN_CLAUDE_LOGIN'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'codex'},
+-                       'harness_auth_secrets': {'codex_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'environment_id': '<synthetic credential shape>',
+-                       'harness': {'type': 'claude'},
+-                       'harness_auth_secrets': {'claude_auth_secret_name': 'SYN_CLAUDE_LOGIN'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'},
+-  {'authorization': '<the fake host test key header>',
+-   'body': {'config': {'harness': {'type': 'codex'},
+-                       'harness_auth_secrets': {'codex_auth_secret_name': '<synthetic credential shape>'}},
+-            'prompt': 'Build the ticket: example/site#7, with the build-ticket '
+-                      'skill.'},
+-   'method': 'POST',
+-   'path': '/api/v1/agent/runs'}]
+
+======================================================================
+FAIL: test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again (__main__.Driver.test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again) (answer={'status': 200, 'body': {'run_id': '<synthetic credential shape>', 'state': 'QUEUED'}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 166, in test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again
+    self.reconcile(out)
+  File "adapters/warp-oz/test_driver.py", line 69, in reconcile
+    self.assertRegex(out['next'], r'remove unknown-start-[0-9a-f]{16} from ')
+AssertionError: Regex didn't match: 'remove unknown-start-[0-9a-f]{16} from ' not found in 'look in Warp for a new run on this ticket and cancel it there (or keep it and track it by hand), then start again: retrying now can start a second run'
+
+======================================================================
+FAIL: test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again (__main__.Driver.test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again) (answer={'status': 200, 'body': {'state': 'QUEUED'}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 166, in test_a_host_refusal_is_an_error_and_a_failed_stop_is_tried_again
+    self.reconcile(out)
+  File "adapters/warp-oz/test_driver.py", line 69, in reconcile
+    self.assertRegex(out['next'], r'remove unknown-start-[0-9a-f]{16} from ')
+AssertionError: Regex didn't match: 'remove unknown-start-[0-9a-f]{16} from ' not found in 'look in Warp for a new run on this ticket and cancel it there (or keep it and track it by hand), then start again: retrying now can start a second run'
+
+======================================================================
+FAIL: test_a_run_saved_but_not_cancelled_says_so (__main__.Driver.test_a_run_saved_but_not_cancelled_says_so) (extra={'POST cancel': {'status': 200, 'body': None}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 255, in test_a_run_saved_but_not_cancelled_says_so
+    self.assertEqual(len(self.calls()), before, 'a start after an uncancelled run reached Warp')
+AssertionError: 4 != 2 : a start after an uncancelled run reached Warp
+
+======================================================================
+FAIL: test_a_run_saved_but_not_cancelled_says_so (__main__.Driver.test_a_run_saved_but_not_cancelled_says_so) (extra={'POST cancel': {'status': 200, 'body': '33333333-3333-3333-3333-333333333333'}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 255, in test_a_run_saved_but_not_cancelled_says_so
+    self.assertEqual(len(self.calls()), before, 'a start after an uncancelled run reached Warp')
+AssertionError: 8 != 6 : a start after an uncancelled run reached Warp
+
+======================================================================
+FAIL: test_a_run_saved_but_not_cancelled_says_so (__main__.Driver.test_a_run_saved_but_not_cancelled_says_so) (extra={'POST cancel': {'status': 400, 'body': {'error': 'bad request'}}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 255, in test_a_run_saved_but_not_cancelled_says_so
+    self.assertEqual(len(self.calls()), before, 'a start after an uncancelled run reached Warp')
+AssertionError: 12 != 10 : a start after an uncancelled run reached Warp
+
+======================================================================
+FAIL: test_a_run_saved_but_not_cancelled_says_so (__main__.Driver.test_a_run_saved_but_not_cancelled_says_so) (extra={'POST cancel': {'status': 404, 'body': {'type': 'https://example.invalid/errors', 'title': 'Not Found', 'status': 404, 'error': 'run not found'}}, 'GET run': {'status': 404, 'body': {'type': 'https://example.invalid/errors', 'title': 'Not Found', 'status': 404, 'error': 'run not fo
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 255, in test_a_run_saved_but_not_cancelled_says_so
+    self.assertEqual(len(self.calls()), before, 'a start after an uncancelled run reached Warp')
+AssertionError: 18 != 15 : a start after an uncancelled run reached Warp
+
+======================================================================
+FAIL: test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not (__main__.Driver.test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not) (fault={'drop': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 267, in test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not
+    self.assertEqual(len(self.calls()), before + 1, 'a retried start reached Warp again')
+AssertionError: 3 != 1 : a retried start reached Warp again
+
+======================================================================
+FAIL: test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not (__main__.Driver.test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not) (fault={'status': 503, 'body': {}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 267, in test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not
+    self.assertEqual(len(self.calls()), before + 1, 'a retried start reached Warp again')
+AssertionError: 6 != 4 : a retried start reached Warp again
+
+======================================================================
+FAIL: test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not (__main__.Driver.test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not) (fault={'status': 408, 'body': {}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 267, in test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not
+    self.assertEqual(len(self.calls()), before + 1, 'a retried start reached Warp again')
+AssertionError: 9 != 7 : a retried start reached Warp again
+
+======================================================================
+FAIL: test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not (__main__.Driver.test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not) (fault={'status': 200, 'body': {'state': 'QUEUED'}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 267, in test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not
+    self.assertEqual(len(self.calls()), before + 1, 'a retried start reached Warp again')
+AssertionError: 12 != 10 : a retried start reached Warp again
+
+======================================================================
+FAIL: test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not (__main__.Driver.test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/warp-oz/test_driver.py", line 272, in test_an_uncertain_create_blocks_that_tickets_starts_until_reconciled_and_a_refusal_does_not
+    self.assertEqual(len(json.load(f)['comments']), 1, 'the dropped create never ran on the fake host')
+AssertionError: 3 != 1 : the dropped create never ran on the fake host
+
+----------------------------------------------------------------------
+Ran 15 tests in 16.180s
+
+FAILED (failures=21)

@@ -1,13 +1,37 @@
 #!/usr/bin/env python3
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
+import re
 import subprocess
 import sys
+import time
 import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import model
+
+
+def _available_cpus():
+    detected = os.cpu_count() or 1
+    try:
+        quota, period = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
+        if quota != 'max' and int(period) > 0:
+            detected = min(detected, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return detected
+
+
+def _worker_count(task_count, cap=4):
+    raw = os.environ.get('OPENWIZ_TEST_WORKERS')
+    if raw:
+        try:
+            return max(1, min(int(raw), task_count))
+        except ValueError:
+            pass
+    return max(1, min(_available_cpus(), cap, task_count))
 
 
 def run(*args):
@@ -41,9 +65,11 @@ class BrokenVariants(unittest.TestCase):
     def test_each_variant_breaks_the_rule_it_drops(self):
         self.assertEqual(sorted(rule for rule, _ in model.VARIANTS.values()), sorted(model.RULES))
         self.assertEqual(set(BREAKS), set(model.VARIANTS))
-        for variant, (rule, _) in model.VARIANTS.items():
+        variants = list(model.VARIANTS.items())
+        with ThreadPoolExecutor(max_workers=_worker_count(len(variants))) as pool:
+            results = list(pool.map(lambda item: run('--variant', item[0]), variants))
+        for (variant, (rule, _)), (code, out, err) in zip(variants, results):
             with self.subTest(variant=variant):
-                code, out, err = run('--variant', variant)
                 self.assertEqual((code, err), (1, ''), out)
                 self.assertIn(rule, BREAKS[variant])
                 self.assertEqual(broken(out), BREAKS[variant], out)
@@ -124,5 +150,82 @@ class NotVacuous(unittest.TestCase):
         self.assertNotIn('lapsed beside a newer holder', seen)
 
 
+def _iter_tests(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from _iter_tests(item)
+        else:
+            yield item
+
+
+def _run_parallel(heavy=(), verbosity=2):
+    if len(sys.argv) > 1 or os.environ.get('OPENWIZ_TEST_SERIAL') == '1':
+        unittest.main(verbosity=verbosity)
+        return
+    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules['__main__'])
+    tests = list(_iter_tests(suite))
+    workers = _worker_count(len(tests))
+    if workers <= 1 or len(tests) <= 1:
+        unittest.main(verbosity=verbosity)
+        return
+    rank = {name: i for i, name in enumerate(heavy)}
+    ordered = sorted(
+        tests,
+        key=lambda t: (rank.get(t._testMethodName, len(rank)), f'{type(t).__name__}.{t._testMethodName}'),
+    )
+    script = os.path.abspath(__file__)
+    child_env = dict(os.environ, OPENWIZ_TEST_SERIAL='1')
+    ran_re = re.compile(r'^Ran (\d+) tests? in ', re.M)
+
+    def run_one(test_name):
+        proc = subprocess.run([sys.executable, '-I', script, test_name],
+                              env=child_env, capture_output=True, text=True)
+        out = (proc.stdout or '') + (proc.stderr or '')
+        m = ran_re.search(out)
+        count = int(m.group(1)) if m else 0
+        return test_name, proc.returncode, count, out
+
+    started = time.monotonic()
+    total_ran = 0
+    failed = []
+    names = [f'{type(t).__name__}.{t._testMethodName}' for t in ordered]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = [pool.submit(run_one, name) for name in names]
+        for fut in as_completed(futs):
+            name, code, count, out = fut.result()
+            total_ran += count
+            ok = code == 0 and count == 1
+            if not ok:
+                failed.append((name, code, count, out))
+            if verbosity >= 2:
+                sys.stderr.write(f'{name} ... {"ok" if ok else "FAIL"}\n')
+            else:
+                sys.stderr.write('.' if ok else 'F')
+            sys.stderr.flush()
+    if verbosity < 2:
+        sys.stderr.write('\n')
+    for name, code, count, out in failed:
+        sys.stderr.write('=' * 70 + f'\nFAIL: {name} (exit={code}, ran={count})\n' + '-' * 70 + f'\n{out}\n')
+    elapsed = time.monotonic() - started
+    sys.stderr.write('-' * 70 + f'\nRan {total_ran} tests in {elapsed:.3f}s\n\n')
+    if not failed and total_ran == len(names):
+        sys.stderr.write('OK\n')
+        sys.stderr.flush()
+        return
+    sys.stderr.write(f'FAILED (failures={len(failed)}, ran={total_ran}, expected={len(names)})\n')
+    sys.stderr.flush()
+    sys.exit(1)
+
+
 if __name__ == '__main__':
-    unittest.main(verbosity=2)
+    _run_parallel(
+        heavy=(
+            'test_the_fixed_write_order_holds_every_rule',
+            'test_a_release_lost_under_a_failed_readback_breaks_p3',
+            'test_each_variant_breaks_the_rule_it_drops',
+            'test_the_lost_release_needs_two_overlapping_wakes',
+            'test_the_fixed_order_without_its_edit_readback_breaks_again',
+            'test_the_pinned_writers_read_then_write_order_loses_the_fence',
+        ),
+        verbosity=2,
+    )

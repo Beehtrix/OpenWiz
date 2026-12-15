@@ -1,0 +1,19 @@
+$ cargo test -p openwiz-tests --test cli-agent loop_fire   (red: loop fire not routed; line 77 is the test asserting a fire report on stdout)
+test loop_fire::a_missing_or_changed_binding_refuses_and_a_retry_keeps_the_log ... FAILED
+test loop_fire::a_quiet_check_starts_no_agent_and_appends_a_quiet_line ... FAILED
+test loop_fire::a_harness_starter_gets_the_prompt_on_stdin_and_only_granted_names ... FAILED
+test loop_fire::a_failed_starter_records_no_ok_line ... FAILED
+test loop_fire::a_repeated_harness_row_is_refused_before_the_check_runs ... FAILED
+test loop_fire::refusals_and_failures_start_nothing_and_record_no_success ... FAILED
+test loop_fire::no_check_starts_one_agent ... FAILED
+test loop_fire::output_starts_one_t3_agent_with_the_output_as_data ... FAILED
+thread 'loop_fire::a_missing_or_changed_binding_refuses_and_a_retry_keeps_the_log' (23308) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::a_quiet_check_starts_no_agent_and_appends_a_quiet_line' (23309) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::a_harness_starter_gets_the_prompt_on_stdin_and_only_granted_names' (23307) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::a_failed_starter_records_no_ok_line' (23306) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::a_repeated_harness_row_is_refused_before_the_check_runs' (23402) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::refusals_and_failures_start_nothing_and_record_no_success' (23405) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::no_check_starts_one_agent' (23403) panicked at tests/cli-agent/loop_fire.rs:77:9:
+thread 'loop_fire::output_starts_one_t3_agent_with_the_output_as_data' (23404) panicked at tests/cli-agent/loop_fire.rs:77:9:
+test result: FAILED. 0 passed; 8 failed; 0 ignored; 0 measured; 184 filtered out; finished in 1.39s
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

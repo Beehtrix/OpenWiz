@@ -1,0 +1,482 @@
+test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box (__main__.BoatUsageTests.test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box) ... FAIL
+test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) ... 
+  test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='seconds_below_full') ... FAIL
+  test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='hours_below_full') ... FAIL
+  test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='sub_second_hours_positive') ... FAIL
+test_plan_included_fallback_and_real_zero_reading (__main__.BoatUsageTests.test_plan_included_fallback_and_real_zero_reading) ... ok
+test_plan_lane_from_limits (__main__.BoatUsageTests.test_plan_lane_from_limits) ... FAIL
+test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) ... ok
+test_signed_out_and_never_prints_identifiers_or_diagnostics (__main__.BoatUsageTests.test_signed_out_and_never_prints_identifiers_or_diagnostics) ... FAIL
+test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) ... 
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='command_fail') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='unknown_code') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_boat') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='empty_stdout') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='truncated_json') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='duplicate_keys') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='ambiguous_objects') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='non_finite') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_plan') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='negative_remaining') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='remaining_above_quota') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bool_quota') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_period_end') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='conflicting_period_end') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_plan_included_type') ... FAIL
+test_usage_check_passes (__main__.BoatUsageTests.test_usage_check_passes) ... ok
+test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) ... 
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='BOAT_ORG:org-alpha') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='BOAT_ORG:org-beta') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='FAKE_BOAT_ACTIVE_ORG:org-alpha') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='FAKE_BOAT_ACTIVE_ORG:org-beta') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (calls='personal_flag') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='wallet_alpha') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='wallet_beta') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='team_role_only') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='seat_plan') ... FAIL
+  test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='empty_team_id') ... FAIL
+
+======================================================================
+FAIL: test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box (__main__.BoatUsageTests.test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 352, in test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box
+    self.assertEqual(self.calls(calls), [['limits', '--org', 'personal', '--json']] * 3)
+AssertionError: Lists differ: [['limits', '--json'], ['limits', '--json'], ['limits', '--json']] != [['limits', '--org', 'personal', '--json'], ['limits', '[68 chars]on']]
+
+First differing element 0:
+['limits', '--json']
+['limits', '--org', 'personal', '--json']
+
+- [['limits', '--json'], ['limits', '--json'], ['limits', '--json']]
++ [['limits', '--org', 'personal', '--json'],
++  ['limits', '--org', 'personal', '--json'],
++  ['limits', '--org', 'personal', '--json']]
+
+======================================================================
+FAIL: test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='seconds_below_full')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 141, in test_near_exhaustion_never_reports_100_percent
+    self.assertEqual(lane['windows'][0]['used_percent'], pct)
+AssertionError: 100 != 99.99
+
+======================================================================
+FAIL: test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='hours_below_full')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 141, in test_near_exhaustion_never_reports_100_percent
+    self.assertEqual(lane['windows'][0]['used_percent'], pct)
+AssertionError: 100 != 99.99
+
+======================================================================
+FAIL: test_near_exhaustion_never_reports_100_percent (__main__.BoatUsageTests.test_near_exhaustion_never_reports_100_percent) (case='sub_second_hours_positive')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 140, in test_near_exhaustion_never_reports_100_percent
+    self.assertEqual(lane['left'], {'amount': left_s, 'unit': 'seconds'})
+AssertionError: {'amount': 0, 'unit': 'seconds'} != {'amount': 1, 'unit': 'seconds'}
+- {'amount': 0, 'unit': 'seconds'}
+?            ^
+
++ {'amount': 1, 'unit': 'seconds'}
+?            ^
+
+
+======================================================================
+FAIL: test_plan_lane_from_limits (__main__.BoatUsageTests.test_plan_lane_from_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 100, in test_plan_lane_from_limits
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_signed_out_and_never_prints_identifiers_or_diagnostics (__main__.BoatUsageTests.test_signed_out_and_never_prints_identifiers_or_diagnostics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 235, in test_signed_out_and_never_prints_identifiers_or_diagnostics
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='command_fail')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='unknown_code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_boat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='empty_stdout')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='truncated_json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='duplicate_keys')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='ambiguous_objects')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='non_finite')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_plan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='negative_remaining')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='remaining_above_quota')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bool_quota')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_period_end')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='conflicting_period_end')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_plan_included_type')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 292, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual(lane['lane'], 'boat:plan:personal')
+AssertionError: 'boat:plan:default' != 'boat:plan:personal'
+- boat:plan:default
+?           ^ ^ - -
++ boat:plan:personal
+?           ^ ^^^^
+
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='BOAT_ORG:org-alpha')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 159, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status']), ('boat:plan:personal', 'signed-in'))
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in') != ('boat:plan:personal', 'signed-in')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in')
+?             ^ ^ - -
+
++ ('boat:plan:personal', 'signed-in')
+?             ^ ^^^^
+
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='BOAT_ORG:org-beta')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 159, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status']), ('boat:plan:personal', 'signed-in'))
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in') != ('boat:plan:personal', 'signed-in')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in')
+?             ^ ^ - -
+
++ ('boat:plan:personal', 'signed-in')
+?             ^ ^^^^
+
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='FAKE_BOAT_ACTIVE_ORG:org-alpha')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 159, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status']), ('boat:plan:personal', 'signed-in'))
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in') != ('boat:plan:personal', 'signed-in')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in')
+?             ^ ^ - -
+
++ ('boat:plan:personal', 'signed-in')
+?             ^ ^^^^
+
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (switch='FAKE_BOAT_ACTIVE_ORG:org-beta')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 159, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status']), ('boat:plan:personal', 'signed-in'))
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in') != ('boat:plan:personal', 'signed-in')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in')
+?             ^ ^ - -
+
++ ('boat:plan:personal', 'signed-in')
+?             ^ ^^^^
+
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (calls='personal_flag')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 163, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual(self.calls(calls), [['limits', '--org', 'personal', '--json']] * 4)
+AssertionError: Lists differ: [['limits', '--json'], ['limits', '--json'], ['limits', [27 chars]on']] != [['limits', '--org', 'personal', '--json'], ['limits', '[111 chars]on']]
+
+First differing element 0:
+['limits', '--json']
+['limits', '--org', 'personal', '--json']
+
+- [['limits', '--json'],
+-  ['limits', '--json'],
+-  ['limits', '--json'],
+-  ['limits', '--json']]
++ [['limits', '--org', 'personal', '--json'],
++  ['limits', '--org', 'personal', '--json'],
++  ['limits', '--org', 'personal', '--json'],
++  ['limits', '--org', 'personal', '--json']]
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='wallet_alpha')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 179, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status'], lane.get('reason')),
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in', None) != ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in', None)
++ ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='wallet_beta')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 179, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status'], lane.get('reason')),
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in', None) != ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in', None)
++ ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='team_role_only')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 179, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status'], lane.get('reason')),
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in', None) != ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in', None)
++ ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='seat_plan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 179, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status'], lane.get('reason')),
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in', None) != ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in', None)
++ ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch (__main__.BoatUsageTests.test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch) (rejected='empty_team_id')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 179, in test_wallet_binding_rejects_org_wallets_and_ignores_active_org_switch
+    self.assertEqual((lane['lane'], lane['status'], lane.get('reason')),
+AssertionError: Tuples differ: ('boat:plan:default', 'signed-in', None) != ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+First differing element 0:
+'boat:plan:default'
+'boat:plan:personal'
+
+- ('boat:plan:default', 'signed-in', None)
++ ('boat:plan:personal', 'unavailable', 'probe-failed')
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.059s
+
+FAILED (failures=31)

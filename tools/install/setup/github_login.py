@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 import argparse
+import errno
 import fcntl
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
+import stat
 import subprocess
 import sys
 import time
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import store
 import setup
@@ -43,6 +47,7 @@ TOKEN_VARIABLES = ('GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_EN
 
 
 PENDING = 'github-login-pending.json'
+MAX_PENDING_BYTES = 4096
 
 
 def sign_in_running(pid):
@@ -71,18 +76,45 @@ def sign_in_running(pid):
     return None
 
 
-def pending(saved):
-    path = saved.dir / PENDING
+def _check_private_regular(info, reason, *, exact_mode=False):
+    mode_ok = stat.S_IMODE(info.st_mode) == 0o600 if exact_mode else (info.st_mode & 0o077 == 0)
+    store.require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and mode_ok and info.st_nlink == 1,
+                  reason)
+
+
+def _check_pending_target(path):
     try:
         info = os.lstat(path)
     except FileNotFoundError:
+        return
+    _check_private_regular(info, 'pending sign-in file is unsafe')
+
+
+def pending(saved):
+    path = saved.dir / PENDING
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
         return False
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.ENXIO, errno.EISDIR):
+            raise store.Refused('pending sign-in file is unsafe') from None
+        raise
+    try:
+        info = os.fstat(fd)
+        _check_private_regular(info, 'pending sign-in file is unsafe')
+        store.require(info.st_size <= MAX_PENDING_BYTES, 'pending sign-in file is too large')
+        with os.fdopen(os.dup(fd), 'rb') as handle:
+            raw = handle.read(MAX_PENDING_BYTES + 1)
+        store.require(len(raw) <= MAX_PENDING_BYTES, 'pending sign-in file is too large')
+    finally:
+        os.close(fd)
     within_bound = time.time() - info.st_mtime <= SIGN_IN_TIMEOUT + 60
     try:
-        record = json.loads(path.read_text(), object_pairs_hook=store.unique)
+        record = json.loads(raw.decode('utf-8'), object_pairs_hook=store.unique)
         pid = record['pid']
         store.require(set(record) == {'pid'} and (pid is None or store.positive(pid)), 'invalid pending sign-in')
-    except (OSError, ValueError, KeyError, TypeError, store.Refused):
+    except (ValueError, KeyError, TypeError, store.Refused):
         return within_bound
     if pid is None:
         return within_bound
@@ -92,16 +124,26 @@ def pending(saved):
 
 def mark_pending(saved, pid):
     path = saved.dir / PENDING
+    _check_pending_target(path)
     if pid is False:
         path.unlink(missing_ok=True)
         return
-    temporary = saved.dir / f'.{PENDING}.{os.getpid()}.tmp'
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, 'w') as handle:
-        handle.write(json.dumps({'pid': pid}))
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, path)
+    temporary = saved.dir / f'.{PENDING}.{secrets.token_hex(8)}.tmp'
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            handle.write(json.dumps({'pid': pid}))
+            handle.flush()
+            os.fsync(handle.fileno())
+        _check_pending_target(path)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    directory = os.open(saved.dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def selected_repository(saved, explicit):
@@ -120,14 +162,35 @@ def result(code, login, repository=None, **extra):
     return value
 
 
+def gh_prerequisite():
+    program = shutil.which('gh')
+    if program is None:
+        return None, result(
+            'login_gh_missing',
+            None,
+            next='Install the GitHub CLI from https://cli.github.com, then run `gh auth login`.',
+        )
+    token_vars = [name for name in TOKEN_VARIABLES if os.environ.get(name)]
+    if token_vars:
+        names = ', '.join(token_vars)
+        noun = 'variables' if len(token_vars) > 1 else 'variable'
+        return None, result(
+            'login_token_environment',
+            None,
+            next=(
+                f'gh is using the {names} environment {noun}; OpenWiz needs your own saved gh login. '
+                f'Run `gh auth login`, then run OpenWiz with {names} unset.'
+            ),
+        )
+    return program, None
+
+
 def sign_in(args):
     saved = store.Store(args.state_dir)
     repository = selected_repository(saved, args.repository)
-    program = shutil.which('gh')
-    if program is None:
-        return result('login_gh_missing', None)
-    if any(os.environ.get(name) for name in TOKEN_VARIABLES):
-        return result('login_token_environment', None)
+    program, blocked = gh_prerequisite()
+    if blocked is not None:
+        return blocked
     failure, login = setup.account()
     if failure is None:
         return result('login_reused', login, repository)
@@ -139,13 +202,23 @@ def sign_in(args):
             'Approve it in your browser with the one-time code gh shows. You paste no token.',
             'gh saves its own login for github.com on this host. OpenWiz stores no token.',
             'Run sign-in again with --yes to start.'])
+    lock_path = saved.dir / '.github-login.lock'
     with saved.locked():
-        lock = os.open(saved.dir / '.github-login.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            lock = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        except OSError as error:
+            if error.errno in (errno.ELOOP, errno.ENXIO, errno.EISDIR):
+                raise store.Refused('github login lock is unsafe') from None
+            raise
     try:
+        info = os.fstat(lock)
+        _check_private_regular(info, 'github login lock is unsafe', exact_mode=True)
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return result('login_in_progress', None)
+        named = os.lstat(lock_path)
+        store.require((named.st_dev, named.st_ino) == (info.st_dev, info.st_ino), 'github login lock changed')
         if pending(saved):
             return result('login_in_progress', None)
         failure, login = setup.account()
@@ -181,6 +254,8 @@ def skip_app(args):
     project = saved.read()['project']
     store.require(project is not None, 'no repository is selected; save project settings first')
     repository = project['repository']
+    _, blocked = gh_prerequisite()
+    store.require(blocked is None, f"{blocked['code']}: {blocked['next']}" if blocked else '')
     code, login = setup.read_back(repository)
     store.require(code == 'identity_verified',
                   f'your personal GitHub login is not verified for {repository} ({code}); sign in, then try again')
@@ -216,9 +291,9 @@ def skip_app(args):
 def status(args):
     saved = store.Store(args.state_dir)
     repository = selected_repository(saved, args.repository)
-    program = shutil.which('gh')
-    if program is None:
-        return result('identity_signed_out', None)
+    _, blocked = gh_prerequisite()
+    if blocked is not None:
+        return blocked
     failure, login = setup.account()
     return result(failure or 'login_signed_in', login, repository if failure is None else None)
 

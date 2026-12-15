@@ -1,0 +1,60 @@
+$ cargo test -p openwiz-core --lib loops::binding   (red: stubbed locate, from_json, replace, harness_row, verify_loop)
+test loops::binding::tests::apply_and_fire_get_one_binding_path_and_one_state_folder ... FAILED
+test loops::binding::tests::an_interrupted_write_leaves_the_old_file_and_a_retry_succeeds ... FAILED
+test loops::binding::tests::every_fixture_reads_back_or_is_refused_by_name ... FAILED
+test loops::binding::tests::the_module_touches_no_scheduler_agent_start_or_secret_value ... ok
+test loops::binding::tests::new_refuses_values_it_could_not_read_back ... FAILED
+test loops::binding::tests::locate_refuses_bad_ids_relative_projects_and_a_home_that_is_no_folder ... FAILED
+test loops::binding::tests::writes_that_cannot_start_change_nothing ... FAILED
+failures:
+---- loops::binding::tests::a_harness_starter_finds_exactly_its_local_row stdout ----
+thread 'loops::binding::tests::a_harness_starter_finds_exactly_its_local_row' (3532) panicked at crates/core/src/loops/binding.rs:760:9:
+assertion `left == right` failed
+  left: None
+ right: Some(HarnessRow { command: ["synthetic-cli", "--headless"], login: ["SYNTHETIC_LOGIN"], agent: Agent { provider: "example-provider", model: "example-model", reasoning: "medium" } })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+---- loops::binding::tests::a_changed_loop_file_is_refused_by_name stdout ----
+thread 'loops::binding::tests::a_changed_loop_file_is_refused_by_name' (3531) panicked at crates/core/src/loops/binding.rs:630:47:
+called `Result::unwrap_err()` on an `Ok` value: ()
+---- loops::binding::tests::a_written_binding_reads_back_equal_and_replaces_only_the_binding stdout ----
+thread 'loops::binding::tests::a_written_binding_reads_back_equal_and_replaces_only_the_binding' (3534) panicked at crates/core/src/loops/binding.rs:661:41:
+called `Result::unwrap()` on an `Err` value: LoopId
+---- loops::binding::tests::a_large_or_non_utf8_file_is_refused stdout ----
+thread 'loops::binding::tests::a_large_or_non_utf8_file_is_refused' (3533) panicked at crates/core/src/loops/binding.rs:731:41:
+called `Result::unwrap()` on an `Err` value: LoopId
+---- loops::binding::tests::fixture_fields_are_the_exact_values_written stdout ----
+thread 'loops::binding::tests::fixture_fields_are_the_exact_values_written' (3538) panicked at crates/core/src/loops/binding.rs:600:47:
+called `Result::unwrap()` on an `Err` value: Malformed
+---- loops::binding::tests::apply_and_fire_get_one_binding_path_and_one_state_folder stdout ----
+thread 'loops::binding::tests::apply_and_fire_get_one_binding_path_and_one_state_folder' (3536) panicked at crates/core/src/loops/binding.rs:521:35:
+called `Result::unwrap()` on an `Err` value: LoopId
+---- loops::binding::tests::an_interrupted_write_leaves_the_old_file_and_a_retry_succeeds stdout ----
+thread 'loops::binding::tests::an_interrupted_write_leaves_the_old_file_and_a_retry_succeeds' (3535) panicked at crates/core/src/loops/binding.rs:683:41:
+called `Result::unwrap()` on an `Err` value: LoopId
+---- loops::binding::tests::every_fixture_reads_back_or_is_refused_by_name stdout ----
+thread 'loops::binding::tests::every_fixture_reads_back_or_is_refused_by_name' (3537) panicked at crates/core/src/loops/binding.rs:569:44:
+assertion `left == right` failed: bad-hash.json
+  left: "binding is not one JSON object of string fields"
+ right: "binding field \"loop_sha256\" is invalid"
+---- loops::binding::tests::new_refuses_values_it_could_not_read_back stdout ----
+thread 'loops::binding::tests::new_refuses_values_it_could_not_read_back' (3540) panicked at crates/core/src/loops/binding.rs:654:59:
+called `Result::unwrap()` on an `Err` value: Malformed
+---- loops::binding::tests::locate_refuses_bad_ids_relative_projects_and_a_home_that_is_no_folder stdout ----
+thread 'loops::binding::tests::locate_refuses_bad_ids_relative_projects_and_a_home_that_is_no_folder' (3539) panicked at crates/core/src/loops/binding.rs:538:9:
+assertion failed: locate(&project.0, &longest).is_ok()
+---- loops::binding::tests::writes_that_cannot_start_change_nothing stdout ----
+thread 'loops::binding::tests::writes_that_cannot_start_change_nothing' (3542) panicked at crates/core/src/loops/binding.rs:706:41:
+called `Result::unwrap()` on an `Err` value: LoopId
+failures:
+    loops::binding::tests::a_changed_loop_file_is_refused_by_name
+    loops::binding::tests::a_harness_starter_finds_exactly_its_local_row
+    loops::binding::tests::a_large_or_non_utf8_file_is_refused
+    loops::binding::tests::a_written_binding_reads_back_equal_and_replaces_only_the_binding
+    loops::binding::tests::an_interrupted_write_leaves_the_old_file_and_a_retry_succeeds
+    loops::binding::tests::apply_and_fire_get_one_binding_path_and_one_state_folder
+    loops::binding::tests::every_fixture_reads_back_or_is_refused_by_name
+    loops::binding::tests::fixture_fields_are_the_exact_values_written
+    loops::binding::tests::locate_refuses_bad_ids_relative_projects_and_a_home_that_is_no_folder
+    loops::binding::tests::new_refuses_values_it_could_not_read_back
+    loops::binding::tests::writes_that_cannot_start_change_nothing
+test result: FAILED. 1 passed; 11 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s

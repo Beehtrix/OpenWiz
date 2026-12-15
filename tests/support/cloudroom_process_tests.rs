@@ -55,9 +55,13 @@ while True:
     }
 }
 
-fn place(src: &Path, dst: &Path) {
+fn place_with_mode(src: &Path, dst: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
-    assert!(!dst.is_dir(), "{} is a directory", dst.display());
+    assert!(
+        std::fs::symlink_metadata(dst).is_err(),
+        "{} already exists",
+        dst.display()
+    );
     let out = Command::new("cp")
         .arg("--")
         .arg(src)
@@ -71,13 +75,26 @@ fn place(src: &Path, dst: &Path) {
         dst.display(),
         String::from_utf8_lossy(&out.stderr)
     );
-    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(mode)).unwrap();
 }
 
 fn place_script(dst: &Path, text: &str) {
-    let src = dst.with_extension("src");
-    std::fs::write(&src, text).unwrap();
-    place(&src, dst);
+    place_script_mode(dst, text, 0o700);
+}
+
+pub(super) fn place_script_mode(dst: &Path, text: &str, mode: u32) {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt;
+    let name = dst.file_name().expect("script filename").to_string_lossy();
+    let src = dst.with_file_name(format!(".{name}.src"));
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&src)
+        .and_then(|mut f| f.write_all(text.as_bytes()))
+        .unwrap();
+    place_with_mode(&src, dst, mode);
     std::fs::remove_file(src).unwrap();
 }
 
@@ -142,7 +159,7 @@ fn over_cap_writes_keep_waiting_and_are_never_early_malformed() {
         "Synthetic prompt",
     )
     .unwrap();
-    for (name, invocation) in [
+    let cases = [
         (
             "tell",
             Invocation::ThreadTell {
@@ -169,23 +186,34 @@ fn over_cap_writes_keep_waiting_and_are_never_early_malformed() {
         ("archive", Invocation::ThreadArchive(id.clone())),
         ("resume", Invocation::LoopResume(id.clone())),
         ("pause", Invocation::LoopPause(id)),
-    ] {
-        let fixture = OversizedProcess::new(name);
-        let result = run(
-            &fixture.program,
-            &invocation,
-            Instant::now() + Duration::from_secs(5),
-        );
-        assert!(
-            matches!(result, Err(SourceError::TimedOut { .. })),
-            "{name}: keep the previous timeout outcome, got {result:?}"
-        );
-        fixture.assert_reaped();
-        assert!(
-            fixture.dir.join("held").is_file(),
-            "{name}: writer must reach held state"
-        );
-    }
+    ];
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = cases
+            .iter()
+            .map(|(name, invocation)| {
+                scope.spawn(move || {
+                    let fixture = OversizedProcess::new(name);
+                    let result = run(
+                        &fixture.program,
+                        invocation,
+                        Instant::now() + Duration::from_secs(2),
+                    );
+                    assert!(
+                        matches!(result, Err(SourceError::TimedOut { .. })),
+                        "{name}: keep the previous timeout outcome, got {result:?}"
+                    );
+                    fixture.assert_reaped();
+                    assert!(
+                        fixture.dir.join("held").is_file(),
+                        "{name}: writer must reach held state"
+                    );
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+    });
 }
 
 #[test]

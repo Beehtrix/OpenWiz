@@ -88,6 +88,22 @@ the kernel's registry or make a network request in v1. When that rule
 lands it must bind these names and origin to the user's yes and refuse a
 variable or keychain entry already used by another host.
 
+For loopback kit runs in a driver's own repository (#3840), the
+standalone key-host entry file is a non-empty closed JSON object mapping
+each host name (matching `#/$defs/driver`) to a `#/$defs/key_host`
+object (`origin`, `variable`, `keychain`; no `header` or other extra
+fields, and no duplicate keys):
+`{"<host>": {"origin": "...", "variable": "...", "keychain": "..."}}`.
+Do not ship this file in `driver.tar.gz`. The kit passes it via
+`--key-host <file>` to `kernel/driver-kit/hostkey.py` through
+`OPENWIZ_HOSTKEY_TEST_REGISTRY=<file>`. The key helper honours
+`OPENWIZ_HOSTKEY_TEST_REGISTRY` only when `OPENWIZ_HOSTKEY_TEST_ORIGIN`
+is also set to a loopback `http://127.0.0.1:<port>` address, fails
+closed otherwise or on any shape, file or duplicate-key fault, and
+refuses any host name, `variable` or `keychain` entry already used by
+`kernel/driver-kit/hosts.json`, an installed host or another entry in
+the file. It never reads a production key or contacts a remote host.
+
 ## Find, check, ask, install
 
 1. Resolve the host name in order: the installed build's core driver;

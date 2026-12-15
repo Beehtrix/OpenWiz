@@ -30,12 +30,14 @@ RECORD = 'key-host.json'
 APPROVAL_FIELDS = ('repository', 'publisher', 'version', 'sha256')
 RECORD_LIMIT = 1 << 16
 OVERRIDE = 'OPENWIZ_HOSTKEY_TEST_ORIGIN'
+TEST_REGISTRY = 'OPENWIZ_HOSTKEY_TEST_REGISTRY'
 KEY_PATH = '/.openwiz/hostkey-test-key'
 TOOLS = {'linux': ['/usr/bin/secret-tool', 'lookup', 'service'],
          'darwin': ['/usr/bin/security', 'find-generic-password', '-w', '-s']}
 TOOL_ENVIRONMENT = {'linux': ('HOME', 'LANG', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR'), 'darwin': ('HOME', 'LANG')}
 METHODS = ('GET', 'POST', 'DELETE')
 FIELDS = ('origin', 'variable', 'keychain', 'header')
+KEY_HOST_FIELDS = ('origin', 'variable', 'keychain')
 NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ENTRY = {'origin': re.compile(r'https://[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+'),
          'variable': re.compile(r'[A-Z][A-Z0-9_]{0,63}'),
@@ -141,7 +143,7 @@ def installed_hosts(kernel, folder=INSTALLED):
         entry = record.get('key_host') if isinstance(record, dict) else None
         if (not isinstance(record, dict) or set(record) != {'approval', 'key_host'}
                 or not closed_strings(record['approval'], APPROVAL_FIELDS)
-                or not closed_strings(entry, ('origin', 'variable', 'keychain'), ENTRY)):
+                or not closed_strings(entry, KEY_HOST_FIELDS, ENTRY)):
             faults[name] = invalid
         elif record['approval'] != approval:
             faults[name] = Refused('host is not usable: its approved key host for %s does not match its installed '
@@ -157,6 +159,44 @@ def installed_hosts(kernel, folder=INSTALLED):
     for name in faults:
         found.pop(name, None)
     return found, faults
+
+
+def test_registry(path, existing, faults=()):
+    bad = Refused('host is not usable: OPENWIZ_HOSTKEY_TEST_REGISTRY is not a valid key-host registry',
+                  'pass a closed JSON object mapping each host name to origin, variable and keychain')
+    if not isinstance(path, str) or not path:
+        raise bad
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            meta = os.fstat(fd)
+            if not stat.S_ISREG(meta.st_mode) or meta.st_size > RECORD_LIMIT:
+                raise ValueError('not a regular file within limit')
+            with os.fdopen(fd, 'rb', closefd=False) as f:
+                raw = f.read(RECORD_LIMIT + 1)
+        finally:
+            os.close(fd)
+        if len(raw) > RECORD_LIMIT:
+            raise ValueError('file exceeds limit')
+        entries = json.loads(raw.decode('utf-8'), object_pairs_hook=_unique, parse_constant=_no_constant)
+    except (OSError, ValueError, Refused):
+        raise bad
+    if not isinstance(entries, dict) or not entries:
+        raise bad
+    found = {}
+    for name, entry in entries.items():
+        if (not isinstance(name, str) or not (len(name) <= 40 and NAME.fullmatch(name))
+                or not closed_strings(entry, KEY_HOST_FIELDS, ENTRY)):
+            raise bad
+        found[name] = dict(entry, header='authorization-bearer')
+    blocked = set(existing) | set(faults)
+    for name, entry in sorted(found.items()):
+        others = list(existing.values()) + [e for n, e in found.items() if n != name]
+        if name in blocked or any(entry[k] == o[k] for o in others for k in ('variable', 'keychain')):
+            raise Refused('host is not usable: test key host %s is already used by another host '
+                          '(its name, variable or keychain entry)' % name,
+                          'use a host name, variable and keychain entry that no registered or installed host uses')
+    return found
 
 
 def path_fault(path):
@@ -400,9 +440,15 @@ def run(stdin, environ):
     if any(m in sys.modules for m in NATIVE_TLS):
         raise Refused('native TLS loaded before the helper cleared its environment', 'report it to OpenWiz')
     override = test_origin(environ)
+    if TEST_REGISTRY in environ and override is None:
+        raise Refused('OPENWIZ_HOSTKEY_TEST_ORIGIN is not set, and OPENWIZ_HOSTKEY_TEST_REGISTRY requires it, '
+                      'so the helper will not run',
+                      "unset OPENWIZ_HOSTKEY_TEST_REGISTRY: it is only for the kit's loopback tests")
     hosts = registry()
     approved, faults = installed_hosts(hosts)
     hosts = dict(hosts, **{n: e for n, e in approved.items() if n not in hosts})
+    if TEST_REGISTRY in environ:
+        hosts = dict(hosts, **test_registry(environ[TEST_REGISTRY], hosts, faults))
     data = stdin.read(LIMIT + 1)
     if len(data) > LIMIT:
         raise Refused('the input is larger than 1 MiB', SCHEMA)

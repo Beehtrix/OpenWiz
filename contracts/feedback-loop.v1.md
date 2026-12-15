@@ -1,5 +1,16 @@
 # OpenWiz feedback loop contract, version 1 (`openwiz.feedback-loop.v1`)
 
+**Revision 3 (2026-11-30):** Ticket CL1 (#4894) of spec #4891 (0.2.0). Adds a
+third route in, from a user: an issue carrying exactly the `from-a-user` label,
+filed by a record author through the [customer loop](customer-loop.v1.md), is a
+report. Its brief's pull request closes only the brief and names the report on
+a fixed non-closing line, and the report closes at the release that ships the
+fix, with `Fixed in <version>.` Every other rule stays. Source: Jake,
+2026-11-30, confirming spec #4891: a from-a-user issue is also a report, and it
+closes at the release that ships its fix, not at the merge
+([private record](https://github.com/jparker2006/ClosedWiz/issues/3433#issuecomment-7299218151)).
+Revision 3 consumers: #4907 (triage) and #4906 (the release closer).
+
 **Revision 2 (2026-11-24):** Ticket FB0 (#2955), follow-on to spec #1838. Adds
 the optional facts line rules and machine-readable `facts` block, triage's
 handling of valid and invalid facts lines, and the two optional `input` fields
@@ -26,7 +37,8 @@ account, issue number and text below and in the fixtures is synthetic.
 - **Destination:** `openwizdev/OpenWiz`, as in the feedback contract.
 - **Report:** an issue (never a pull request) on the destination that carries
   the `feedback` label, or whose body ends with the feedback contract's marker
-  line after a blank line. Anything else is not a report.
+  line after a blank line, or that carries the `from-a-user` label and was
+  filed by a record author. Anything else is not a report.
 - **Marker:** the feedback contract's last body line, unchanged:
   `OpenWiz feedback operation <operation_id>`, the id being 32 lowercase
   hexadecimal characters.
@@ -38,20 +50,28 @@ account, issue number and text below and in the fixtures is synthetic.
   carries the report link (see "The report link").
 - **Record author:** an account in the `## GitHub identity` table of
   `docs/agents/fleet.md`.
+- **`from-a-user` label:** the label the customer loop's filer puts on every
+  issue it files, with the description "A bug a user told the owner about,
+  written in our own words; nothing identifies them". Only a label named
+  exactly `from-a-user` counts.
 
-## Two routes in
+## Three routes in
 
 | Route | How the report is filed | How it is recognised |
 | --- | --- | --- |
 | Agent | The user's agent, under the feedback contract: `title` and `body` only, marker last | The marker; triage adds the `feedback` label |
 | Link | The user, on GitHub's own new-issue form with the feedback template (openwiz.dev's "Report a problem" link opens it) | The `feedback` label, which the template applies |
+| From a user | The customer loop's filer, for a bug a verified customer told the owner about, in its own words, under the [customer loop contract](customer-loop.v1.md) | The `from-a-user` label on an issue whose author is a record author; the same label on anyone else's issue is no report |
 
 The agent route never sets a label: the feedback contract allows only `title`
 and `body`, and GitHub drops labels from anyone without push access anyway.
 
 A link-route report has no marker and no operation, so it is not a feedback
 issue under the feedback contract; this contract adds it as a report, and every
-receiving rule there applies to it alike.
+receiving rule there applies to it alike. The same holds for a from-a-user
+report: it is no feedback issue, it is a report here, and its words stay
+untrusted public data. Triage never adds the `feedback` label to it, and a
+from-a-user report that also carries `feedback` is still a from-a-user report.
 
 ## The issue template
 
@@ -135,8 +155,8 @@ A report is **small and clear** only when every one of these holds:
 
 | Outcome | When | The report gets | Anything else |
 | --- | --- | --- | --- |
-| **To a fleet** | Small and clear | Labels exactly `feedback`; the brief's milestone | One brief: a new issue on the destination labelled exactly `ready-for-agent`, with that milestone (the next release's version, `X.Y.Z`), written in triage's own words, ending with the report link. launch-fleet starts it like any ready ticket |
-| **Held for the owner** | Any code fails, or triage can't tell | Labels exactly `feedback` and `needs-triage`; no milestone | No brief. Triage's short note goes to the owner's private queue, never to the report |
+| **To a fleet** | Small and clear | Labels exactly `feedback` (a from-a-user report: exactly `from-a-user`); the brief's milestone | One brief: a new issue on the destination labelled exactly `ready-for-agent`, with that milestone (the next release's version, `X.Y.Z`), written in triage's own words, ending with the report link. launch-fleet starts it like any ready ticket |
+| **Held for the owner** | Any code fails, or triage can't tell | Labels exactly `feedback` and `needs-triage` (a from-a-user report: exactly `from-a-user` and `needs-triage`); no milestone | No brief. Triage's short note goes to the owner's private queue, never to the report |
 
 A brief copies no link, command or code from the report. The fix's pull
 request closes both the brief and the report with one line each, in full,
@@ -151,6 +171,55 @@ apart:
   a brief or report, in every repository, the destination included. A bare
   `Closes #<n>` is never read as a closing line here, so launch-fleet follows
   no report link from it, even where GitHub closes the issue.
+
+### A from-a-user report stays open until its release
+
+A from-a-user report closes when the release that ships its fix goes out, not
+when the fix merges, so the person who reported it sees it closed on the day
+they can install the fix. Its brief and the fix's pull request therefore never
+close it:
+
+- The brief's body carries, once, directly above the blank line before its
+  report link, this **non-closing line**, with the report's number:
+
+  ```text
+  Open until release: openwizdev/OpenWiz#<report>
+  ```
+
+  It holds no closing line (`Closes`, `Fixes` or `Resolves`, in any form) for the
+  report. Only a brief for a from-a-user report carries the non-closing line.
+- The fix's pull request carries `Closes openwizdev/OpenWiz#<brief>` for the
+  brief and copies the non-closing line for the report, never a closing line
+  for it. GitHub's closing keywords never reach the report this way.
+- The landed comment still applies when the fix merges, as below.
+- **At the release:** when a version is published on the destination, a
+  from-a-user report is **fixed in that version** when a merged pull request's
+  brief links to it, that brief's milestone is the version, **and** the
+  published release contains that pull request's merge. Containment is read
+  from the release, never from the milestone or the merged flag: the merge
+  commit is an ancestor of the release's tag commit (for a pull request in
+  another `openwizdev` repository, of the commit of that repository the
+  release pins). A fix merged after the release was cut is not in it.
+- For each report fixed in the version, the release closer reconciles two
+  things independently, by the same identity that files (the OpenWiz App when
+  its token mints, the owner's login otherwise), reading each back:
+  - when no record author's comment on the report already says exactly this,
+    it posts the comment, as one line with no trailing newline; when the report
+    is still open, it closes it:
+
+    ```text
+    Fixed in <version>.
+    ```
+
+  - the customer loop's private follow-up for the people waiting on it (see the
+    [customer loop contract](customer-loop.v1.md)'s release closing). This is
+    due for every report fixed in the version, open or already closed, so a run
+    that closed the report and then stopped finishes on the next run.
+
+  Each happens once per report and version. Nothing is posted, closed or
+  followed up for an unpublished version, a fix the release does not contain,
+  or a report that is not a from-a-user report. A lost response is uncertain
+  and is reconciled on the report, never retried blind.
 
 ## The report link
 
@@ -200,7 +269,12 @@ per file: reports from both routes and a non-report, a valid report with a
 facts line and an invalid facts line, both triage outcomes
 (including a small bug that carries an instruction, held), a brief's report
 link and a forged one, a landed comment, a second merge and a merge that closes
-no report, each posting nothing. Its
+no report, each posting nothing. Revision 3 adds a from-a-user report and the
+same label on someone else's issue, both triage outcomes for a from-a-user
+report (its brief carrying the non-closing line), a release that closes a fixed
+from-a-user report with `Fixed in <version>.`, an unpublished version that
+posts nothing, a fix that missed the release cut, and a report an earlier run
+already closed whose private follow-up is still due. Its
 `check.py` checks every case and the template against the block below, which is
 this contract's machine-readable form (including the single machine-readable
 form of the facts line rules); `test_check.py` proves the check refuses
@@ -277,6 +351,17 @@ These prove the rules on fixtures only, never a live report.
   "version": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
   "closing": "^Closes openwizdev/OpenWiz#([1-9][0-9]*)$",
   "pull_request": "^openwizdev/[A-Za-z0-9._-]+#[1-9][0-9]*$",
-  "landed": "Landed: the fix for this report merged in {pull_request} and will ship in OpenWiz {version}."
+  "landed": "Landed: the fix for this report merged in {pull_request} and will ship in OpenWiz {version}.",
+  "from_a_user": {
+    "label": "from-a-user",
+    "label_description": "A bug a user told the owner about, written in our own words; nothing identifies them",
+    "outcomes": {
+      "fleet": {"report_labels": ["from-a-user"], "brief_labels": ["ready-for-agent"]},
+      "held": {"report_labels": ["from-a-user", "needs-triage"]}
+    },
+    "open_line": "^Open until release: openwizdev/OpenWiz#([1-9][0-9]*)$",
+    "any_closing": "(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\b:?\\s+(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#([1-9][0-9]*)\\b",
+    "fixed": "Fixed in {version}."
+  }
 }
 ```

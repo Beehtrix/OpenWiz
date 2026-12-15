@@ -1,0 +1,30 @@
+test_incomplete_blocker_read_keeps_card_and_ledger_until_retry (__main__.FeedContract.test_incomplete_blocker_read_keeps_card_and_ledger_until_retry) ... FAIL
+
+======================================================================
+FAIL: test_incomplete_blocker_read_keeps_card_and_ledger_until_retry (__main__.FeedContract.test_incomplete_blocker_read_keeps_card_and_ledger_until_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feed/test_fixtures.py", line 475, in test_incomplete_blocker_read_keeps_card_and_ledger_until_retry
+    self.assertEqual(retained, card, "missing blocker results cannot clear an owner wait")
+AssertionError: {'id'[63 chars]er': False, 'title': 'Owner sign-off ticket fo[227 chars]00Z'} != {'id'[63 chars]er': True, 'title': 'Owner sign-off ticket for[208 chars]None}
+  {'id': 'blocker:syn-owner/syn-app#71',
+   'kind': 'blocker',
+   'link': 'https://github.com/syn-owner/syn-app/issues/71',
+-  'needs_owner': False,
+?                 ^^^^
+
++  'needs_owner': True,
+?                 ^^^
+
+   'record': {'comment_id': None,
+              'number': 71,
+              'repository': 'syn-owner/syn-app'},
+-  'resolved_at': '2026-11-28T10:16:00Z',
++  'resolved_at': None,
+   'since': '2026-11-28T09:40:00Z',
+   'title': 'Owner sign-off ticket for synthetic fixture'} : missing blocker results cannot clear an owner wait
+
+----------------------------------------------------------------------
+Ran 1 test
+
+FAILED (failures=1)

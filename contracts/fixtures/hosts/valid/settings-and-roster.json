@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "settings_over_roster",
+  "about": "A home settings file and a Roster Driver column: the settings file decides and the launcher prints one warning.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": "Host: boat",
+  "roster_drivers": ["boat"],
+  "caps": {},
+  "running": {},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": 2, "env": {}}, {"driver": "boat", "max_agents": null, "env": {}}], "start": "local", "warning": "hosts: the home settings file decides where agents run; the Roster's Driver column is ignored"}
+}

@@ -1,0 +1,8 @@
+ValueError: case: expected exactly id offer updates yes expected
+FAILED (errors=1)
+
+Command: cargo test --locked -p openwiz-tests --test checks fixture_scan::hot_update_policy_scan -- --nocapture
+hot_update_policy_scan_reads_only_the_exact_fixtures: cases.json rejected at the root because "cases" was not a recorded key.
+hot_update_policy_scan_refuses_malformed_or_private_data: the duplicate release-record key was not rejected by a strict JSON check.
+test result: FAILED. 0 passed; 2 failed
+Exit: 101

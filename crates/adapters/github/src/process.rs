@@ -67,35 +67,6 @@ pub fn run(program: &Path, call: &Invocation, deadline: Instant) -> Result<Vec<u
     run_inner(program, call, deadline, false, READ_TIMEOUT)?.ordinary()
 }
 
-#[derive(Debug)]
-pub(crate) struct PlanGraphqlOutput {
-    pub stdout: Vec<u8>,
-    pub failure: Option<SourceError>,
-}
-
-pub(crate) fn run_plan_graphql(
-    program: &Path,
-    call: &Invocation,
-    deadline: Instant,
-) -> Result<PlanGraphqlOutput, SourceError> {
-    let words: Vec<_> = call.argv().iter().map(String::as_str).collect();
-    if !(crate::plan::ALLOWLIST.allows)(&words) {
-        return Err(SourceError::Unavailable {
-            detail: "the plan GraphQL runner accepts only exact plan reads".to_owned(),
-        });
-    }
-    let captured = run_inner(program, call, deadline, false, READ_TIMEOUT)?;
-    if !captured.complete {
-        return Err(SourceError::Malformed {
-            detail: "plan GraphQL stdout was incomplete".to_owned(),
-        });
-    }
-    Ok(PlanGraphqlOutput {
-        stdout: captured.stdout,
-        failure: captured.failure,
-    })
-}
-
 fn run_checks(
     program: &Path,
     call: &Invocation,
@@ -119,7 +90,6 @@ fn run_checks(
 struct Captured {
     stdout: Vec<u8>,
     failure: Option<SourceError>,
-    complete: bool,
 }
 
 impl Captured {
@@ -203,7 +173,6 @@ fn finish(
         return Ok(Captured {
             stdout: out,
             failure: None,
-            complete: out_complete,
         });
     }
     if checks
@@ -217,7 +186,6 @@ fn finish(
         return Ok(Captured {
             stdout: b"[]".to_vec(),
             failure: None,
-            complete: true,
         });
     }
     Ok(Captured {
@@ -226,7 +194,6 @@ fn finish(
             exit_code: status.code(),
             detail: diagnostic(&err),
         }),
-        complete: out_complete,
     })
 }
 
@@ -520,134 +487,5 @@ mod tests {
             matches!(got, Err(SourceError::Unavailable { .. })),
             "{got:?}"
         );
-    }
-
-    fn plan_call() -> Invocation {
-        let argv = crate::plan::Request::Issues.argv(None);
-        Invocation::new(&argv.iter().map(String::as_str).collect::<Vec<_>>()).unwrap()
-    }
-
-    fn plan_program(name: &str, script: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        let program = scratch(name).join("gh");
-        assert_eq!(
-            sh(
-                "umask 077; printf '#!/bin/sh\\n%s\\n' \"$2\" > \"$1\"",
-                &[program.to_str().unwrap(), script],
-                soon(),
-            ),
-            Ok(Vec::new()),
-            "fixture writer failed"
-        );
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
-        program
-    }
-
-    #[test]
-    fn plan_graphql_retains_error_stdout_and_sanitizes_failure_while_ordinary_run_refuses_it() {
-        let program = plan_program(
-            "plan-partial",
-            r#"printf '%s' '{"data":{"repository":{"issues":null}},"errors":[{"message":"synthetic"}]}'; printf '%s' 'HTTP 403 synthetic-secret /synthetic/path' >&2; exit 1"#,
-        );
-        let result =
-            run_plan_graphql(&program, &plan_call(), soon()).expect("bounded partial result");
-        assert_eq!(
-            result.stdout,
-            br#"{"data":{"repository":{"issues":null}},"errors":[{"message":"synthetic"}]}"#
-        );
-        assert_eq!(
-            result.failure,
-            Some(SourceError::CommandFailed {
-                exit_code: Some(1),
-                detail: "gh error: HTTP 403 (detail withheld)".to_owned()
-            })
-        );
-        assert!(matches!(
-            run(&program, &plan_call(), soon()),
-            Err(SourceError::CommandFailed {
-                exit_code: Some(1),
-                ..
-            })
-        ));
-    }
-
-    #[test]
-    fn plan_graphql_never_applies_the_checks_empty_list_exception() {
-        let program = plan_program(
-            "plan-no-checks",
-            "printf \"no checks reported on the 'room/syn-2' branch\\n\" >&2; exit 1",
-        );
-        let result = run_plan_graphql(&program, &plan_call(), soon()).unwrap();
-        assert!(result.stdout.is_empty());
-        assert!(matches!(
-            result.failure,
-            Some(SourceError::CommandFailed {
-                exit_code: Some(1),
-                ..
-            })
-        ));
-        let call = Invocation::new(&["pr", "checks", "1902", "--json", "bucket,name"]).unwrap();
-        assert_eq!(
-            run_checks(&program, &call, soon(), READ_TIMEOUT),
-            Ok(b"[]".to_vec())
-        );
-    }
-
-    #[test]
-    fn plan_graphql_refuses_other_invocations_before_starting_the_program() {
-        let dir = scratch("plan-refused");
-        let marker = dir.join("started");
-        let program = plan_program("plan-refused", &format!("touch '{}'", marker.display()));
-        let valid = plan_call();
-        let mut altered = valid.argv().to_vec();
-        altered.push("--paginate".to_owned());
-        for call in [
-            Invocation::new(&["--version"]).unwrap(),
-            Invocation::new(&["pr", "checks", "1902", "--json", "bucket,name"]).unwrap(),
-            Invocation::for_test(&altered.iter().map(String::as_str).collect::<Vec<_>>()),
-        ] {
-            let result = run_plan_graphql(&program, &call, soon());
-            assert!(
-                matches!(result,Err(SourceError::Unavailable{detail}) if detail=="the plan GraphQL runner accepts only exact plan reads")
-            );
-            assert!(!marker.exists());
-        }
-    }
-
-    #[test]
-    fn plan_graphql_rejects_oversized_error_stdout_before_exposing_it() {
-        let program = plan_program("plan-oversized", "head -c 33554433 /dev/zero; exit 1");
-        assert!(matches!(
-            run_plan_graphql(&program, &plan_call(), soon()),
-            Err(SourceError::Malformed { .. })
-        ));
-    }
-
-    #[test]
-    fn plan_graphql_deadlines_discard_partial_stdout_and_reap_the_child() {
-        let dir = scratch("plan-deadline");
-        let pid_file = dir.join("pid");
-        let program = plan_program(
-            "plan-deadline",
-            &format!(
-                "echo $$ > '{}'; printf '%s' '{{\"data\":null}}'; exec sleep 30",
-                pid_file.display()
-            ),
-        );
-        let got = run_plan_graphql(
-            &program,
-            &plan_call(),
-            Instant::now() + Duration::from_secs(2),
-        );
-        assert!(matches!(got, Err(SourceError::TimedOut { .. })), "{got:?}");
-        let pid = fs::read_to_string(pid_file).unwrap();
-        assert!(!Path::new("/proc").join(pid.trim()).exists());
-        let marker = dir.join("started");
-        let program = plan_program("plan-past", &format!("touch '{}'", marker.display()));
-        assert!(matches!(
-            run_plan_graphql(&program, &plan_call(), Instant::now()),
-            Err(SourceError::TimedOut { after_ms: 0 })
-        ));
-        assert!(!marker.exists());
     }
 }

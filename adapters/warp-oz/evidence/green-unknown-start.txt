@@ -1,0 +1,21 @@
+Warp Oz fix round for the review at 9fa01888 (R4, R8)
+
+$ env -u OPENWIZ_GITHUB_APP_KEY python3 -I adapters/warp-oz/test_driver.py
+...............
+----------------------------------------------------------------------
+Ran 15 tests
+
+OK
+
+The same command on the red commit's driver: FAILED (failures=21), in red-unknown-start.txt.
+
+One launch through the pinned launcher's retry function (WizSkills cf2abfe, launch-fleet host.py tried()) on the loopback
+Warp Oz fixture, with the create reply dropped, then a second launch, then a launch after the named file was removed:
+dropped reply: refused: refused: an earlier start for this ticket is still running or its outcome is unknown, so nothing was sent to Warp; next: look in Warp for a new run on this ticket and cancel it there (or keep it and track it by hand), then remove unknown-start-0798d36f052375c1 from the driver's state folder and start again: until then every start for this ticket is refused, so a retry cannot start a second run
+dropped reply: creates at Warp: 1 | synthetic runs: 1 | state: ['unknown-start-']
+second launch, not reconciled: refused: refused: an earlier start for this ticket is still running or its outcome is unknown, so nothing was sent to Warp; next: look in Warp for a new run on this ticket and cancel it there (or keep it and track it by hand), then remove unknown-start-0798d36f052375c1 from the driver's state folder and start again: until then every start for this ticket is refused, so a retry cannot st
+second launch, not reconciled: creates at Warp: 1 | synthetic runs: 1 | state: ['unknown-start-']
+after reconciling: run True
+after reconciling: creates at Warp: 2 | synthetic runs: 2 | state: ['run record']
+
+The same probe on the driver at 9fa01888: the first launch made 3 creates and 3 synthetic runs and saved no record.

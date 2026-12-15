@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hot_swap import ID, SCHEMA, VERSION, matches
-from install import Refused, require, shape
+from install import require, shape
 
 KINDS = ('kernel', 'skills', 'driver', 'market-item')
 

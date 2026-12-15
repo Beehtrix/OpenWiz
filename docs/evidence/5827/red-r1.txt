@@ -1,0 +1,10 @@
+$ python3 -I docs/evidence/5827/check.py
+FAIL: section "Who writes it" links to OpenWiz fleet.md: agents/fleet.md
+FAIL: section "Turn it off" links to OpenWiz fleet.md: agents/fleet.md
+FAIL: Turn it off must tell owners to edit `docs/agents/fleet.md` on their own repository default branch
+exit 1
+
+$ WizSite buildDocs probe at 796c0a11ed35
+Fleet links: 2 https://github.com/openwizdev/OpenWiz/blob/796c0a11ed35f22af4fa2a3ae0902e9052a17c4f/docs/agents/fleet.md , https://github.com/openwizdev/OpenWiz/blob/796c0a11ed35f22af4fa2a3ae0902e9052a17c4f/docs/agents/fleet.md
+Linked file has Presence table: false
+exit 1

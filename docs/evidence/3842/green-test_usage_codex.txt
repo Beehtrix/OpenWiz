@@ -1,0 +1,13 @@
+test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex) ... ok
+test_fake_fails_on_any_write_method (__main__.CodexUsageTests.test_fake_fails_on_any_write_method) ... ok
+test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process) ... ok
+test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows) ... ok
+test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only) ... ok
+test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message) ... ok
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... ok
+test_usage_check_passes_on_the_fakes (__main__.CodexUsageTests.test_usage_check_passes_on_the_fakes) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 21.650s
+
+OK

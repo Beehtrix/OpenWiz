@@ -1,0 +1,43 @@
+   Compiling openwiz-cli v0.0.1-dev (/code/OpenWiz/crates/cli)
+   Compiling openwiz-tests v0.0.1-dev (/code/OpenWiz/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.83s
+     Running cli-agent/main.rs (target/debug/build/openwiz-tests/629f9e12294bed34/out/cli_agent-629f9e12294bed34)
+
+running 3 tests
+test loop_new::fleet_wake_loop_file_validates_and_edited_cadence_updates_fake_host_schedule ... FAILED
+test loop_new::loop_new_plans_without_writing_and_applies_only_with_yes ... FAILED
+test loop_new::loop_new_failure_paths_preserve_files_and_allow_safe_retry ... FAILED
+
+failures:
+
+---- loop_new::fleet_wake_loop_file_validates_and_edited_cadence_updates_fake_host_schedule stdout ----
+
+thread 'loop_new::fleet_wake_loop_file_validates_and_edited_cadence_updates_fake_host_schedule' (67167) panicked at tests/cli-agent/loop_new.rs:64:5:
+missing loops/fleet-wake.md
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- loop_new::loop_new_plans_without_writing_and_applies_only_with_yes stdout ----
+
+thread 'loop_new::loop_new_plans_without_writing_and_applies_only_with_yes' (67169) panicked at tests/cli-agent/loop_new.rs:217:5:
+assertion `left == right` failed: stdout={"command":"unknown","error":{"kind":"usage","message":"Invalid command arguments or input; see openwiz help --agent."},"exit_code":2,"schema":"openwiz.cli-error.v1"}
+ stderr=openwiz: usage: loop off|on <name> [--json]
+
+  left: Some(2)
+ right: Some(0)
+
+---- loop_new::loop_new_failure_paths_preserve_files_and_allow_safe_retry stdout ----
+
+thread 'loop_new::loop_new_failure_paths_preserve_files_and_allow_safe_retry' (67168) panicked at tests/cli-agent/loop_new.rs:314:5:
+assertion `left == right` failed
+  left: Some(2)
+ right: Some(1)
+
+
+failures:
+    loop_new::fleet_wake_loop_file_validates_and_edited_cadence_updates_fake_host_schedule
+    loop_new::loop_new_failure_paths_preserve_files_and_allow_safe_retry
+    loop_new::loop_new_plans_without_writing_and_applies_only_with_yes
+
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 170 filtered out; finished in 1.85s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

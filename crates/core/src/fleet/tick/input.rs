@@ -185,6 +185,7 @@ pub struct PrRecords {
     pub dispute_asked: Vec<Commit>,
     pub diagnosis_asked: Vec<Commit>,
     pub merge_blocked: Vec<Commit>,
+    pub review_refused: Vec<(Commit, BuilderFamily)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -268,6 +269,55 @@ pub struct ChangedFile {
 pub enum BuilderFamily {
     Claude,
     Gpt,
+    Gemini,
+    Grok,
+}
+
+impl BuilderFamily {
+    pub fn of(provider: &str, model: Option<&str>) -> Option<Self> {
+        match provider {
+            "claude-code" => Some(Self::Claude),
+            "codex" => Some(Self::Gpt),
+            "antigravity" | "gemini" | "gemini-cli" => Some(Self::Gemini),
+            "grok" | "grok-cli" => Some(Self::Grok),
+            "cursor" => model.and_then(Self::from_model),
+            _ => None,
+        }
+    }
+
+    pub fn from_refusal_token(token: &str) -> Option<Self> {
+        match token.to_ascii_lowercase().as_str() {
+            "claude" | "claude-code" | "anthropic" => Some(Self::Claude),
+            "codex" | "gpt" | "openai" => Some(Self::Gpt),
+            "gemini" | "antigravity" | "google" => Some(Self::Gemini),
+            "grok" | "xai" => Some(Self::Grok),
+            _ => None,
+        }
+    }
+
+    fn from_model(model: &str) -> Option<Self> {
+        let lower = model.to_ascii_lowercase();
+        let segment = lower.rsplit('/').next().unwrap_or(lower.as_str());
+        if segment.contains("grok") {
+            Some(Self::Grok)
+        } else if segment.contains("claude")
+            || segment.contains("opus")
+            || segment.contains("sonnet")
+            || segment.contains("haiku")
+            || segment.contains("fable")
+        {
+            Some(Self::Claude)
+        } else if segment.contains("gemini") || segment.contains("neon") {
+            Some(Self::Gemini)
+        } else if segment.starts_with("gpt")
+            || segment.contains("codex")
+            || segment.contains("-sol")
+        {
+            Some(Self::Gpt)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

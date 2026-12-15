@@ -1,0 +1,30 @@
+{
+  "schema": "openwiz.feed.v1",
+  "read_at": "2026-11-28T10:30:00Z",
+  "budget": {
+    "used": 4,
+    "allowed": 60
+  },
+  "cards": [
+    {
+      "id": "pr:syn-owner/org_tools#43@2222222222222222222222222222222222222222",
+      "kind": "pr-ready-to-merge",
+      "needs_owner": true,
+      "title": "Title withheld by the privacy guard",
+      "link": "https://github.com/syn-owner/org_tools/pull/43",
+      "record": {
+        "repository": "syn-owner/org_tools",
+        "number": 43,
+        "comment_id": null
+      },
+      "since": "2026-11-28T09:20:00Z",
+      "resolved_at": null
+    }
+  ],
+  "unavailable": [
+    {
+      "source": "cards",
+      "reason": "record withheld by the privacy guard"
+    }
+  ]
+}

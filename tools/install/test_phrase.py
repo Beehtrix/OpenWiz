@@ -164,6 +164,54 @@ def download_pin_failures(section, guide):
     return failures
 
 
+VERSION_TEXT = r'(\d+)\.(\d+)\.(\d+)'
+GUIDE_PIN = re.compile(r'command reference for OpenWiz ' + VERSION_TEXT + r'\. `<tag>` in them is `v' + VERSION_TEXT + '`')
+GUIDE_PINS = (
+    re.compile(r'check that the selected `<tag>` is `v' + VERSION_TEXT + r'` \(`<version>` is `' + VERSION_TEXT + '`'),
+    re.compile(r'`<version>` \(`' + VERSION_TEXT + r'`\)'),
+    re.compile(r'releases/download/(?:\$tag/` \(`)?v' + VERSION_TEXT),
+    re.compile(r'openwiz-' + VERSION_TEXT + r'-<target>\.tar\.gz'),
+    re.compile(r'names `"version": "' + VERSION_TEXT + '"`'),
+    re.compile(r'prints the version \(`' + VERSION_TEXT + r'`\)'),
+    re.compile(r'with host (?:local|boat|cloud) and release v' + VERSION_TEXT),
+    re.compile(r'platform levels apply to OpenWiz ' + VERSION_TEXT),
+)
+
+
+def newest_released(changelog, note_names):
+    found = [tuple(map(int, m)) for m in re.findall(r'^## ' + VERSION_TEXT + ' ', changelog, re.M)]
+    found += [tuple(map(int, m.groups())) for name in note_names
+              for m in [re.fullmatch(VERSION_TEXT + r'\.md', name)] if m]
+    return max(found, default=(0, 0, 0))
+
+
+def release_pin_failures(section, guide, changelog, note_names):
+    pin = GUIDE_PIN.search(guide)
+    if not pin or pin.groups()[:3] != pin.groups()[3:]:
+        return ['the install guide does not say which one version its steps are for']
+    version = tuple(map(int, pin.groups()[:3]))
+    text = '%d.%d.%d' % version
+    failures = []
+    newest = newest_released(changelog, note_names)
+    if version < newest:
+        failures.append('the install guide expects %s but release notes exist for %d.%d.%d: bump AGENTS.md, '
+                        'docs/install.md and test_phrase.py before the release (#4434)' % ((text,) + newest))
+    for needed in ('expect build identity `%s`' % text, 'When `<version>` is not `%s`, stop' % text):
+        if needed not in section:
+            failures.append('the agent section does not expect %s like the install guide: %s' % (text, needed))
+    default = guide.replace(section_010(guide), '')
+    for pattern in GUIDE_PINS:
+        matches = list(pattern.finditer(default))
+        if not matches:
+            failures.append('the install guide lost its pin: %s' % pattern.pattern)
+        for match in matches:
+            groups = [tuple(map(int, match.groups()[i:i + 3])) for i in range(0, len(match.groups()), 3)]
+            if any(found != version for found in groups):
+                failures.append('the install guide still pins %s where it expects %s: %s'
+                                % ('.'.join(map(str, groups[0])), text, match.group(0)))
+    return failures
+
+
 class InstallPhrase(unittest.TestCase):
     def test_each_surface_quotes_the_phrase_alone(self):
         for name in SURFACES:
@@ -216,14 +264,14 @@ class InstallPhrase(unittest.TestCase):
         guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
         self.assertEqual(pin_failures(section, guide, version), [])
         for needed in (SKILL_010, '`0.1.0`', 'docs/install.md#openwiz-010', '`v0.1.0`', MISSING_LOCK,
-                       'including `v0.1.1`', 'openwiz=$(mktemp -d)',
-                       "not the `commit` in that tag's `wizskills.lock`", 'expect build identity `0.1.1`',
-                       'When `<version>` is not `0.1.1`, stop unless that guide expects `<version>`'):
+                       'including `v0.1.1`, `v0.1.2` and `v0.1.3`', 'openwiz=$(mktemp -d)',
+                       "not the `commit` in that tag's `wizskills.lock`", 'expect build identity `0.1.3`',
+                       'When `<version>` is not `0.1.3`, stop unless that guide expects `<version>`'):
             self.assertIn(needed, section)
         self.assertNotEqual(commit, SKILL_010_COMMIT)
         self.assertNotIn('blob/%s/' % commit, section)
         self.assertNotIn('blob/%s/' % commit, guide)
-        for needed in ('command reference for OpenWiz 0.1.1', 'ARM64 (aarch64)',
+        for needed in ('command reference for OpenWiz 0.1.3', 'ARM64 (aarch64)',
                        'hard `GLIBC_2.39` requirement does not start'):
             self.assertIn(needed, guide)
         self.assertNotIn('command reference for that same tag', guide)
@@ -316,6 +364,53 @@ class InstallPhrase(unittest.TestCase):
         self.assertTrue(download_pin_failures(section, guide.replace(DOWNLOAD_PIN, '')))
         self.assertTrue(download_pin_failures(section, guide.replace('Check before activation', 'Afterwards check')))
 
+    def test_the_install_line_expects_the_newest_release(self):
+        section = self.section()
+        guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
+        changelog = (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8')
+        notes = sorted(p.name for p in (ROOT / 'changes/notes').glob('*.md'))
+        self.assertEqual(release_pin_failures(section, guide, changelog, notes), [])
+        self.assertIn('Re-run `install skills` after updating', guide)
+        update = guide.split('\n## Update to a new release\n', 1)[1].split('\n## ', 1)[0]
+        self.assertIn('WizSkills %s' % lock_pin()[0], update)
+        self.assertIn('(#update-to-a-new-release)', guide)
+        current = GUIDE_PIN.search(guide).group(1, 2, 3)
+        later = '%s.%d.0' % (current[0], int(current[1]) + 1)
+        stale = guide.replace('`openwiz-%s-<target>.tar.gz`' % '.'.join(current), '`openwiz-0.0.9-<target>.tar.gz`')
+        for bad_section, bad_guide, bad_log, bad_notes, needle in (
+            (section, guide, changelog, notes + [later + '.md'], 'release notes exist for ' + later),
+            (section, guide, changelog.replace('## ', '## %s · 2099-01-01\n\n## ' % later, 1), notes,
+             'release notes exist for ' + later),
+            (section.replace('build identity `%s`' % '.'.join(current), 'build identity `0.0.9`'), guide, changelog,
+             notes, 'agent section does not expect'),
+            (section, stale, changelog, notes, 'still pins 0.0.9'),
+            (section, guide.replace('command reference for OpenWiz', 'command reference for'), changelog, notes,
+             'which one version'),
+        ):
+            with self.subTest(needle=needle):
+                failures = release_pin_failures(bad_section, bad_guide, bad_log, bad_notes)
+                self.assertTrue(any(needle in item for item in failures), failures)
+
+    def test_the_guide_carries_a_custom_state_root_into_install_link(self):
+        guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
+        link = guide.split('install link --root <root>\n', 1)[1].split('**Early builds', 1)[0]
+        for needed in ('install link --root <root> --state-root <state>\n',
+                       'install link --root <root> --state-root <state> --yes\n', 'the same `--state-root <state>`'):
+            self.assertIn(needed, link)
+
+    def test_the_update_steps_send_each_channel_to_its_own_download_before_activation(self):
+        guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
+        update = guide.split('\n## Update to a new release\n', 1)[1].split('\n## ', 1)[0]
+        steps = ('install status --root <root>', '"channel": "packaged"',
+                 'download --target <target> --dir <new private folder> --version "$tag"', '"channel": "early"',
+                 '"$openwiz_early"/tools/install/install download --early --target <target> --dir <new private folder>',
+                 'existing update channel requires explicit migration',
+                 'install install --assets <that folder> --target <target> --root <root>',
+                 'Re-run `install skills` after updating')
+        found = [update.find(step) for step in steps]
+        self.assertEqual([step for step, at in zip(steps, found) if at < 0], [])
+        self.assertEqual(found, sorted(found))
+
     def test_each_pin_failure_is_its_own_case(self):
         version = '9.9.9'
         whole = TAG_PATTERN + ' ' + COMMIT_PATTERN + ' whole value'
@@ -402,6 +497,20 @@ class InstallPhrase(unittest.TestCase):
         first_hour = (ROOT / 'docs/first-hour.md').read_text(encoding='utf-8')
         self.assertIn(f'{SKILL_010}#6-first-fleet', first_hour)
         self.assertIn(f'{SKILL_010}#without-cloudroom', first_hour)
+        self.assertIn('The current release is **OpenWiz 0.1.1**', first_hour)
+        self.assertNotIn('The current release is **OpenWiz 0.1.0**', first_hour)
+        self.assertNotIn('not\nreleased yet', first_hour)
+        self.assertNotIn('not released yet', first_hour)
+
+    def test_grok_bot_doc_pins_current_release_and_not_broken_v021(self):
+        grok = (ROOT / 'docs/grok-bot.md').read_text(encoding='utf-8')
+        self.assertNotIn('v0.2.1', grok)
+        self.assertNotIn('OpenWiz 0.1.0, the current release', grok)
+        self.assertNotIn('install.md#openwiz-010', grok)
+        self.assertNotIn('The fleet runs on CloudRoom.', grok)
+        self.assertIn('git clone --depth 1 --branch v0.4.2 https://github.com/openwizdev/WizSkills', grok)
+        self.assertIn('OpenWiz 0.1.1, the current release', grok)
+        self.assertIn('[install guide](install.md)', grok)
 
     def test_install_help_names_the_phrase_and_keeps_the_commands(self):
         text = (ROOT / 'tools/install/install').read_text(encoding='utf-8')

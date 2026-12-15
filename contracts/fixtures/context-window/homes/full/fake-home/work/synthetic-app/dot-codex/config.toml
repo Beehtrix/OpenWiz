@@ -1,0 +1,3 @@
+[mcp_servers.synthetic-search]
+command = "synthetic-search-server"
+args = []

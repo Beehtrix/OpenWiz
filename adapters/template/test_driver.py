@@ -13,6 +13,9 @@ import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import alive, read
+sys.path.pop(0)
 DRIVER = os.path.join(HERE, 'driver')
 NO_PROC = os.path.join(HERE, '..', '..', 'kernel', 'driver-kit', 'fixtures', 'no-proc')
 REPO = os.path.realpath(os.path.join(HERE, '..', '..'))
@@ -188,19 +191,6 @@ def no_real_harness(path, stub_dir, fixtures=(os.path.join(HERE, 'fixtures'),)):
             raise AssertionError('%s on the PATH is %s, outside the fixtures and stubs: a test could launch a real harness'
                                  % (name, found))
     return path
-
-
-def alive(pid):
-    try:
-        with open('/proc/%d/stat' % pid) as f:
-            return f.read().rpartition(')')[2].split()[0] != 'Z'
-    except OSError:
-        return False
-
-
-def read(path):
-    with open(path) as f:
-        return f.read()
 
 
 HANDS_OFF_AS_IT_EXITS = """#!%s
@@ -666,6 +656,7 @@ class Template(unittest.TestCase):
             with self.subTest(lsof_fails=broken):
                 self.tearDown()
                 self.setUp()
+                open(self.hold, 'w').close()
                 macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
                 code, out = self.call('start', START, **macos)
                 self.assertEqual(code, 0, out)

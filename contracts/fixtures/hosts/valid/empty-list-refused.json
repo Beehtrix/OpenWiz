@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "empty_list_refused",
+  "about": "The reviewer home's driver is off, so the list is empty and the start refuses with the one line.",
+  "role": "reviewer",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "boat"}, "overflow": null, "max_agents": null, "projects": {}}, "drivers": {"local": true, "boat": false}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {},
+  "answers_full": [],
+  "expect": {"refused": "no turned-on driver for the reviewer role: turn one on in Settings, or tell Wiz"}
+}

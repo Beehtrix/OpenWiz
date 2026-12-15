@@ -1,0 +1,67 @@
+{
+  "schema": "openwiz.context-window.v1",
+  "kind": "report",
+  "read_at": "2026-11-30T12:00:00Z",
+  "project": {
+    "folder": "synthetic-app"
+  },
+  "window": {
+    "days": 14,
+    "from": "2026-11-16T12:00:00Z",
+    "to": "2026-11-30T12:00:00Z"
+  },
+  "estimate": {
+    "method": "utf8-bytes-div-4-ceil",
+    "label": "estimate",
+    "margins": {
+      "claude": {
+        "status": "unmeasured"
+      },
+      "gpt": {
+        "status": "unmeasured"
+      }
+    }
+  },
+  "agents": [
+    {
+      "agent": "claude-code",
+      "status": "installed",
+      "config_folder": "moved",
+      "items": [
+        {
+          "kind": "skill",
+          "name": "notes-helper",
+          "origin": "user",
+          "loads": "launch",
+          "tokens": {
+            "state": "estimate",
+            "value": 13
+          },
+          "triggers": {
+            "state": "unknown",
+            "reason": "unparseable-log"
+          }
+        },
+        {
+          "kind": "instruction-file",
+          "name": "CLAUDE.md",
+          "origin": "user",
+          "loads": "launch",
+          "tokens": {
+            "state": "estimate",
+            "value": 22
+          }
+        }
+      ],
+      "totals": {
+        "known_tokens": 35,
+        "unknown_items": 0
+      }
+    },
+    {
+      "agent": "codex",
+      "status": "not-installed"
+    }
+  ],
+  "recommendations": []
+}

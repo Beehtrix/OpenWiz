@@ -1,0 +1,19 @@
+CI on 56975f0, job rust, `sh ci/rust-tests.sh --targets-only`: target proof failed.
+test p08a_allowlist_static::allowlist_source_contracts_preserve_original_cases ... FAILED
+thread 'p08a_allowlist_static::allowlist_source_contracts_preserve_original_cases' (27251) panicked at tests/proof/p08a_allowlist_static.rs:756:9:
+"/home/runner/work/OpenWiz/OpenWiz/tests/../crates/cli/src/loop_plan.rs" starts a process outside the canonical permitted sources
+test result: FAILED. 109 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.03s
+rust-tests: proof: FAILED (exit 101)
+
+Red for this commit's proofs (the launcher exception and the systemd retry test, sources as at 56975f0):
+$ cargo test -p openwiz-tests --test proof p08a_allowlist_static::allowlist_source_contracts
+TA2 case: p08a_allowlist_static::l3_exceptions_reject_aliased_process_starts
+thread 'p08a_allowlist_static::allowlist_source_contracts_preserve_original_cases' (113044) panicked at tests/proof/p08a_allowlist_static.rs:1222:9:
+clean scheduler launcher
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 109 filtered out; finished in 0.10s
+$ cargo test -p openwiz-tests --test cli-agent loop_cron
+test loop_cron::loop_cron_systemd_apply_writes_only_its_pair_then_enables_and_reads_back ... FAILED
+thread 'loop_cron::loop_cron_systemd_apply_writes_only_its_pair_then_enables_and_reads_back' (113487) panicked at tests/cli-agent/loop_cron.rs:351:5:
+  left: (5, Some("failed"))
+ right: (0, Some("created"))
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 184 filtered out; finished in 0.70s

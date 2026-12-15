@@ -222,6 +222,39 @@ def propose(repo, released, requested, released_commits=None):
     return {"version": version, "state": "candidate", "merges": merges}
 
 
+def is_patch(version):
+    return isinstance(version, str) and re.fullmatch(r"0\.1\.[1-9][0-9]*", version) is not None
+
+
+def verify_grant(path, *, version=None, head=None, run=None):
+    from candidate import Blocked, PATCH_DECISION, canonical, resolve_decision
+
+    require(path is not None, "patch grant required")
+    conditions = ("merge", "tag", "ci", "approval", "clean_machine", "changelog")
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique)
+        shape(data, "pointer version head run heads " + " ".join(conditions))
+        pointer = data.pop("pointer")
+        require(is_patch(data["version"]), "expected a 0.1.x patch")
+        commit_id(data["head"])
+        require(isinstance(data["run"], str) and re.fullmatch(r"[0-9a-f]{64}", data["run"]), "invalid run")
+        require(isinstance(data["heads"], list) and data["heads"], "missing PR heads")
+        seen = set()
+        for row in data["heads"]:
+            shape(row, "pr head")
+            pr = number(row["pr"])
+            require(pr not in seen, "duplicate PR in grant")
+            seen.add(pr)
+            commit_id(row["head"])
+        require(all(data[key] is True for key in conditions), "missing grant condition")
+        expected = {"version": version, "head": head, "run": run}
+        require(all(value is None or data[key] == value for key, value in expected.items()), "wrong patch run")
+        record = resolve_decision("patch grant", pointer, pattern=PATCH_DECISION)
+        require(record["binding_sha256"] == canonical(data), "owner record differs from grant")
+    except (Blocked, Refused, OSError, ValueError, TypeError) as error:
+        raise Refused("patch grant refused") from error
+
+
 def main():
     parser = argparse.ArgumentParser(description="Check the 0.1.x release ladder or print its next patch candidate.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -231,8 +264,14 @@ def main():
     for command_parser in (check, proposal):
         command_parser.add_argument("--file", type=Path, default=DEFAULT_LADDER)
     proposal.add_argument("--version", help="require this version to be the next patch")
+    grant = commands.add_parser("grant", help="verify the owner record for one patch")
+    grant.add_argument("--file", type=Path, required=True)
     args = parser.parse_args()
     try:
+        if args.command == "grant":
+            verify_grant(args.file)
+            print("grant: ok")
+            return 0
         released, released_commits = load_ladder(args.file)
         if args.command == "check":
             print("ladder: ok")

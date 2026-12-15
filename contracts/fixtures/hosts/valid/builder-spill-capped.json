@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "builder_spill",
+  "about": "The builder home's driver has a cap variable, so the launcher passes max_agents as that cap and the driver answers full itself.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {"local": "OPENWIZ_LOCAL_MAX"},
+  "running": {"local": 2},
+  "answers_full": ["local"],
+  "expect": {"hosts": [{"driver": "local", "max_agents": 2, "env": {"OPENWIZ_LOCAL_MAX": "2"}}, {"driver": "boat", "max_agents": null, "env": {}}], "start": "boat", "warning": null}
+}

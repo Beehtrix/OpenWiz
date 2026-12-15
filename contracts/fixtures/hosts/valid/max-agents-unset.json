@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "max_agents_unset",
+  "about": "Unset max_agents means no spill: the overflow is left out and every builder starts on home.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": null, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {"local": "OPENWIZ_LOCAL_MAX"},
+  "running": {"local": 9},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": null, "env": {}}], "start": "local", "warning": null}
+}

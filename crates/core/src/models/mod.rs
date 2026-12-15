@@ -1,8 +1,9 @@
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 
 pub mod write;
 
 pub const FLEET_FILE: &str = "docs/agents/fleet.md";
+pub const SETTINGS_FILE: &str = ".openwiz/settings.json";
 pub const SNAPSHOT_FILE: &str = "docs/agents/models-offered.json";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -267,15 +268,26 @@ impl Warning {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum Source {
+    #[serde(rename = "settings")]
+    Settings,
+    #[serde(rename = "fleet.md")]
+    FleetMd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Form {
     ModelsTable,
     OlderTables,
+    Settings,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Show {
     pub schema: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
     pub file: &'static str,
     pub read: Form,
     pub older_tables_present: bool,
@@ -295,6 +307,15 @@ pub const OLDER_ROWS: [&str; 6] = [
 ];
 
 impl Show {
+    pub fn source_name(&self) -> &'static str {
+        match self.source {
+            Some(Source::Settings) => "settings",
+            Some(Source::FleetMd) => "fleet.md",
+            None if self.read == Form::Settings => "settings",
+            None => "fleet.md",
+        }
+    }
+
     pub fn older_rows(&self) -> [Option<Choice>; 6] {
         [
             Some(self.roles.builder.choice.clone()),
@@ -574,6 +595,70 @@ pub fn read(text: &str, flags: &SpawnFlags) -> Result<Show, String> {
     Ok(resolve(&parse(text, flags)?))
 }
 
+#[derive(Deserialize)]
+struct SettingsDoc {
+    roles: std::collections::BTreeMap<String, SettingsRole>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SettingsRole {
+    Choice {
+        harness: String,
+        model: String,
+        effort: String,
+    },
+    State(String),
+}
+
+pub fn read_settings<'de, D: Deserializer<'de> + Clone>(document: D) -> Result<Show, String> {
+    crate::settings::read(document.clone()).map_err(str::to_owned)?;
+    let map = SettingsDoc::deserialize(document)
+        .map_err(|_| "Invalid settings shape.".to_owned())?
+        .roles;
+    let pick = |role: Role, key: &str| match map.get(key) {
+        Some(SettingsRole::Choice {
+            harness,
+            model,
+            effort,
+        }) => Choice::named(harness, model, effort)
+            .ok_or_else(|| format!("invalid settings choice for {}", role.token())),
+        Some(SettingsRole::State(s)) => {
+            let s = if s == "waits" { "waits" } else { "not set" };
+            Err(format!(
+                "settings role {} is {s}; models show requires a choice for every role",
+                role.token()
+            ))
+        }
+        None => Err("Invalid settings shape.".to_owned()),
+    };
+    let builder = pick(Role::Builder, "builder")?;
+    let row = |follows: bool, choice: Choice| RoleRead {
+        follows: follows.then_some(Follows::Builder),
+        choice,
+    };
+    let opt = |role: Role, key: &str| match map.get(key) {
+        Some(SettingsRole::State(s)) if s == "follows builder" => Ok(row(true, builder.clone())),
+        _ => pick(role, key).map(|c| row(false, c)),
+    };
+    let roles = Roles {
+        orchestrator: row(false, pick(Role::Orchestrator, "orchestrator")?),
+        builder: row(false, builder.clone()),
+        reviewer: row(false, pick(Role::Reviewer, "reviewer")?),
+        small_builder: opt(Role::SmallBuilder, "small_builder")?,
+        fixer: opt(Role::Fixer, "fixer")?,
+    };
+    Ok(finish_show(
+        roles,
+        None,
+        Some(Source::Settings),
+        SETTINGS_FILE,
+        Form::Settings,
+        false,
+        None,
+    ))
+}
+
 fn resolve(p: &Parsed) -> Show {
     let role = |follows: bool, c: &Choice| RoleRead {
         follows: follows.then_some(Follows::Builder),
@@ -629,6 +714,31 @@ fn resolve(p: &Parsed) -> Show {
         }
         (None, None) => unreachable!("parse refuses a file with neither form"),
     };
+    let (form, older) = if p.models.is_some() {
+        (Form::ModelsTable, p.older.as_ref())
+    } else {
+        (Form::OlderTables, None)
+    };
+    finish_show(
+        roles,
+        older_picks,
+        None,
+        FLEET_FILE,
+        form,
+        p.models.is_some() && p.older_present,
+        older,
+    )
+}
+
+fn finish_show(
+    roles: Roles,
+    older_picks: Option<(ByFamily<Pick>, ByFamily<Pick>)>,
+    source: Option<Source>,
+    file: &'static str,
+    read: Form,
+    older_tables_present: bool,
+    older: Option<&Older>,
+) -> Show {
     let (builder, reviewer, fixer) = (
         &roles.builder.choice,
         &roles.reviewer.choice,
@@ -695,19 +805,16 @@ fn resolve(p: &Parsed) -> Show {
     }
     let mut show = Show {
         schema: "openwiz.models-show.v1",
-        file: FLEET_FILE,
-        read: if p.models.is_some() {
-            Form::ModelsTable
-        } else {
-            Form::OlderTables
-        },
-        older_tables_present: p.models.is_some() && p.older_present,
+        source,
+        file,
+        read,
+        older_tables_present,
         roles,
         reviews,
         fixers,
         warnings,
     };
-    if let (Some(_), Some(older)) = (&p.models, &p.older) {
+    if let Some(older) = older {
         let now = show.older_rows();
         for (i, was) in older.rows().iter().enumerate() {
             if now[i].as_ref() != Some(was) {

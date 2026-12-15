@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+DEFAULT_OUTPUT = (
+    'Current session\n'
+    '█████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  18% used\n'
+    'Resets 2030-01-10T15:00:00Z\n'
+    '\n'
+    'Current week (all models)\n'
+    '█████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  42.5% used\n'
+    'Resets 2030-01-13T00:00:00Z\n'
+    '\n'
+    'Current week (Sonnet only)\n'
+    '░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used\n'
+    'Resets 2030-01-13T00:00:00Z\n'
+)
+
+
+def log_call():
+    path = os.environ.get('FAKE_CLAUDE_LOG')
+    if not path:
+        return
+    entry = {
+        'argv': sys.argv[1:],
+        'config_dir': os.environ.get('CLAUDE_CONFIG_DIR'),
+        'cwd': os.getcwd(),
+    }
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(entry) + '\n')
+
+
+def main():
+    log_call()
+    if sys.argv[1:] != ['-p', '/usage']:
+        print('unexpected fake claude args: ' + ' '.join(sys.argv[1:]), file=sys.stderr)
+        return 2
+    mode = os.environ.get('FAKE_CLAUDE_MODE', '')
+    profiles_raw = os.environ.get('FAKE_CLAUDE_PROFILES')
+    if not mode and profiles_raw:
+        mapping = json.loads(profiles_raw)
+        cfg = os.environ.get('CLAUDE_CONFIG_DIR') or ''
+        key = os.path.basename(cfg.rstrip(os.sep)) if cfg else 'default'
+        mode = mapping.get(key, '')
+    if mode.startswith('fixture:'):
+        with open(os.path.join(HERE, mode.split(':', 1)[1]), encoding='utf-8') as f:
+            sys.stdout.write(f.read())
+        return 0
+    if mode.startswith('raw:'):
+        sys.stdout.write(mode[4:])
+        return 0
+    if mode.startswith('raw-fail:'):
+        sys.stdout.write(mode[9:])
+        return 1
+    if mode.startswith('stderr-fail:'):
+        sys.stderr.write(mode[12:])
+        return 1
+    if mode == 'signed-out':
+        sys.stderr.write('Not logged in \u00b7 Please run /login\n')
+        return 1
+    if mode == 'signed-out-zero':
+        sys.stdout.write('Not logged in \u00b7 Please run /login\n')
+        return 0
+    if mode == 'signed-out-leak':
+        marker = os.environ.get('FAKE_LEAK_MARKER', '')
+        acct = 'acct' + '_fake_99'
+        sys.stderr.write(f'Not logged in ({marker} {acct}) \u00b7 Please run /login\n')
+        return 1
+    if mode == 'valid-with-leak':
+        marker = os.environ.get('FAKE_LEAK_MARKER', '')
+        email, org = 'user' + '@' + 'example.invalid', 'org' + '_fake_42'
+        sys.stdout.write(DEFAULT_OUTPUT + f'\nAccount: {marker} {email}\n')
+        sys.stderr.write(f'debug: {marker} {org}\n')
+        return 0
+    if mode == 'flood':
+        sys.stdout.write('x' * (300 * 1024))
+        return 0
+    if mode == 'hang':
+        child = subprocess.Popen([sys.executable, '-I', '-c', 'import time; time.sleep(60)'])
+        pid_file = os.environ.get('FAKE_CHILD_PID')
+        if pid_file:
+            with open(pid_file, 'a', encoding='utf-8') as f:
+                f.write(f'{child.pid}\n')
+        try:
+            time.sleep(60)
+        finally:
+            child.kill()
+            child.wait()
+        return 0
+    sys.stdout.write(DEFAULT_OUTPUT)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

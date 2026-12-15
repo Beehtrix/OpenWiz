@@ -12,7 +12,7 @@ starting. A wake or a stop holds the run's lock throughout. No answer after a sp
 It never reads, adds or passes a login: room-cli runs with the caller's environment, unchanged.
 Linux or macOS; standard library only.
 """
-import fcntl, importlib.machinery, importlib.util, json, os, re, secrets, subprocess, sys, tempfile
+import datetime, fcntl, importlib.machinery, importlib.util, json, math, os, re, secrets, subprocess, sys, tempfile
 
 sys.dont_write_bytecode = True
 
@@ -431,12 +431,211 @@ def stop_without_a_record(run):
     return {'run': run, 'stopped': True}
 
 
+USAGE_PROVIDERS = {'claude': 'claude-code', 'claude-code': 'claude-code', 'codex': 'codex',
+                   'antigravity': 'acp-antigravity', 'acp-antigravity': 'acp-antigravity',
+                   'cursor': 'acp-cursor', 'acp-cursor': 'acp-cursor'}
+USAGE_PLAN_LABELS = {'default': 'default', 'pro': 'pro'}
+USAGE_WINDOW_LABELS = {'Session': 'Session', 'Weekly': 'Weekly', 'Five-hour': 'Five-hour', '3P': '3P'}
+USAGE_IN = frozenset(('authenticated', 'ok', 'signed-in', 'signed_in', 'active'))
+USAGE_OUT = frozenset(('unauthenticated', 'signed-out', 'signed_out'))
+USAGE_REASONS = {'no-meter': 'this harness has no meter command', 'probe-failed': 'probe failed'}
+USAGE_PRIVATE = re.compile(
+    r'[@\x00-\x1f\x7f]|(?:^|[^A-Za-z0-9])(?:acct|org|usr|mch|prj|proj|thr|auto)_[A-Za-z0-9_-]+'
+    r'|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_|glpat-|xox[abprs]-'
+    r'|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{8,}\.|-----BEGIN|[A-Za-z0-9+=_-]{40,}')
+USAGE_ISO = re.compile(r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})$')
+EPOCH_ZERO = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+
+
+def usage_public(value, holds_credential, pattern=None):
+    return (isinstance(value, str) and bool(value) and not USAGE_PRIVATE.search(value)
+            and (pattern is None or bool(re.fullmatch(pattern, value))) and passable(holds_credential, value))
+
+
+def usage_num(value):
+    return value if type(value) in (int, float) and math.isfinite(value) else None
+
+
+def usage_json(text):
+    try:
+        return json.loads(text, object_pairs_hook=unique), True
+    except (ValueError, Refused):
+        return None, False
+
+
+def usage_utc(value):
+    if value in (None, ''):
+        return None, False, True
+    m = isinstance(value, str) and USAGE_ISO.fullmatch(value.strip())
+    if not m:
+        return None, False, False
+    y, mo, d, hh, mm, ss, _, tz = m.groups()
+    th, tm = (0, 0) if tz == 'Z' else (int(tz[1:3]), int(tz[4:6]))
+    try:
+        if th >= 24 or tm >= 60:
+            raise ValueError
+        off = datetime.timezone(datetime.timedelta(hours=th, minutes=tm) * (-1 if tz[0] == '-' else 1))
+        dt = datetime.datetime(int(y), int(mo), int(d), int(hh), int(mm), int(ss or 0), tzinfo=off).astimezone(datetime.timezone.utc)
+    except (ValueError, OverflowError):
+        return None, False, False
+    out = dt.strftime('%Y-%m-%dT%H:%M:%SZ') if 1 <= dt.year <= 9999 else ''
+    return (None, True, True) if dt == EPOCH_ZERO else ((out, False, True) if len(out) == 20 else (None, False, False))
+
+
+def read_usage(holds_credential):
+    req, ok = usage_json(sys.stdin.read())
+    if not (ok and isinstance(req, dict) and set(req) == {'accounts'} and isinstance(req['accounts'], list)):
+        raise Refused('the input needs exactly one JSON object with accounts', 'send only {"accounts": [...]}; never a login')
+    seen = set()
+    for item in req['accounts']:
+        if not (isinstance(item, dict) and {'label', 'harness'} <= set(item) <= {'label', 'harness', 'profile'}):
+            raise Refused('an account entry is not valid', 'send label, harness, and optionally profile')
+        label, harness = item['label'], item['harness']
+        lane = 'cloudroom:%s:%s' % (harness, label) if isinstance(label, str) and isinstance(harness, str) else ''
+        if not (usage_public(label, holds_credential, r'[A-Za-z0-9_-]{1,32}') and usage_public(harness, holds_credential, r'[A-Za-z0-9._-]{1,60}')
+                and len(lane) <= 120 and usage_public(lane, holds_credential)) or (harness, label) in seen:
+            raise Refused('accounts has an invalid or repeated account', 'send unique public harness and account labels; never an email, id or credential')
+        seen.add((harness, label))
+        if 'profile' in item:
+            p = item['profile']
+            var, fld = (p.get('variable'), p.get('folder')) if isinstance(p, dict) else (None, None)
+            if not (isinstance(p, dict) and set(p) == {'variable', 'folder'}
+                    and isinstance(var, str) and re.fullmatch(r'[A-Z][A-Z0-9_]{0,63}', var) and passable(holds_credential, var)
+                    and isinstance(fld, str) and len(fld) <= 200 and re.fullmatch(r'~(/[A-Za-z0-9._-]+)+', fld)
+                    and not re.search(r'/\.\.?(?:/|$)', fld) and passable(holds_credential, fld)):
+                raise Refused('profile is not valid', 'send upper-case variable and ~/ folder without . or .. segments')
+    return req['accounts']
+
+
+def usage_lane(lane, label, source, checked_at, status, windows=None, reason=None, left=None):
+    return {'lane': lane, 'label': label, 'driver': 'cloudroom', 'source': source, 'status': status,
+            'windows': [] if windows is None else windows, 'checked_at': checked_at,
+            **({'reason': reason, 'message': USAGE_REASONS[reason]} if status == 'unavailable' else {}),
+            **({'left': left} if left is not None else {})}
+
+
+def usage_plan(checked_at, holds_credential):
+    src = 'room-cli cloud status'
+    fail = lambda st='unavailable': usage_lane('cloudroom:plan:default', 'default', src, checked_at, st, reason='probe-failed' if st == 'unavailable' else None)
+    try:
+        code, out, said = room('cloud', 'status', '--json')
+    except Refused:
+        return fail()
+    if code != 0:
+        return fail('signed-out' if said == 'room-cli is not signed in' else 'unavailable')
+    data, ok = usage_json(out)
+    pu = data.get('planUsage') if ok and isinstance(data, dict) else None
+    if ok and isinstance(data, dict) and pu is None and (data.get('authenticated') is False or data.get('signedIn') is False
+            or (isinstance(data.get('status'), str) and data['status'].strip().lower() in USAGE_OUT)):
+        return fail('signed-out')
+    if not isinstance(pu, dict):
+        return fail()
+    plan = pu.get('plan')
+    slug = None
+    if plan in (None, ''):
+        slug = 'default'
+    elif isinstance(plan, str):
+        slug = USAGE_PLAN_LABELS.get(plan.strip().lower())
+    credits, limit = usage_num(pu.get('credits')), usage_num(pu.get('creditsLimit'))
+    extra = 0 if pu.get('extraCredits') is None else usage_num(pu.get('extraCredits'))
+    extra_total = None if pu.get('extraCreditsTotal') is None else usage_num(pu.get('extraCreditsTotal'))
+    resets_at, _, ok_reset = usage_utc(pu.get('resetsAt'))
+    if (slug is None or not passable(holds_credential, slug) or None in (credits, limit, extra)
+            or min(credits, limit, extra) < 0 or not ok_reset
+            or (pu.get('extraCreditsTotal') is not None and (extra_total is None or extra_total < extra))):
+        return fail()
+    left, total = limit - credits + extra, limit + (extra_total if extra_total is not None else extra)
+    if not (0 <= left <= total) or not math.isfinite(total):
+        return fail()
+    pct = 100
+    if left > 0:
+        pct = min((total - left) / total * 100, math.nextafter(100, 0))
+        rounded = round(pct, 2)
+        if 0 < rounded < 100:
+            pct = rounded
+    return usage_lane('cloudroom:plan:' + slug, slug, src, checked_at, 'signed-in',
+                      windows=[{'label': 'Plan period', 'used_percent': pct, 'resets_at': resets_at}],
+                      left={'amount': left, 'unit': 'credits'})
+
+
+def usage_settings_entries(out):
+    data, ok = usage_json(out)
+    if isinstance(data, dict) and 'providers' in data:
+        ok, data = ok and not any(k in USAGE_PROVIDERS for k in data if k != 'providers'), data['providers']
+    entries = {}
+    for key, val in (data.items() if ok and isinstance(data, dict) else ((None, v) for v in data) if ok and isinstance(data, list) else [(None, None)]):
+        names = ([key] if key is not None else [val[k] for k in ('provider', 'providerId', 'id') if k in val]) if isinstance(val, dict) else []
+        canons = {USAGE_PROVIDERS.get(n, n) for n in names} if names and all(isinstance(n, str) and n for n in names) else set()
+        if len(canons) != 1 or next(iter(canons)) in entries:
+            return None
+        entries[next(iter(canons))] = val
+    return entries
+
+
+def usage_provider_lane(account, entry, checked_at, holds_credential):
+    # PRIVACY: emit only the owner's account label and public window metrics; ignore accountKey, emails and ids.
+    lane, label, src = 'cloudroom:%s:%s' % (account['harness'], account['label']), account['label'], 'room-cli settings usage'
+    fail = lambda st='unavailable': usage_lane(lane, label, src, checked_at, st, reason='probe-failed' if st == 'unavailable' else None)
+    status = entry.get('status').strip().lower() if isinstance(entry, dict) and isinstance(entry.get('status'), str) else ''
+    if status in USAGE_OUT:
+        return fail('signed-out')
+    if status not in USAGE_IN or not isinstance(entry.get('windows'), list):
+        return fail()
+    windows, seen = [], set()
+    for w in entry['windows']:
+        if not isinstance(w, dict):
+            return fail()
+        pct = usage_num(w.get('usedPercent'))
+        resets_at, is_epoch, ok = usage_utc(w.get('resetsAt'))
+        if pct is None or not 0 <= pct <= 100 or not ok:
+            return fail()
+        if is_epoch and pct == 0:
+            continue
+        raw_label = w.get('label')
+        wl = USAGE_WINDOW_LABELS.get(raw_label.strip()) if isinstance(raw_label, str) else None
+        if wl is None or wl in seen or not passable(holds_credential, wl):
+            return fail()
+        seen.add(wl)
+        windows.append({'label': wl, 'used_percent': pct, 'resets_at': resets_at})
+    return usage_lane(lane, label, src, checked_at, 'signed-in', windows=windows) if windows else fail()
+
+
+def usage(accounts, holds_credential):
+    checked_at = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    lanes = [usage_plan(checked_at, holds_credential)]
+    mapped = [USAGE_PROVIDERS.get(a['harness']) for a in accounts]
+    readable_providers = {
+        provider for account, provider in zip(accounts, mapped)
+        if provider and mapped.count(provider) == 1 and 'profile' not in account
+    }
+    state, entries = None, None
+    if readable_providers:
+        try:
+            code, out, said = room('settings', 'usage', '--json')
+        except Refused:
+            code, out, said = 1, '', ''
+        entries = usage_settings_entries(out) if code == 0 else None
+        state = ('signed-out' if said == 'room-cli is not signed in' else 'probe-failed') if code != 0 else ('ok' if entries is not None else 'probe-failed')
+    for a, prov in zip(accounts, mapped):
+        lane, label, src = 'cloudroom:%s:%s' % (a['harness'], a['label']), a['label'], 'room-cli settings usage'
+        if prov not in readable_providers or state != 'ok':
+            signed_out = prov in readable_providers and state == 'signed-out'
+            lanes.append(usage_lane(lane, label, src, checked_at, 'signed-out' if signed_out else 'unavailable',
+                                    reason=None if signed_out else ('no-meter' if not prov else 'probe-failed')))
+        else:
+            lanes.append(usage_provider_lane(a, entries.get(prov), checked_at, holds_credential))
+    return {'schema': 'openwiz.usage.v1', 'lanes': lanes}
+
+
 def answer(cmd):
     if cmd == 'version':
         return VERSION
     if cmd == 'schema':
         with open(os.path.join(HERE, 'schema.json')) as f:
             return json.load(f)
+    if cmd == 'usage':
+        holds_credential = credential_check()
+        return usage(read_usage(holds_credential), holds_credential)
     if cmd == 'start':
         holds_credential = credential_check()
         req = refuse_unlisted_effort(no_credentials(read(START, START_OPTIONAL), holds_credential))

@@ -911,6 +911,66 @@ class Install(Base):
         path.write_bytes(good)
         path.chmod(0o600)
 
+    def test_symlinked_applications_directory_and_destination_are_refused(self):
+        with self.subTest('linux place refuses symlinked Applications directory'):
+            base = self.base / 'linux-symlink-parent'
+            base.mkdir()
+            host, state = FakeHost(base), base / 'state'
+            elsewhere = base / 'elsewhere'
+            elsewhere.mkdir()
+            (host.home / 'Applications').symlink_to(elsewhere)
+            operation = cloudroom.install(host, state)['operation']
+            result = cloudroom.install(host, state, yes=True, operation=operation['operation_id'])
+            self.assertEqual(result['operation']['phase'], 'failed')
+            self.assertEqual(result['operation']['reason'], 'install_failed')
+            self.assertEqual(list(elsewhere.iterdir()), [])
+
+        with self.subTest('linux copy_verifies refuses symlinked AppImage destination'):
+            base = self.base / 'linux-symlink-dest'
+            base.mkdir()
+            host, state = FakeHost(base), base / 'state'
+            operation = cloudroom.install(host, state)['operation']
+            elsewhere = host.plant_appimage(base / 'elsewhere/Cloudroom.AppImage', (FIXTURES / APPIMAGE).read_bytes())
+            apps = host.home / 'Applications'
+            apps.mkdir(parents=True, exist_ok=True)
+            (apps / 'Cloudroom.AppImage').symlink_to(elsewhere)
+            self.assertIsNone(cloudroom.copy_verifies(host, operation['request']))
+
+        with self.subTest('linux checked_appimage refuses symlinked Applications directory'):
+            base = self.base / 'linux-symlink-parent-after-install'
+            base.mkdir()
+            host, state = FakeHost(base), base / 'state'
+            operation = cloudroom.install(host, state)['operation']
+            self.assertEqual(cloudroom.install(host, state, yes=True, operation=operation['operation_id'])['code'],
+                             'cloudroom_installed')
+            elsewhere = base / 'moved-apps'
+            (host.home / 'Applications').rename(elsewhere)
+            (host.home / 'Applications').symlink_to(elsewhere)
+            self.assertIsNone(cloudroom.checked_appimage(host, cloudroom.Records(state).read()))
+            self.assertEqual(cloudroom.status(host, state)['code'], 'cloudroom_destination_blocked')
+            with self.assertRaises(cloudroom.Refused):
+                cloudroom.sign_in(host, state)
+            self.assertEqual(host.opened, [])
+
+        with self.subTest('macos place and copy_verifies refuse symlinked Applications and app bundle'):
+            base = self.base / 'mac-symlink'
+            base.mkdir()
+            mac, state = FakeHost(base, 'Darwin', 'arm64'), base / 'state'
+            elsewhere = base / 'elsewhere'
+            elsewhere.mkdir()
+            (mac.root / 'Applications').symlink_to(elsewhere)
+            operation = cloudroom.install(mac, state)['operation']
+            result = cloudroom.install(mac, state, yes=True, operation=operation['operation_id'])
+            self.assertEqual(result['operation']['phase'], 'failed')
+            self.assertEqual(result['operation']['reason'], 'install_failed')
+            self.assertEqual(list(elsewhere.iterdir()), [])
+            (mac.root / 'Applications').unlink()
+            (mac.root / 'Applications').mkdir()
+            real_app = elsewhere / 'Cloudroom.app'
+            (real_app / 'Contents').mkdir(parents=True)
+            mac.mac_app().symlink_to(real_app)
+            self.assertIsNone(cloudroom.copy_verifies(mac, operation['request']))
+
 
 class Login(Base):
     def installed(self, status):

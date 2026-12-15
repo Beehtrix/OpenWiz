@@ -463,7 +463,7 @@ fn blocker(view: &FleetView, reads: &Records<'_>, b: Number) -> String {
     format!("#{b} {merged} ({place})")
 }
 
-fn incomplete(read: &Read) -> Option<String> {
+pub(crate) fn incomplete(read: &Read) -> Option<String> {
     let failed = |why: &Failed| {
         Some(format!(
             "{}: {}",

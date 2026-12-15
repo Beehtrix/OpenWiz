@@ -1,0 +1,14 @@
+Current session
+░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+Resets 7:20pm (America/Los_Angeles)
+
+Current week (all models)
+██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  12% used
+Resets Nov 27 at 5pm (America/Los_Angeles)
+
+Current week (Opus only)
+████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  8% used
+
+Current week (Fable)
+██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  4% used
+Resets in 2h 30m

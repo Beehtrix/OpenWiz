@@ -17,10 +17,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import store
 
-DESCRIPTION = "OpenWiz setup: prepare one project and check each connection independently (#1105).\n\n  setup.py prepare --repository OWNER/NAME --project PRJ --operator NAME \\\n      --service-issue N --answer-thread THR --harness H --model M --effort E\n      With --host NAME other than cloud, omit --project and --answer-thread.\n      Without --yes: records the proposed settings and prints their effects,\n      operation id and fingerprint; nothing else is saved. With\n      --yes --operation ID: saves exactly that preview's settings.\n  setup.py check\n      Reads CloudRoom through the installed openwiz CLI, the agents' own\n      GitHub login through gh, and OpenWiz's App through GitHub's App API, and\n      records one result code per component. Reads only: the App's\n      installation token is minted to prove access, then discarded. Beside\n      each code it prints one `next` line: the exact command to run, or the\n      person's step (#2143).\n\nResults go to owner-only `<state>/setup/state.json` (store.py). Output is JSON with fixed public codes: never a token, key,\nprovider body or URL with credentials. No personal-token fallback for the App.\nPython 3.9+, standard library and /usr/bin/openssl only.\n"
+DESCRIPTION = "OpenWiz setup: prepare one project and check each connection independently (#1105).\n\n  setup.py prepare --repository OWNER/NAME --project PRJ --operator NAME \\\n      --service-issue N --answer-thread THR --harness H --model M --effort E\n      With --host NAME other than cloud, omit --project and --answer-thread.\n      Without --yes: records the proposed settings and prints their effects,\n      operation id and fingerprint; nothing else is saved. With\n      --yes --operation ID: saves exactly that preview's settings.\n  setup.py check [--host NAME]\n      Reads CloudRoom through the installed openwiz CLI (skipped when the\n      chosen or saved host is not cloud), the agents' own GitHub login through\n      gh, and OpenWiz's App through GitHub's App API, and records one result\n      code per component. Reads only: the App's installation token is minted to\n      prove access, then discarded. Beside each code it prints one `next` line:\n      the exact command to run, or the person's step (#2143).\n\nResults go to owner-only `<state>/setup/state.json` (store.py). Output is JSON with fixed public codes: never a token, key,\nprovider body or URL with credentials. No personal-token fallback for the App.\nPython 3.9+, standard library and /usr/bin/openssl only.\n"
 
 HERE = Path(__file__).resolve().parent
 PROFILE = {'metadata': 'read', 'contents': 'write', 'issues': 'write',
@@ -229,9 +230,17 @@ def table(lines):
 
 
 PLACEHOLDER = re.compile(r'<[A-Za-z][^<>\n]*>')
+INLINE_CODE = re.compile(r'`[^`\n]*`')
+SOURCE = re.compile(r'(?:^|\s)Source:\s+\S')
 MODELS_HEADER = ['Role', 'Harness', 'Model', 'Effort', '`room-cli thread spawn` flags']
 MODEL_ID = r'[A-Za-z0-9._-]+'
 MODEL_FLAGS = re.compile(r'`--provider %s --model %s(?:/%s)* --reasoning-level %s`' % ((MODEL_ID,) * 4))
+CHOICE_FLAGS = re.compile(r'`--provider %s(?: --model %s(?:/%s)*)? --reasoning-level %s`' % ((MODEL_ID,) * 4))
+
+
+def has_unfilled_placeholder(line):
+    target = line if line.strip().startswith('|') else INLINE_CODE.sub('', line)
+    return PLACEHOLDER.search(target) is not None
 
 
 def models_usable(text, body):
@@ -246,127 +255,167 @@ def models_usable(text, body):
     if len(rows) < 2 or rows[0] != MODELS_HEADER or rows[1] != ['---'] * 5 or None in rows:
         return False
     names = [row[0] if len(row) == 5 else None for row in rows[2:]]
-    if names[:3] != ['Orchestrator', 'Builder', 'Reviewer'] or names[3:] not in (
-            [], ['Small builder'], ['Fixer'], ['Small builder', 'Fixer']):
+    if names[:3] != ['Orchestrator', 'Builder', 'Reviewer']:
         return False
+    rest = names[3:]
+    idx = 0
+    if idx < len(rest) and rest[idx] == 'Small builder':
+        idx += 1
+    if idx < len(rest) and rest[idx] == 'Fixer':
+        idx += 1
+    fb = 1
+    while idx < len(rest):
+        if rest[idx] != f'Reviewer fall-back {fb}':
+            return False
+        idx += 1
+        fb += 1
     for role, harness, model, effort, flags in rows[2:]:
         if harness == 'follows Builder':
             if role not in ('Small builder', 'Fixer') or model or effort or flags:
                 return False
             continue
-        if not (harness and model and effort) or not MODEL_FLAGS.fullmatch(flags):
+        pattern = MODEL_FLAGS if role == 'Orchestrator' else CHOICE_FLAGS
+        if not (harness and model and effort) or not pattern.fullmatch(flags):
             return False
     return True
 
 
-def fleet_settings_usable(text):
+def fleet_settings_issue(text):
     found = sections(text)
     reviewers = [name for name in found if name.startswith('Reviewer')]
     builders = [name for name in found if name.startswith('Builder')]
     needed = ['Test commands', 'CI checks', 'Standing merge rules']
     if 'Models' in found:
         if not models_usable(text, found['Models']):
-            return False
+            return 'the Models table in docs/agents/fleet.md is invalid or incomplete'
         needed.insert(0, 'Models')
         builders = reviewers = []
     elif not reviewers:
-        return False
+        return 'docs/agents/fleet.md is missing a Models or Reviewer section'
     else:
         needed.insert(0, 'Builder')
-    if not all(name in found for name in needed):
-        return False
+    for name in needed:
+        if name not in found:
+            return f'docs/agents/fleet.md is missing the "{name}" section'
     for name in needed + builders + reviewers:
         body = found[name]
-        if any(PLACEHOLDER.search(line) for line in body):
-            return False
-        if not any(line.startswith('Source: ') and len(line) > len('Source: ') for line in body):
-            return False
+        if any(has_unfilled_placeholder(line) for line in body):
+            return f'section "{name}" in docs/agents/fleet.md still has an unfilled placeholder'
+        if not any(SOURCE.search(line) for line in body):
+            return f'section "{name}" in docs/agents/fleet.md has no Source: line'
     for name in builders + reviewers:
         values = {row.get('Setting'): row.get('Value', '') for row in table(found[name])}
         if not all(values.get(key) for key in ('Harness', 'Model', 'Effort')):
-            return False
+            return f'section "{name}" in docs/agents/fleet.md is missing Harness, Model or Effort'
     if not any(row.get('Command', '').strip('`') for row in table(found['Test commands'])):
-        return False
+        return 'section "Test commands" in docs/agents/fleet.md has no command row'
     if not any(row.get('Check', '').strip('`') for row in table(found['CI checks'])):
-        return False
+        return 'section "CI checks" in docs/agents/fleet.md has no check row'
     merge = found['Standing merge rules']
     rows = [row for row in table(merge) if all(cell.strip() for cell in row.values())]
     waits = any(line.strip() == 'None yet: every merge waits for the user.' for line in merge)
-    return bool(rows) or waits
+    if not (rows or waits):
+        return 'section "Standing merge rules" in docs/agents/fleet.md has no standing merge rule'
+    return None
 
 
-def check_brain(brain, repository, read=gh):
+def fleet_settings_usable(text):
+    return fleet_settings_issue(text) is None
+
+
+def check_brain_detail(brain, repository, read=gh):
     if brain is None or brain['code_repository'].lower() != repository.lower():
-        return 'project_verified'
+        return 'project_verified', None
     home = brain['brain_repository']
     code, repo = read(f'repos/{home}')
     if code is None:
-        return 'project_unreadable'
+        return 'project_unreadable', None
     if code != 0 or type(repo) is not dict or not str(repo.get('full_name', '')).lower() == home.lower() \
             or repo.get('private') is not True or repo.get('visibility') != 'private':
-        return 'project_settings_missing' if code == 0 or not_found(code, repo) else 'project_unreadable'
+        if code == 0 or not_found(code, repo):
+            return 'project_settings_missing', 'the private brain repository is missing or not private'
+        return 'project_unreadable', None
     code, record = read(f"repos/{home}/contents/{brain['folder']}/settings.json")
     if code != 0 or type(record) is not dict or record.get('encoding') != 'base64':
-        return 'project_settings_missing' if code == 0 or not_found(code, record) else 'project_unreadable'
+        if code == 0 or not_found(code, record):
+            return 'project_settings_missing', f"the brain's {brain['folder']}/settings.json is missing or unmerged"
+        return 'project_unreadable', None
     try:
         settings = json.loads(base64.b64decode(record.get('content', ''), validate=False),
                               object_pairs_hook=store.unique)
     except ValueError:
-        return 'project_settings_missing'
+        return 'project_settings_missing', f"the brain's {brain['folder']}/settings.json is unreadable"
     if (type(settings) is not dict or settings.get('brain_location') != brain['location']
             or str(settings.get('code_repository', '')).lower() != brain['code_repository'].lower()
             or str(settings.get('brain_repository', '')).lower() != home.lower()):
-        return 'project_settings_missing'
-    return 'project_verified'
+        return 'project_settings_missing', f"the brain's {brain['folder']}/settings.json does not match this project"
+    return 'project_verified', None
 
 
-def check_project(openwiz, project, runtime, brain=None):
+def check_brain(brain, repository, read=gh):
+    return check_brain_detail(brain, repository, read)[0]
+
+
+def check_project_detail(openwiz, project, runtime, brain=None):
     if project is None:
-        return 'project_unprepared'
+        return 'project_unprepared', None
     if project['runtime'] is None or runtime_pin(runtime) != project['runtime']:
-        return 'project_runtime_missing'
+        return 'project_runtime_missing', None
     repository = project['repository']
     local = 'host' in project
     read = github_com if local else gh
     if local:
         code, repo = read(f'repos/{repository}')
         if not_found(code, repo):
-            return 'project_no_write'
+            return 'project_no_write', None
         if code != 0 or type(repo) is not dict:
-            return 'project_unreadable'
+            return 'project_unreadable', None
         permissions = repo.get('permissions')
         if type(permissions) is not dict or type(permissions.get('push')) is not bool:
-            return 'project_unreadable'
+            return 'project_unreadable', None
         if not permissions['push']:
-            return 'project_no_write'
+            return 'project_no_write', None
     code, issue = read(f"repos/{repository}/issues/{project['service_issue']}")
     if code is None:
-        return 'project_unreadable'
+        return 'project_unreadable', None
     if (code != 0 or type(issue) is not dict or issue.get('state') != 'open'
             or issue.get('number') != project['service_issue'] or 'pull_request' in issue):
-        return 'project_issue_refused' if code == 0 or not_found(code, issue) else 'project_unreadable'
+        return ('project_issue_refused' if code == 0 or not_found(code, issue) else 'project_unreadable'), None
     code, settings = read(f'repos/{repository}/contents/docs/agents/fleet.md')
     if code != 0 or type(settings) is not dict or settings.get('encoding') != 'base64':
-        return 'project_settings_missing' if code == 0 or not_found(code, settings) else 'project_unreadable'
+        if code == 0 or not_found(code, settings):
+            return 'project_settings_missing', 'docs/agents/fleet.md is missing'
+        return 'project_unreadable', None
     try:
         text = base64.b64decode(settings.get('content', ''), validate=False).decode()
     except ValueError:
-        return 'project_settings_missing'
-    if not fleet_settings_usable(text):
-        return 'project_settings_missing'
+        return 'project_settings_missing', 'docs/agents/fleet.md could not be decoded'
+    issue_detail = fleet_settings_issue(text)
+    if issue_detail is not None:
+        return 'project_settings_missing', issue_detail
     if local:
-        return check_brain(brain, repository, read)
+        return check_brain_detail(brain, repository, read)
     if openwiz is None:
-        return 'project_unreadable'
+        return 'project_unreadable', None
     code, thread = run([str(openwiz), 'show', project['answer_thread'], '--json'])
     if code == 3:
-        return 'project_answer_refused'
+        return 'project_answer_refused', None
     if code != 0 or type(thread) is not dict:
-        return 'project_unreadable'
+        return 'project_unreadable', None
     group = (thread.get('data') or {}).get('session', {}).get('group', {})
     if group.get('kind') != 'project' or group.get('id') != project['project']:
-        return 'project_answer_refused'
-    return check_brain(brain, project['repository'])
+        return 'project_answer_refused', None
+    return check_brain_detail(brain, project['repository'])
+
+
+_LAST_PROJECT_DETAIL = None
+
+
+def check_project(openwiz, project, runtime, brain=None):
+    global _LAST_PROJECT_DETAIL
+    code, detail = check_project_detail(openwiz, project, runtime, brain)
+    _LAST_PROJECT_DETAIL = detail
+    return code
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -602,8 +651,8 @@ DOWNLOAD_PAGE = 'https://www.cloudroom.dev/download'
 INSTALLATIONS = 'https://github.com/settings/installations'
 
 
-def next_steps(results, state, project, openwiz, identity=None):
-    host = (project or {}).get('host', 'cloud')
+def next_steps(results, state, project, openwiz, identity=None, host=None, project_detail=None):
+    host = host if host is not None else (project or {}).get('host', 'cloud')
     where = ['--state-dir', shlex.quote(str(state))]
     app_tool = HERE.parent / 'github-app/setup.py'
     if not app_tool.is_file():
@@ -625,13 +674,16 @@ def next_steps(results, state, project, openwiz, identity=None):
         return tool(HERE / 'setup.py', 'prepare', *[word for key, value in values.items() for word in (
             '--' + key.replace('_', '-'), shlex.quote(value))])
 
-    prepare_first = (
-        f'{prepare("local")} (or {prepare("cloud")} for CloudRoom)'
-        if project is None else prepare()
-    )
+    if project is not None:
+        prepare_first = prepare()
+    elif host != 'cloud':
+        prepare_first = prepare(host)
+    else:
+        prepare_first = f'{prepare("local")} (or {prepare("cloud")} for CloudRoom)'
 
     repository = project['repository'] if project is not None else 'OWNER/NAME'
-    again = tool(HERE / 'setup.py', 'check')
+    again = (tool(HERE / 'setup.py', 'check', '--host', shlex.quote(host))
+             if project is None and host != 'cloud' else tool(HERE / 'setup.py', 'check'))
     cloudroom = HERE.parent / 'cloudroom/cloudroom.py'
     sign_in = f"Sign in to CloudRoom in its own window with {tool(cloudroom, 'sign-in')}, then run {again} again."
     preview = tool(cloudroom, 'install')
@@ -675,7 +727,10 @@ def next_steps(results, state, project, openwiz, identity=None):
         'project_runtime_missing': f'The project is pinned to another OpenWiz build: prepare it again from this build with {prepare()}.',
         'project_unreadable': f'GitHub or CloudRoom could not be read for the project: check `gh auth status` and the CloudRoom sign-in, then run {again} again.',
         'project_issue_refused': f'That issue is not an open issue in {repository}: open one for service records, then prepare again with its number: {prepare(service_issue="N")}.',
-        'project_settings_missing': f"{repository} has no usable fleet settings (docs/agents/fleet.md, and the brain's settings after init): ask your agent to run the setup skill there, then run {again} again.",
+        'project_settings_missing': (
+            f"{repository} has no usable fleet settings ({project_detail}; docs/agents/fleet.md, and the brain's settings after init): ask your agent to run the setup skill there, then run {again} again."
+            if project_detail else
+            f"{repository} has no usable fleet settings (docs/agents/fleet.md, and the brain's settings after init): ask your agent to run the setup skill there, then run {again} again."),
         'project_answer_refused': f"That answer thread is not in the project's CloudRoom project: pick one that is, then prepare again: {prepare(answer_thread='THR')}.",
         'project_verified': 'None: the project is ready.',
         'app_missing': (f'None: you skipped the App for {repository}, so your personal GitHub login acts instead.' if skipped else
@@ -694,7 +749,7 @@ def next_steps(results, state, project, openwiz, identity=None):
         'app_verified': 'None: the App can act on the project.',
     }
     if host != 'cloud':
-        program = HARNESS_PROGRAMS.get(project['harness'], 'the chosen harness')
+        program = HARNESS_PROGRAMS.get((project or {}).get('harness'), 'the chosen harness')
         local_models = models[:-1] + f' --host {host}`'
         choose = prepare(harness='HARNESS', model='MODEL', effort='EFFORT')
         steps.update({
@@ -716,6 +771,13 @@ def next_steps(results, state, project, openwiz, identity=None):
 
 
 def check(args):
+    explicit_host = getattr(args, 'host', None)
+    if explicit_host is not None:
+        store.require(
+            isinstance(explicit_host, str) and len(explicit_host) <= 40
+            and store.HOST_NAME.fullmatch(explicit_host) is not None
+            and explicit_host != 'cloudroom',
+            'invalid host')
     setup = store.Store(args.state_dir)
     base = api_base(args.api_base)
     generation = setup.start_check()
@@ -728,7 +790,13 @@ def check(args):
             return check_one()
         except Exception:
             return failed
-    host = (project or {}).get('host', 'cloud')
+    saved_host = (project or {}).get('host', 'cloud')
+    if project is not None and explicit_host is not None:
+        store.require(explicit_host == saved_host,
+                      f'prepared project uses --host {saved_host}, not --host {explicit_host}')
+    host = explicit_host if explicit_host is not None else saved_host
+    global _LAST_PROJECT_DETAIL
+    _LAST_PROJECT_DETAIL = None
     results = {'cloudroom': 'cloudroom_not_needed' if host != 'cloud' else
                guarded(lambda: check_cloudroom(openwiz, setup.state), 'cloudroom_unreadable'),
                'harness': guarded(lambda: check_harness(openwiz, project), 'harness_unreadable'),
@@ -736,6 +804,7 @@ def check(args):
                                           'identity_unreadable'),
                'project': guarded(lambda: check_project(openwiz, project, default_runtime(args.runtime),
                                                         before.get('brain')), 'project_unreadable')}
+    project_detail = _LAST_PROJECT_DETAIL if results['project'] == 'project_settings_missing' else None
     results['github_app'], ids = guarded(lambda: check_app(setup.state, project, before['app'], base),
                                          ('app_unreadable', None))
 
@@ -752,7 +821,8 @@ def check(args):
             value['observations'][component] = {'code': code, 'revision': bound, 'at': now}
     setup.update(change)
     report = {'schema': 'openwiz.setup-check.v1', 'results': results,
-              'next': next_steps(results, setup.state, project, openwiz, before.get('identity'))}
+              'next': next_steps(results, setup.state, project, openwiz, before.get('identity'), host=host,
+                                 project_detail=project_detail)}
     if host != 'cloud':
         report['host'] = host
     print(json.dumps(report, sort_keys=True))
@@ -809,10 +879,11 @@ def main():
         command.add_argument('--runtime', help='installed runtime directory (default: this packaged runtime)')
     p = commands.choices['prepare']
     p.add_argument('--repository', required=True)
-    cloud_only = [p.add_argument('--project')]
+    cloud_only = [p.add_argument('--project', help='CloudRoom project id (required only when --host is cloud)')]
     p.add_argument('--operator', required=True)
     p.add_argument('--service-issue', type=int, required=True)
-    cloud_only.append(p.add_argument('--answer-thread'))
+    cloud_only.append(p.add_argument('--answer-thread',
+                                     help='CloudRoom answer thread id (required only when --host is cloud)'))
     p.add_argument('--host', default='cloud', help='where the agents run (default: cloud)')
     p.add_argument('--harness', required=True)
     p.add_argument('--model', required=True)
@@ -820,13 +891,17 @@ def main():
     p.add_argument('--yes', action='store_true')
     p.add_argument('--operation')
     c = commands.choices['check']
+    c.add_argument('--host', help='where the agents run (default: saved project host, else cloud)')
     c.add_argument('--openwiz', help='installed openwiz CLI (default: this package\'s)')
     c.add_argument('--api-base', default=API, help='GitHub API; loopback HTTP for synthetic tests only')
     if sys.argv[1:2] == ['prepare']:
+        rest = sys.argv[2:]
+        before_end = rest[:rest.index('--')] if '--' in rest else rest
+        help_requested = any(arg in ('-h', '--help') for arg in before_end)
         host = argparse.ArgumentParser(add_help=False, exit_on_error=False)
         host.add_argument('--host', default='cloud')
         try:
-            cloud = host.parse_known_args(sys.argv[2:])[0].host == 'cloud'
+            cloud = not help_requested and host.parse_known_args(rest)[0].host == 'cloud'
         except argparse.ArgumentError:
             cloud = False
         for action in cloud_only:

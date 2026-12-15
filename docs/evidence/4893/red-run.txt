@@ -1,0 +1,25 @@
+Red run, CW1 (#4893), before the fix: open schema, no context dispatch or catalogue forms.
+Command: cargo test -p openwiz-tests --test cli-agent -- context:: cp1_catalogue cp1_advertised
+
+test context::cw1_every_contract_object_is_closed_and_the_schema_lints_clean ... FAILED
+test context::cw1_each_golden_home_has_one_golden_report_with_no_private_text ... ok
+test context::cw1_goldens_and_answers_validate_and_every_broken_fixture_is_refused ... FAILED
+test cp1_catalogue_covers_the_public_command_flag_and_schema_matrix ... FAILED
+test cp1_catalogue_is_discoverable_without_sources_or_state ... FAILED
+test context::cw1_show_prints_a_schema_valid_all_unknown_report_on_every_golden_home ... FAILED
+test context::cw1_apply_and_undo_refuse_with_a_not_yet_answer_and_change_nothing ... FAILED
+test cp1_advertised_flags_are_accepted_by_the_shipped_public_parsers ... ok
+thread 'context::cw1_every_contract_object_is_closed_and_the_schema_lints_clean' panicked at tests/cli-agent/context.rs:71:5:
+thread 'context::cw1_goldens_and_answers_validate_and_every_broken_fixture_is_refused' panicked at tests/cli-agent/context.rs:94:9:
+the schema accepted broken item-absolute-home-path
+thread 'cp1_catalogue_covers_the_public_command_flag_and_schema_matrix' panicked at tests/cli-agent/main.rs:163:5:
+  left: 25
+ right: 28
+thread 'cp1_catalogue_is_discoverable_without_sources_or_state' panicked at tests/cli-agent/main.rs:581:5:
+thread 'context::cw1_show_prints_a_schema_valid_all_unknown_report_on_every_golden_home' panicked at tests/cli-agent/context.rs:284:9:
+  left: Some(2)
+ right: Some(0)
+thread 'context::cw1_apply_and_undo_refuse_with_a_not_yet_answer_and_change_nothing' panicked at tests/cli-agent/context.rs:333:9:
+  left: Some(2)
+ right: Some(5)
+test result: FAILED. 2 passed; 6 failed; 0 ignored; 0 measured; 125 filtered out; finished in 2.60s

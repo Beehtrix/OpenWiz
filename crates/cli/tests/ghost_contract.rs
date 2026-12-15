@@ -316,7 +316,7 @@ fn cli_ghost_stubs_refuse_with_stable_exit_and_message() {
         )
     };
 
-    for sub in ["serve", "--stdio", "pair", "bench", "forget"] {
+    for sub in ["bench", "forget"] {
         let (code, stdout, stderr) = run_ghost(&[sub]);
         assert_eq!(code, 5, "ghost {sub} should exit 5, stderr={stderr}");
         assert!(

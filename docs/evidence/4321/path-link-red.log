@@ -1,0 +1,113 @@
+$ python3 -I tools/install/tests/installer/test_installer.py Path_.test_remove_preserves_path_entries_replaced_after_selection Path_.test_remove_unlinks_relative_to_the_pinned_bin_directory Path_.test_remove_reports_path_io_errors_and_retries_without_losing_user_data
+Exit: 1
+FFFFFFFFFFFF
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='file')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 520, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_file(), 'replacement regular file was deleted')
+AssertionError: False is not true : replacement regular file was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='directory')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 523, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue((link / 'keep').is_file(), 'replacement directory was deleted')
+AssertionError: False is not true : replacement directory was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='other-target')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='same-target')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 528, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertEqual((code, result['outcome']), (0, 'removed'))
+AssertionError: Tuples differ: (5, 'refused') != (0, 'removed')
+
+First differing element 0:
+5
+0
+
+- (5, 'refused')
++ (0, 'removed')
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='bin-directory')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='bin-symlink')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='local-directory')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_preserves_path_entries_replaced_after_selection (__main__.Path_.test_remove_preserves_path_entries_replaced_after_selection) (kind='local-symlink')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 526, in test_remove_preserves_path_entries_replaced_after_selection
+    self.assertTrue(link.is_symlink(), 'replacement symlink was deleted')
+AssertionError: False is not true : replacement symlink was deleted
+
+======================================================================
+FAIL: test_remove_unlinks_relative_to_the_pinned_bin_directory (__main__.Path_.test_remove_unlinks_relative_to_the_pinned_bin_directory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 548, in test_remove_unlinks_relative_to_the_pinned_bin_directory
+    self.assertTrue(link.is_file(), 'replacement in the new bin directory was deleted')
+AssertionError: False is not true : replacement in the new bin directory was deleted
+
+======================================================================
+FAIL: test_remove_reports_path_io_errors_and_retries_without_losing_user_data (__main__.Path_.test_remove_reports_path_io_errors_and_retries_without_losing_user_data) (failure='recheck-read')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 582, in test_remove_reports_path_io_errors_and_retries_without_losing_user_data
+    self.assertTrue(link.is_symlink(), 'unvalidated PATH link was deleted')
+AssertionError: False is not true : unvalidated PATH link was deleted
+
+======================================================================
+FAIL: test_remove_reports_path_io_errors_and_retries_without_losing_user_data (__main__.Path_.test_remove_reports_path_io_errors_and_retries_without_losing_user_data) (failure='unlink')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 588, in test_remove_reports_path_io_errors_and_retries_without_losing_user_data
+    self.assertEqual(result['outcome'], 'partial')
+AssertionError: 'refused' != 'partial'
+- refused
++ partial
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.337s
+
+FAILED (failures=12)

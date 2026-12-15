@@ -1,0 +1,15 @@
+{
+  "ready": true,
+  "accountEmail": "synthetic-cloud@example.com",
+  "accountKey": "acct_syn_cloud_0001",
+  "planUsage": {
+    "plan": "pro",
+    "credits": 12000,
+    "creditsLimit": 50000,
+    "extraCredits": 15000,
+    "extraCreditsTotal": 25000,
+    "resetsAt": "2030-01-19T00:00:00.000Z",
+    "threadsLeft": null,
+    "threadsHourLeft": null
+  }
+}

@@ -1,0 +1,28 @@
+#2436 merged with main, where #3307 had already added this row. The row file is main's, unchanged.
+This ticket's model lookup in the fake and its row checks are kept beside main's.
+
+$ python3 -I adapters/local/harnesses/crush/test_row.py
+test_row.py: 11 refusals checked, 0 failed
+exit:0
+
+Planted breaks, each undone after its run:
+
+fake without the model lookup:
+fail with both configured, anthropic/claude-sonnet-4.6 finds no model, as in crush
+test_row.py: 11 refusals checked, 1 failed
+exit:1
+
+row without CRUSH_CLIENT_SERVER=0:
+fail installed runtime: exited 1, stdout={"error": "run run-syn000000001: the first turn ended at once: the harness failed (exit 2)", "next": "read /home/synthetic/state/run-syn000000001.log, fix what it says there, then start again"}
+fail not signed in is a D3 error whose next says to sign in with crush login
+fail a turn gets CRUSH_CLIENT_SERVER=0 over the user's own setting
+fail the wake gets the session id crush logged at start
+fail stop leaves no process of the run
+fail with OpenRouter and Anthropic configured, openrouter/anthropic/claude-sonnet-4.6 reaches crush --model unchanged and runs, on start and wake
+test_row.py: 11 refusals checked, 6 failed
+exit:1
+
+row without signed_out and login_command:
+fail not signed in is a D3 error whose next says to sign in with crush login
+test_row.py: 11 refusals checked, 1 failed
+exit:1

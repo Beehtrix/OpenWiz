@@ -11,10 +11,10 @@ import os
 import re
 import selectors
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
-import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -762,6 +762,16 @@ class SetupTests(KeyFixture):
             with self.assertRaises(urllib.error.HTTPError) as bad:
                 urllib.request.urlopen(callback + "?code=synthetic-code&state=wrong")
             self.assertEqual(bad.exception.code, 400)
+            parsed = urllib.parse.urlsplit(callback)
+            with socket.create_connection((parsed.hostname, parsed.port), timeout=5) as sock:
+                sock.sendall((
+                    f"GET {parsed.path}?code=synthetic-code&state={state} HTTP/1.1\r\n"
+                    f"Host: 127.0.0.1:{parsed.port}\r\n"
+                    "Host: other.example\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"))
+                dup_response = sock.recv(4096)
+            self.assertTrue(dup_response.startswith(b"HTTP/1.0 400 "), dup_response)
             self.assertEqual(calls, [])
             with urllib.request.urlopen(callback + "?" + urllib.parse.urlencode(
                     {"code": "synthetic-code", "state": state})) as response:
@@ -1760,6 +1770,74 @@ class AgentSetupTests(KeyFixture):
                 self.assertEqual(result.stdout, b"")
                 self.assertEqual(calls, [])
                 self.assertFalse((self.state / "setup").exists())
+
+    def test_secret_store_refuses_symlinks_and_writable_paths(self):
+        root = Path(self.tmp.name)
+        link = root / "store-link"
+        link.symlink_to(self.store)
+        parent_link = root / "dir-link"
+        real_dir = root / "real-dir"
+        real_dir.mkdir(mode=0o700)
+        inside = real_dir / "store"
+        inside.write_bytes(self.store.read_bytes())
+        inside.chmod(0o700)
+        parent_link.symlink_to(real_dir)
+        group_writable = root / "store-gw"
+        group_writable.write_bytes(self.store.read_bytes())
+        group_writable.chmod(0o720)
+        world_writable = root / "store-ww"
+        world_writable.write_bytes(self.store.read_bytes())
+        world_writable.chmod(0o702)
+        writable_dir = root / "writable-dir"
+        writable_dir.mkdir(mode=0o770)
+        writable_dir.chmod(0o770)
+        in_writable_dir = writable_dir / "store"
+        in_writable_dir.write_bytes(self.store.read_bytes())
+        in_writable_dir.chmod(0o700)
+        dot_path = f"{root}/./fake-secret-store"
+        cases = [
+            ("symlink", str(link)),
+            ("symlink-parent", str(parent_link / "store")),
+            ("group-writable", str(group_writable)),
+            ("world-writable", str(world_writable)),
+            ("writable-parent", str(in_writable_dir)),
+            ("dot-segment", dot_path),
+        ]
+        for label, bad_store in cases:
+            with self.subTest(case=label), fake_github(self.pem) as (endpoint, calls, _b):
+                result = self.agent_run(
+                    endpoint, (), ("--agent-for", "synthetic-owner", "--secret-store", bad_store), store=False
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(calls, [])
+                self.assertFalse((self.state / "setup").exists())
+
+    def test_secret_store_rechecks_trust_and_agent_loopback_rejects_duplicate_host(self):
+        with fake_github(self.pem) as (endpoint, calls, _b):
+            process, _line, _start, form, base = self.agent_start(endpoint)
+            state = urllib.parse.parse_qs(urllib.parse.urlsplit(form.action).query)["state"][0]
+            callback = base + "/callback"
+            parsed = urllib.parse.urlsplit(callback)
+            with socket.create_connection((parsed.hostname, parsed.port), timeout=5) as sock:
+                sock.sendall((
+                    f"GET {parsed.path}?code=synthetic-code&state={state} HTTP/1.1\r\n"
+                    f"Host: 127.0.0.1:{parsed.port}\r\n"
+                    "Host: other.example\r\n"
+                    "Connection: close\r\n\r\n"
+                ).encode("ascii"))
+                dup_response = sock.recv(4096)
+            self.assertTrue(dup_response.startswith(b"HTTP/1.0 400 "), dup_response)
+            self.assertEqual(calls, [])
+            self.store.chmod(0o720)
+            with self.assertRaises(urllib.error.HTTPError) as failed:
+                urllib.request.urlopen(callback + "?" + urllib.parse.urlencode(
+                    {"code": "synthetic-code", "state": state}))
+            self.assertEqual(failed.exception.code, 502)
+            stdout, stderr = process.communicate(timeout=10)
+            self.assertNotEqual(process.returncode, 0)
+            self.assertFalse(self.sink.exists())
+            self.assert_no_key(stdout, stderr)
 
 
 CALLER_TOKENS = {name: f"synthetic-caller-{name.lower()}" for name in (

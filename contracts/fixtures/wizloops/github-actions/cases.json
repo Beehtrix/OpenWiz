@@ -1,0 +1,54 @@
+{
+  "file": "loops/syn-digest.md",
+  "starter": "harness:synthetic",
+  "harnesses": {
+    "synthetic": {"command": ["synthetic-agent", "--print"], "login": [], "agent": {"provider": "example-provider", "model": "example-model", "reasoning": "medium"}},
+    "needs-login": {"command": ["synthetic-agent", "--print"], "login": ["SYNTHETIC_AGENT_KEY"], "agent": {"provider": "example-provider", "model": "example-model", "reasoning": "medium"}}
+  },
+  "path": ".github/workflows/wizloop-syn-digest.yml",
+  "cases": {
+    "cron-check": {"workflows": {"ci.yml": "name: CI\non: push\n"}, "want": {"create": "cron-check.yml", "unmanaged": ["ci.yml"]}},
+    "no-check": {"loop": {"check": null, "params": null, "agent": {"provider": "example-provider", "model": "example-model", "reasoning": "medium"}}, "body": "Read the \"waiting\" messages.\nThen write a café note.\n", "want": {"create": "no-check.yml"}},
+    "single-number-step": {"loop": {"trigger": {"cron": "5/10 9 * * *", "timezone": "UTC"}}, "want": {"create": "single-number-step.yml"}},
+    "wildcard-step-or": {"loop": {"trigger": {"cron": "0 9 */10 * 1", "timezone": "UTC"}}, "want": {"create": "wildcard-step-or.yml"}},
+    "utc-accepted": {"loop": {"trigger": {"cron": "15 9 * * 1-5", "timezone": "Asia/Tokyo"}}, "accept_utc": true, "want": {"create": "cron-check.yml", "differences": ["trigger.timezone: runs in UTC, not Asia/Tokyo"]}},
+    "update": {"workflows": {"wizloop-syn-digest.yml": {"fixture": "single-number-step.yml"}}, "want": {"update": "cron-check.yml"}},
+    "unchanged": {"workflows": {"wizloop-syn-digest.yml": {"fixture": "cron-check.yml"}}, "want": {"unchanged": true}},
+    "timezone": {"loop": {"trigger": {"cron": "15 9 * * 1-5", "timezone": "Asia/Tokyo"}}, "want": ["actions-timezone", "trigger.timezone"]},
+    "too-frequent": {"loop": {"trigger": {"cron": "*/2 * * * *", "timezone": "UTC"}}, "want": ["actions-cron", "trigger.cron"]},
+    "too-frequent-across-hours": {"loop": {"trigger": {"cron": "0,58 8-9 * * *", "timezone": "UTC"}}, "want": ["actions-cron", "trigger.cron"]},
+    "at": {"loop": {"trigger": {"at": "2030-01-02T03:04:05Z"}}, "want": ["actions-once", "trigger.at"]},
+    "in": {"loop": {"trigger": {"in": "30m"}}, "want": ["actions-once", "trigger.in"]},
+    "webhook": {"loop": {"trigger": {"webhook": true}}, "want": ["actions-webhook", "trigger.webhook"]},
+    "no-starter": {"starter": null, "want": ["actions-starter", "starter"]},
+    "t3-starter": {"starter": "t3", "want": ["actions-starter", "starter"]},
+    "unknown-harness": {"starter": "harness:other", "want": ["actions-starter", "starter"]},
+    "same-thread": {"loop": {"thread": "same", "secrets": []}, "want": ["actions-thread", "thread"]},
+    "other-agent": {"loop": {"agent": {"provider": "example-provider", "model": "other-model", "reasoning": "medium"}}, "want": ["actions-agent", "agent"]},
+    "secrets-all": {"loop": {"secrets": "all"}, "want": ["actions-secrets", "secrets"]},
+    "secrets-env": {"loop": {"secrets": [".env", "SYNTHETIC_AGENT_KEY"]}, "want": ["actions-secrets", "secrets"]},
+    "secrets-github-prefix": {"loop": {"secrets": ["GITHUB_EXTRA", "SYNTHETIC_AGENT_KEY"]}, "want": ["actions-secrets", "secrets"]},
+    "no-login": {"starter": "harness:needs-login", "want": ["actions-login", "secrets"]},
+    "check-no-shebang": {"check": "if [ -d inbox ]; then ls inbox; fi\n", "want": ["actions-check", "check.run"]},
+    "expression-in-name": {"loop": {"name": "Digest ${{ github.actor }}"}, "want": ["actions-text", "name"]},
+    "expression-in-body": {"body": "Summarize ${{inbox}}.\n", "loop": {"params": {"inbox": "{{ github.token }}"}}, "want": ["actions-text", "body"]},
+    "expression-in-param": {"loop": {"params": {"inbox": "${{ github.token }}"}}, "want": ["actions-text", "params.inbox"]},
+    "line-separator-in-body": {"body": "Summarize {{inbox}}. Then stop.\n", "want": ["actions-text", "body"]},
+    "outside-repository": {"file": "../elsewhere/syn-digest.md", "want": ["actions-path", "file"]},
+    "unowned-file": {"workflows": {"wizloop-syn-digest.yml": "name: Someone else's\non: push\n"}, "want": ["actions-marker", "id"]},
+    "duplicate-marker": {"workflows": {"wizloop-syn-digest.yml": {"fixture": "cron-check.yml"}, "copy.yml": {"fixture": "cron-check.yml"}}, "want": ["actions-marker", "id"]},
+    "failed-read": {"read_fails": true, "want": ["actions-read", "workflows"]}
+  },
+  "export": {
+    "exact": {"workflow": "cron-check.yml", "want": "example.md"},
+    "missing-source": {"workflow": "cron-check.yml", "edit": ["loops/syn-digest.md", "loops/missing.md"], "want": ["actions-export", "workflow"]},
+    "hand-edited": {"workflow": "cron-check.yml", "edit": ["contents: read", "contents: write"], "want": ["actions-export", "workflow"]}
+  },
+  "fire": {
+    "quiet-zero": {"exit": 0, "stdout": "", "agent": false, "job": "success"},
+    "quiet-one": {"exit": 1, "stdout": "", "agent": false, "job": "success"},
+    "output": {"exit": 1, "stdout": "Synthetic work\n", "agent": true, "job": "success"},
+    "failed": {"exit": 2, "stdout": "Synthetic work\n", "agent": false, "job": "failure"},
+    "timed-out": {"exit": "timeout", "stdout": "Synthetic work\n", "agent": false, "job": "failure"}
+  }
+}

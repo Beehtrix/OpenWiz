@@ -1,0 +1,65 @@
+{
+  "kind": "released",
+  "about": "9.5.0 is not published yet: nothing is posted and the report stays open.",
+  "input": {
+    "release": {
+      "version": "9.5.0",
+      "published": false,
+      "contains": [
+        "openwizdev/OpenWiz#9301"
+      ]
+    },
+    "pull_requests": [
+      {
+        "repository": "openwizdev/OpenWiz",
+        "number": 9301,
+        "merged": true,
+        "closes": [
+          "Closes openwizdev/OpenWiz#9111"
+        ]
+      }
+    ],
+    "issues": {
+      "9111": {
+        "number": 9111,
+        "author": "synthetic-maintainer",
+        "pull_request": false,
+        "title": "Make the settings page export save a file or say why not",
+        "body": "Pressing Export on the settings page makes no file and shows no error. Make it save the file, or show an error that says why not.\n\nOpen until release: openwizdev/OpenWiz#9110\n\nReport: #9110",
+        "labels": [
+          "ready-for-agent"
+        ],
+        "milestone": "9.5.0",
+        "comments": []
+      },
+      "9110": {
+        "number": 9110,
+        "author": "synthetic-maintainer",
+        "pull_request": false,
+        "title": "The export button on the settings page does nothing",
+        "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+        "labels": [
+          "from-a-user"
+        ],
+        "milestone": "9.5.0",
+        "comments": [
+          {
+            "author": "synthetic-maintainer",
+            "body": "Landed: the fix for this report merged in openwizdev/OpenWiz#9301 and will ship in OpenWiz 9.5.0."
+          }
+        ]
+      }
+    },
+    "open": [
+      9110
+    ],
+    "record_authors": [
+      "synthetic-maintainer"
+    ]
+  },
+  "expect": {
+    "comments": [],
+    "closes": [],
+    "follow_up": []
+  }
+}

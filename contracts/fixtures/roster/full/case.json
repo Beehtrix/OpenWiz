@@ -1,0 +1,200 @@
+{
+  "repository": "syn-owner/site",
+  "person": "syn-owner",
+  "roster": [
+    {
+      "name": "Own computer",
+      "kind": "host",
+      "driver": "local",
+      "roles": [
+        "builder",
+        "helper"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Own computer via syn-owner"
+    },
+    {
+      "name": "Cloud sandbox",
+      "kind": "host",
+      "driver": "boat",
+      "roles": [
+        "builder",
+        "helper"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Cloud sandbox via syn-owner"
+    },
+    {
+      "name": "Codex",
+      "kind": "harness",
+      "driver": "cloudroom",
+      "roles": [
+        "reviewer"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Codex via syn-owner"
+    }
+  ],
+  "picks": [
+    {
+      "ticket": 3101,
+      "role": "builder",
+      "start": {
+        "kind": "build",
+        "labels": []
+      },
+      "choice": {
+        "harness": "Claude Code",
+        "provider": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "model_name": "Opus 5.5"
+      },
+      "full": [
+        "Own computer"
+      ],
+      "pick": {
+        "name": "Cloud sandbox",
+        "kind": "host",
+        "driver": "boat",
+        "start": {
+          "harness": "claude",
+          "model": "claude-opus-5-5"
+        },
+        "note": {
+          "harness": "Cloud sandbox via syn-owner",
+          "model": "Opus 5.5 default effort"
+        },
+        "writes_as": "syn-owner's App",
+        "token": {
+          "service": "syn-owner",
+          "requester": "builder-3101",
+          "repositories": [
+            "syn-owner/site"
+          ]
+        }
+      },
+      "waits": null,
+      "look": null
+    },
+    {
+      "ticket": 3102,
+      "role": "builder",
+      "start": {
+        "kind": "build",
+        "labels": []
+      },
+      "choice": {
+        "harness": "Claude Code",
+        "provider": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "model_name": "Opus 5.5"
+      },
+      "pick": {
+        "name": "Own computer",
+        "kind": "host",
+        "driver": "local",
+        "start": {
+          "harness": "claude",
+          "model": "claude-opus-5-5"
+        },
+        "note": {
+          "harness": "Own computer via syn-owner",
+          "model": "Opus 5.5 default effort"
+        },
+        "writes_as": "syn-owner's App",
+        "token": {
+          "service": "syn-owner",
+          "requester": "builder-3102",
+          "repositories": [
+            "syn-owner/site"
+          ]
+        }
+      },
+      "waits": null,
+      "look": null
+    },
+    {
+      "ticket": 3103,
+      "role": "helper",
+      "start": {
+        "kind": "helper"
+      },
+      "choice": {
+        "harness": "Claude Code",
+        "provider": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "model_name": "Opus 5.5"
+      },
+      "full": [
+        "Own computer"
+      ],
+      "pick": {
+        "name": "Cloud sandbox",
+        "kind": "host",
+        "driver": "boat",
+        "start": {
+          "harness": "claude",
+          "model": "claude-opus-5-5"
+        },
+        "note": {
+          "harness": "Cloud sandbox via syn-owner",
+          "model": "Opus 5.5 default effort"
+        },
+        "writes_as": "syn-owner's App",
+        "token": {
+          "service": "syn-owner",
+          "requester": "helper-3103",
+          "repositories": [
+            "syn-owner/site"
+          ]
+        }
+      },
+      "waits": null,
+      "look": null
+    },
+    {
+      "ticket": 3104,
+      "role": "reviewer",
+      "start": {
+        "kind": "review",
+        "builder_family": "claude"
+      },
+      "choice": {
+        "harness": "Codex",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "model_name": "Sol 6.2"
+      },
+      "full": [
+        "Own computer"
+      ],
+      "pick": {
+        "name": "Codex",
+        "kind": "harness",
+        "driver": "cloudroom",
+        "start": {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        "note": {
+          "harness": "Codex via syn-owner",
+          "model": "Sol 6.2 default effort"
+        },
+        "writes_as": "syn-owner's App",
+        "token": {
+          "service": "syn-owner",
+          "requester": "reviewer-3104",
+          "repositories": [
+            "syn-owner/site"
+          ]
+        }
+      },
+      "waits": null,
+      "look": null
+    }
+  ]
+}

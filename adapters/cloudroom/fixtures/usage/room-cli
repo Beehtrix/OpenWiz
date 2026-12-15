@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+ARGS = sys.argv[1:]
+
+if os.environ.get("FAKE_USAGE_LOG"):
+    with open(os.environ["FAKE_USAGE_LOG"], "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(ARGS) + "\n")
+
+ROUTES = {
+    ("cloud", "status", "--json"): ("FAKE_CLOUD_STATUS", HERE / "cloud-status.json"),
+    ("settings", "usage", "--json"): ("FAKE_SETTINGS_USAGE", HERE / "settings-usage.json"),
+}
+route = ROUTES.get(tuple(ARGS))
+if route is None:
+    sys.stderr.write("Synthetic usage fake refuses unexpected room-cli arguments.\n")
+    sys.exit(1)
+
+prefix, fixture = route
+out = os.environ.get(prefix + "_OUT")
+err = os.environ.get(prefix + "_ERR", "")
+code = int(os.environ.get(prefix + "_EXIT", "0"))
+if out is None and code == 0:
+    out = fixture.read_text(encoding="utf-8")
+if out:
+    sys.stdout.write(out)
+if err:
+    sys.stderr.write(err)
+sys.exit(code)
