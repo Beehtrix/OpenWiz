@@ -192,9 +192,47 @@ class PathPlanTests(unittest.TestCase):
                     "lint": lint, "rust": rust, "parts": parts, "suites": suites, "cache_only": False,
                 })
         full = plan("merge_group", "main")
-        for path in ("docs/install.md", "docs/agents/fleet.md", "tools/install/install.py", "adapters/README.md"):
+        for path in ("docs/agents/fleet.md", "tools/install/install.py", "adapters/README.md"):
             with self.subTest(path=path):
                 self.assertEqual(plan("pull_request", "main", path), full)
+
+    def test_lock_installer_script_and_install_docs_select_their_consumers(self):
+        cases = (
+            (
+                "wizskills.lock",
+                (False, True, [1, 2, 4], ["driver-tests", "helpers", "installer", "release-package", "wizskills"]),
+            ),
+            (
+                "tools/install/install",
+                (False, True, [1, 2], ["installer", "release-proofs"]),
+            ),
+            (
+                "README.md",
+                (False, False, [2], ["installer"]),
+            ),
+            (
+                "docs/install.md",
+                (False, True, [2], ["installer"]),
+            ),
+        )
+        full = plan("merge_group", "main")
+        for path, (lint, rust, parts, suites) in cases:
+            with self.subTest(path=path):
+                selected = plan("pull_request", "main", path)
+                self.assertNotEqual(selected, full)
+                self.assertEqual(selected, {
+                    "lint": lint, "rust": rust, "parts": parts, "suites": suites, "cache_only": False,
+                })
+                self.assertEqual(plan("pull_request", "build/example", path), selected)
+                self.assertEqual(plan("merge_group", "main", path), full)
+                self.assertEqual(plan("pull_request", "main", path, "unknown.file"), full)
+        lock_plan = plan("pull_request", "main", "wizskills.lock")
+        self.assertEqual(plan("pull_request", "main", "wizskills.lock", "README.md"), lock_plan)
+        results = {"plan": "success", "lint": "skipped", "rust": "success", "release": "success",
+                   "owned-paths": "success", "line-budget": "success"}
+        passed = run_gate("pull_request", "main", lock_plan, results)
+        self.assertEqual((passed.returncode, passed.stdout.strip()), (0, "ci: all planned jobs passed"))
+        self.assertEqual(run_gate("merge_group", "main", lock_plan, results).returncode, 1)
 
     def test_release_and_contract_fixture_families_select_only_their_consumers(self):
         none = (False, False, [], [])
