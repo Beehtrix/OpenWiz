@@ -1,0 +1,382 @@
+{
+ "fleet_md": "# Fleet (synthetic protected-paths fixture)\n\n## Supporting edits\n\n1. **Its own rows in shared registries:** `tools/registry/paths.json`.\n\n## Protected paths\n\nA protected grant is the bot's exact grant comment plus a live 👍 reaction from the owner's login (with no edit to the comment after the reaction); nothing else counts.\n\n- `tools/egress-audit/allowed.json`\n\n## GitHub identity\n\n| Setting | Value |\n| --- | --- |\n| Record authors | `fleet-app[bot]`, `owner-one` |\n",
+ "repo": "example/project",
+ "ticket_body": "## What to build\n\nSynthetic ticket.\n\n## Owned paths\n\n- `tools/widget/check.py` in `example/project`\n",
+ "cases": [
+  {
+   "name": "owner_thumbs_up_passes",
+   "catches": "valid protected-path bot grant with live owner thumbs-up is rejected",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_valid_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 0,
+   "admitted": ["tools/egress-audit/allowed.json"],
+   "refused": []
+  },
+  {
+   "name": "edited_before_reaction_passes",
+   "catches": "protected-path grant edited before owner thumbs-up is wrongly refused",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_edit_before_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": "2026-12-15T10:00:30Z",
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 0,
+   "admitted": ["tools/egress-audit/allowed.json"],
+   "refused": []
+  },
+  {
+   "name": "no_reaction_refused",
+   "catches": "bot grant comment without any reaction admits a protected path",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_no_rx_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "other_login_thumbs_up_refused",
+   "catches": "thumbs-up from a non-owner user or bot admits a protected path",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_other_rx_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "stranger-two"}},
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:05Z", "user": {"__typename": "Bot", "login": "fleet-app"}},
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:10Z", "user": {"__typename": "Bot", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "wrong_emoji_from_owner_refused",
+   "catches": "non-thumbs-up reaction from owner admits a protected path",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_heart_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "HEART", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "edited_after_reaction_refused",
+   "catches": "grant comment edited after owner thumbs-up still admits a protected path",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_edit_after_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": "2026-12-15T10:02:00Z",
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "edited_same_second_as_reaction_refused",
+   "catches": "same-second edit and reaction race passes instead of failing closed",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_edit_same_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": "2026-12-15T10:01:00Z",
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "reaction_removed_before_check_refused",
+   "catches": "removed owner reaction still admits a protected path at check time",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_removed_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "deleted_and_reposted_comment_refused",
+   "catches": "reposted grant comment inherits an older comment's reaction or predating reaction timestamp",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_earlier_1",
+     "createdAt": "2026-12-15T09:50:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "Status note on `tools/egress-audit/allowed.json` without a grant marker.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T09:51:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    },
+    {
+     "id": "IC_reposted_2",
+     "createdAt": "2026-12-15T10:05:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    },
+    {
+     "id": "IC_reposted_predated_3",
+     "createdAt": "2026-12-15T10:10:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "outsider_author_with_owner_thumbs_up_refused",
+   "catches": "non-record-author grant comment admits a protected path when owner reacts",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_outsider_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "User", "login": "stranger-two"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "owner_comment_without_thumbs_up_refused",
+   "catches": "owner-authored grant comment without owner thumbs-up bypasses the protected grant rule",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_owner_plain_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "User", "login": "owner-one"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "folder_grant_cannot_bypass_protected_path",
+   "catches": "parent folder grant without owner thumbs-up bypasses protection on a protected child path while unprotected siblings still pass",
+   "files": ["tools/egress-audit/allowed.json", "tools/egress-audit/other.py"],
+   "ticket_comments": [
+    {
+     "id": "IC_folder_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": ["tools/egress-audit/other.py"],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "standalone_approval_protected_requires_thumbs_up",
+   "catches": "standalone approval Owned paths widening bypasses owner thumbs-up on a protected path",
+   "files": ["tools/egress-audit/allowed.json", "notes/unprotected.md"],
+   "ticket_comments": [
+    {
+     "id": "IC_standalone_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**Approved on its own by Owner, 2026-12-15:** widening.\n\nOwned paths: plus `tools/egress-audit/allowed.json` and `notes/unprotected.md`",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": []
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": ["notes/unprotected.md"],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "missing_edit_metadata_fails_closed",
+   "catches": "missing lastEditedAt metadata is silently treated as unedited on a protected path",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [
+    {
+     "id": "IC_missing_meta_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "pr_comments": [],
+   "exit": 1,
+   "admitted": [],
+   "refused": ["tools/egress-audit/allowed.json"]
+  },
+  {
+   "name": "pr_comment_protected_grant_with_owner_thumbs_up_passes",
+   "catches": "protected-path bot grant on the pull request with live owner thumbs-up is ignored",
+   "files": ["tools/egress-audit/allowed.json"],
+   "ticket_comments": [],
+   "pr_comments": [
+    {
+     "id": "IC_pr_valid_1",
+     "createdAt": "2026-12-15T10:00:00Z",
+     "lastEditedAt": null,
+     "author": {"__typename": "Bot", "login": "fleet-app"},
+     "body": "**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.",
+     "reactions": {
+      "pageInfo": {"hasNextPage": false, "endCursor": null},
+      "nodes": [
+       {"content": "THUMBS_UP", "createdAt": "2026-12-15T10:01:00Z", "user": {"__typename": "User", "login": "owner-one"}}
+      ]
+     }
+    }
+   ],
+   "exit": 0,
+   "admitted": ["tools/egress-audit/allowed.json"],
+   "refused": []
+  }
+ ]
+}

@@ -1,0 +1,228 @@
+..........FFFFF.FFFFFFFFFFFF.....
+======================================================================
+FAIL: test_malformed_protected_paths_or_missing_owner_fails_closed (__main__.Check.test_malformed_protected_paths_or_missing_owner_fails_closed) (case='empty')
+catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 362, in test_malformed_protected_paths_or_missing_owner_fails_closed
+    self.verdict(label, s)
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 2 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_malformed_protected_paths_or_missing_owner_fails_closed (__main__.Check.test_malformed_protected_paths_or_missing_owner_fails_closed) (case='unbackticked')
+catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 362, in test_malformed_protected_paths_or_missing_owner_fails_closed
+    self.verdict(label, s)
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 2 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_malformed_protected_paths_or_missing_owner_fails_closed (__main__.Check.test_malformed_protected_paths_or_missing_owner_fails_closed) (case='duplicate-section')
+catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 362, in test_malformed_protected_paths_or_missing_owner_fails_closed
+    self.verdict(label, s)
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 2 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_malformed_protected_paths_or_missing_owner_fails_closed (__main__.Check.test_malformed_protected_paths_or_missing_owner_fails_closed)
+catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 365, in test_malformed_protected_paths_or_missing_owner_fails_closed
+    self.verdict('bot-only-authors', self._reaction_scenario(fixture, refused, fleet_md=bot_only))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_paginated_reactions_and_failed_reaction_page_fail_closed (__main__.Check.test_paginated_reactions_and_failed_reaction_page_fail_closed)
+catches: owner thumbs-up on page 2 of reactions is missed, or an unreadable reaction page silently passes
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 347, in test_paginated_reactions_and_failed_reaction_page_fail_closed
+    self.verdict('paginated-fail-closed', s)
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 2 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='no_reaction_refused', catches='bot grant comment without any reaction admits a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='other_login_thumbs_up_refused', catches='thumbs-up from a non-owner user or bot admits a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='wrong_emoji_from_owner_refused', catches='non-thumbs-up reaction from owner admits a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='edited_after_reaction_refused', catches='grant comment edited after owner thumbs-up still admits a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='edited_same_second_as_reaction_refused', catches='same-second edit and reaction race passes instead of failing closed')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='reaction_removed_before_check_refused', catches='removed owner reaction still admits a protected path at check time')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='deleted_and_reposted_comment_refused', catches="reposted grant comment inherits an older comment's reaction or predating reaction timestamp")
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='owner_comment_without_thumbs_up_refused', catches='owner-authored grant comment without owner thumbs-up bypasses the protected grant rule')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='folder_grant_cannot_bypass_protected_path', catches='parent folder grant without owner thumbs-up bypasses protection on a protected child path while unprotected siblings still pass')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/`)
+granted: tools/egress-audit/other.py (by `tools/egress-audit/`)
+owned-paths: ok: 2 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='standalone_approval_protected_requires_thumbs_up', catches='standalone approval Owned paths widening bypasses owner thumbs-up on a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: notes/unprotected.md (by `notes/unprotected.md`)
+granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 2 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_protected_path_reaction_cases_from_fixture (__main__.Check.test_protected_path_reaction_cases_from_fixture) (case='missing_edit_metadata_fails_closed', catches='missing lastEditedAt metadata is silently treated as unedited on a protected path')
+catches: protected-path grant accepted without live unedited owner thumbs-up from a record author
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 313, in test_protected_path_reaction_cases_from_fixture
+    self.verdict(case['name'], self._reaction_scenario(fixture, case))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+======================================================================
+FAIL: test_real_fleet_md_protects_egress_allowlist (__main__.Check.test_real_fleet_md_protects_egress_allowlist)
+catches: real docs/agents/fleet.md omits tools/egress-audit/allowed.json from Protected paths
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tools/owned-paths/test_check.py", line 380, in test_real_fleet_md_protects_egress_allowlist
+    self.verdict('real-fleet-no-rx', self._reaction_scenario(fixture, no_rx, fleet='docs/agents/fleet.md'))
+  File "<checkout>/tools/owned-paths/test_check.py", line 80, in verdict
+    self.assertEqual(r.returncode, s['exit'], out)
+AssertionError: 0 != 1 : granted: tools/egress-audit/allowed.json (by `tools/egress-audit/allowed.json`)
+owned-paths: ok: 1 file(s) inside the owned paths and grants of ticket #7
+
+
+----------------------------------------------------------------------
+Ran 20 tests in 3.046s
+
+FAILED (failures=17)

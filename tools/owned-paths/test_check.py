@@ -40,7 +40,15 @@ elif 'issueOrPullRequest(' in query:
         sys.exit('fake gh: not found')
     print(json.dumps({'data': {'repository': {'issueOrPullRequest': node}}}))
 elif 'object(' in query:
-    print(json.dumps({'data': {'repository': {'object': {'text': open(os.environ['FAKE_GH_FLEET']).read()}}}}))
+    text = s['fleet_md'] if 'fleet_md' in s else open(os.environ['FAKE_GH_FLEET']).read()
+    print(json.dumps({'data': {'repository': {'object': {'text': text}}}}))
+elif 'node(' in query:
+    if s.get('reaction_page_error'):
+        sys.exit('fake gh: reaction page error')
+    page = s.get('reaction_pages', {}).get(fields.get('id', ''), {}).get(fields.get('after', ''))
+    if page is None:
+        sys.exit('fake gh: missing reaction page')
+    print(json.dumps({'data': {'node': {'reactions': page}}}))
 else:
     sys.exit('fake gh: unknown query')
 '''
@@ -265,6 +273,119 @@ class Check(unittest.TestCase):
             'granted: outside/quoted.rs',
         ]
         self.verdict('standalone-approval', s)
+
+    def _reaction_scenario(self, fixture, case, fleet_md=None, fleet=None, reaction_pages=None, reaction_page_error=False):
+        scenario = {
+            'pr': {
+                'body': 'Closes #7',
+                'baseRefOid': '0' * 40,
+                'closingIssuesReferences': {'nodes': [{'number': 7, 'repository': {'nameWithOwner': fixture['repo']}}]},
+                'files': [{'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                           'nodes': [{'path': p} for p in case['files']]}],
+                'comments': {'pageInfo': {'hasNextPage': False, 'endCursor': None}, 'nodes': case.get('pr_comments', [])},
+            },
+            'issues': {
+                '7': {
+                    '__typename': 'Issue',
+                    'body': fixture['ticket_body'],
+                    'comments': {'pageInfo': {'hasNextPage': False, 'endCursor': None}, 'nodes': case['ticket_comments']},
+                }
+            },
+            'exit': case['exit'],
+            'out': [f'granted: {p}' for p in case['admitted']] + [f'OUT: {p} (ticket #7)' for p in case['refused']],
+            'absent': [f'granted: {p}' for p in case['refused']],
+        }
+        if fleet is not None:
+            scenario['fleet'] = fleet
+        else:
+            scenario['fleet_md'] = fixture['fleet_md'] if fleet_md is None else fleet_md
+        if reaction_pages is not None:
+            scenario['reaction_pages'] = reaction_pages
+        if reaction_page_error:
+            scenario['reaction_page_error'] = True
+        return scenario
+
+    def test_protected_path_reaction_cases_from_fixture(self):
+        """catches: protected-path grant accepted without live unedited owner thumbs-up from a record author"""
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        for case in fixture['cases']:
+            with self.subTest(case=case['name'], catches=case['catches']):
+                self.verdict(case['name'], self._reaction_scenario(fixture, case))
+
+    def test_paginated_reactions_and_failed_reaction_page_fail_closed(self):
+        """catches: owner thumbs-up on page 2 of reactions is missed, or an unreadable reaction page silently passes"""
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        case = {
+            'name': 'paginated',
+            'files': ['tools/egress-audit/allowed.json'],
+            'ticket_comments': [{
+                'id': 'IC_paged_1',
+                'createdAt': '2026-12-15T10:00:00Z',
+                'lastEditedAt': None,
+                'author': {'__typename': 'Bot', 'login': 'fleet-app'},
+                'body': '**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.',
+                'reactions': {
+                    'pageInfo': {'hasNextPage': True, 'endCursor': 'cursor-1'},
+                    'nodes': [{'content': 'THUMBS_UP', 'createdAt': '2026-12-15T10:00:30Z',
+                               'user': {'__typename': 'User', 'login': 'stranger-two'}}],
+                },
+            }],
+            'pr_comments': [],
+            'exit': 0,
+            'admitted': ['tools/egress-audit/allowed.json'],
+            'refused': [],
+        }
+        pages = {'IC_paged_1': {'cursor-1': {
+            'pageInfo': {'hasNextPage': False, 'endCursor': None},
+            'nodes': [{'content': 'THUMBS_UP', 'createdAt': '2026-12-15T10:01:00Z',
+                       'user': {'__typename': 'User', 'login': 'owner-one'}}],
+        }}}
+        self.verdict('paginated-pass', self._reaction_scenario(fixture, case, reaction_pages=pages))
+        broken = dict(case, exit=2, admitted=[], refused=[])
+        s = self._reaction_scenario(fixture, broken, reaction_pages=pages, reaction_page_error=True)
+        s['out'] = ['owned-paths: cannot read reactions']
+        self.verdict('paginated-fail-closed', s)
+
+    def test_malformed_protected_paths_or_missing_owner_fails_closed(self):
+        """catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection"""
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        valid_case = fixture['cases'][0]
+        for label, bad_fleet in (
+            ('empty', fixture['fleet_md'].replace('- `tools/egress-audit/allowed.json`\n', '')),
+            ('unbackticked', fixture['fleet_md'].replace('- `tools/egress-audit/allowed.json`', '- tools/egress-audit/allowed.json')),
+            ('duplicate-section', fixture['fleet_md'] + '\n## Protected paths\n\n- `tools/other.json`\n'),
+        ):
+            with self.subTest(case=label):
+                broken = dict(valid_case, exit=2, admitted=[], refused=[])
+                s = self._reaction_scenario(fixture, broken, fleet_md=bad_fleet)
+                s['out'] = ['owned-paths:']
+                self.verdict(label, s)
+        bot_only = fixture['fleet_md'].replace('`fleet-app[bot]`, `owner-one`', '`fleet-app[bot]`')
+        refused = dict(valid_case, exit=1, admitted=[], refused=['tools/egress-audit/allowed.json'])
+        self.verdict('bot-only-authors', self._reaction_scenario(fixture, refused, fleet_md=bot_only))
+
+    def test_real_fleet_md_protects_egress_allowlist(self):
+        """catches: real docs/agents/fleet.md omits tools/egress-audit/allowed.json from Protected paths"""
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        base_comment = {
+            'id': 'IC_real_1',
+            'createdAt': '2026-12-15T10:00:00Z',
+            'lastEditedAt': None,
+            'author': {'__typename': 'Bot', 'login': 'openwiz'},
+            'body': '**F4 supporting edit granted:** `tools/egress-audit/allowed.json`.',
+        }
+        no_rx = {'name': 'real-no-rx', 'files': ['tools/egress-audit/allowed.json'],
+                 'ticket_comments': [dict(base_comment, reactions={'pageInfo': {'hasNextPage': False, 'endCursor': None}, 'nodes': []})],
+                 'pr_comments': [], 'exit': 1, 'admitted': [], 'refused': ['tools/egress-audit/allowed.json']}
+        self.verdict('real-fleet-no-rx', self._reaction_scenario(fixture, no_rx, fleet='docs/agents/fleet.md'))
+        with_rx = {'name': 'real-with-rx', 'files': ['tools/egress-audit/allowed.json'],
+                   'ticket_comments': [dict(base_comment, reactions={
+                       'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                       'nodes': [{'content': 'THUMBS_UP', 'createdAt': '2026-12-15T10:01:00Z',
+                                  'user': {'__typename': 'User', 'login': 'jparker2006'}}],
+                   })],
+                   'pr_comments': [], 'exit': 0, 'admitted': ['tools/egress-audit/allowed.json'], 'refused': []}
+        self.verdict('real-fleet-with-rx', self._reaction_scenario(fixture, with_rx, fleet='docs/agents/fleet.md'))
 
 
 if __name__ == '__main__':
