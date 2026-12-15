@@ -43,6 +43,24 @@
           "items": {
             "$ref": "#/$defs/action"
           }
+        },
+        "leases": {
+          "description": "Optional preview of active builder leases; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lease"
+          }
+        },
+        "reap": {
+          "description": "Optional preview of stale-lease reap actions; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reap_entry"
+          }
+        },
+        "width": {
+          "description": "Optional preview of plan buildable width and path collisions; omitted when absent.",
+          "$ref": "#/$defs/width"
         }
       }
     },
@@ -631,6 +649,135 @@
       "type": "string",
       "minLength": 1,
       "description": "OpenWiz's own words."
+    },
+    "login": {
+      "description": "A GitHub login, with optional trailing [bot]; strict login syntax is checked by the reader.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 44,
+      "pattern": "^[A-Za-z0-9][!-~]*$"
+    },
+    "lease": {
+      "description": "An active builder lease on a ticket.",
+      "type": "object",
+      "required": [
+        "ticket",
+        "pr",
+        "builder_login",
+        "kind",
+        "last_beat_at",
+        "expires_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {
+          "$ref": "#/$defs/number"
+        },
+        "pr": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/number"
+            }
+          ]
+        },
+        "builder_login": {
+          "$ref": "#/$defs/login"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bot",
+            "human"
+          ]
+        },
+        "last_beat_at": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expires_at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "reap_entry": {
+      "description": "A planned reap action for a pull request whose builder lease expired.",
+      "type": "object",
+      "required": [
+        "pr",
+        "reason",
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pr": {
+          "$ref": "#/$defs/number"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "comment-close",
+            "requeue"
+          ]
+        }
+      }
+    },
+    "width_collision": {
+      "description": "An owned-path overlap across two or more tickets.",
+      "type": "object",
+      "required": [
+        "path",
+        "tickets"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/number"
+          }
+        }
+      }
+    },
+    "width": {
+      "description": "Plan width summary: startable share and owned-path collisions.",
+      "type": "object",
+      "required": [
+        "startable",
+        "total",
+        "share",
+        "collisions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0
+        },
+        "collisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/width_collision"
+          }
+        }
+      }
     },
     "action_frontier": {
       "type": "object",

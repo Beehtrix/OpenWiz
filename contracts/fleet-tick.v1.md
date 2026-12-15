@@ -26,6 +26,9 @@ The fallback is the same repository project's exact builder title prefix or revi
 | `default_branch` | The repository's default branch, as read: the only base the tick reviews or merges into |
 | `rules` | [The rules file](#the-rules-file), as read |
 | `actions` | Every action due, in [order](#order); `[]` when nothing is due |
+| `leases` | Optional preview of active builder leases; omitted when empty. Each entry is `{"ticket", "pr", "builder_login", "kind", "last_beat_at", "expires_at"}`, with `pr` a pull request number or `null`, `kind` either `bot` or `human`, and both timestamps in milliseconds since 1970 |
+| `reap` | Optional preview of stale-lease reap actions; omitted when empty. Each entry is `{"pr", "reason", "action"}`, with `action` either `comment-close` or `requeue` |
+| `width` | Optional preview of plan buildable width; omitted when absent. Object `{"startable", "total", "share", "collisions"}`, where each collision is `{"path", "tickets"}` |
 
 Without `--json`, the tick prints only the judgment items, one line each; nothing when none is due.
 
@@ -193,6 +196,7 @@ The planner produces only documents that keep them; a reader that checks only th
 | `nonempty` | `given_up`, `threads`, the `findings` of a `disputed` or `diagnosis`, the `tickets` of an `all_closed`, `rules.ci_checks` and each check's `required_on` have at least one item |
 | `actions` | The document's actions are in [order](#order), at most one per kind and rule for each ticket (or spec); a spec with an `all_closed` has no other action; a ticket with a `contract_hold` has no `start_builder`, and no `held` for the same merge; a ticket's `review_findings`, `disputed` and `diagnosis` have the same `pr` and `verdict` |
 | `one_approval` | Within one spec, every current `approval` is the same one (the spec's latest). A spec with a `re_approve` has no `frontier`, `adr_0008`, `release` or `person_ready`: a stale plan starts and merges nothing |
+| `preview` | When present, each `leases[]` entry has `expires_at >= last_beat_at` and a GitHub login matching `## GitHub identity`; `width` has `0 <= share <= 1`, `startable <= total`, `share` equal to `0` when `total` is `0`, and each `collisions[]` entry lists at least two distinct ticket numbers in ascending order |
 
 The approval being current, `base_commit` being the base's head now, `reviewer`'s own output, the facts being as read, and every condition of each rule's "When" are established by the planner from its reads; no document can show them.
 

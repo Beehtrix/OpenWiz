@@ -21,12 +21,10 @@ fn fixture(rel: &str) -> Value {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("fixture {rel} JSON: {e}"))
 }
 
-// catches: placeholder slot for the v0.1.5 K2 plan-width preview ticket so it lands without touching tests/fleet/main.rs.
 #[test]
 #[ignore = "placeholder for v0.1.5 K2 plan-width preview"]
 fn k2_width_preview_placeholder() {}
 
-// catches: fleet-tick.v1.schema.json rejecting valid width payloads (including empty collisions and zero total) or accepting malformed width or collision entries.
 #[test]
 fn k2_fleet_tick_schema_validates_width_fixtures_and_refuses_bad_shapes() {
     let schema = tick_schema();
