@@ -497,6 +497,38 @@ class Path_(Installer):
         self.assertEqual((found.returncode, found.stdout.strip()),
                          (0, str(clean_spaced / '.local/bin/openwiz')), found.stderr)
 
+    def test_shadowed_openwiz_earlier_on_path_reports_not_on_path_and_prepend_line(self):
+        earlier = self.base / 'earlier-bin'
+        earlier.mkdir(mode=0o700)
+        shadow = earlier / 'openwiz'
+        shadow.write_text('#!/bin/sh\necho old\n', encoding='utf-8')
+        shadow.chmod(0o755)
+        bin_dir = self.home / '.local/bin'
+        path_value = f'{earlier}{os.pathsep}{bin_dir}{os.pathsep}/usr/bin:/bin'
+        os.environ['PATH'] = path_value
+        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                                     '--root', str(self.root))
+        expected_cmd = 'export PATH="$HOME/.local/bin:$PATH"'
+        self.assertEqual((code, value['outcome'], value['linked'], value['on_path']),
+                         (0, 'installed', True, False), value)
+        self.assertEqual(value.get('path_command'), expected_cmd, value)
+        self.assertIn(str(shadow), value['next'])
+        self.assertIn(expected_cmd, value['next'])
+        found = subprocess.run(['/bin/sh', '-c', value['path_command'] + ' && command -v openwiz'],
+                               capture_output=True, text=True,
+                               env={'PATH': path_value, 'HOME': str(self.home)})
+        self.assertEqual((found.returncode, found.stdout.strip()), (0, str(bin_dir / 'openwiz')), found.stderr)
+
+        code, linked = self.run_entry('link', '--root', str(self.root), '--yes')
+        self.assertEqual((code, linked['outcome'], linked['on_path'], linked.get('path_command')),
+                         (0, 'linked', False, expected_cmd), linked)
+        self.assertIn(str(shadow), linked['next'])
+
+        shadow.chmod(0o644)
+        code, unshadowed = self.run_entry('link', '--root', str(self.root), '--yes')
+        self.assertEqual((code, unshadowed['outcome'], unshadowed['on_path']), (0, 'linked', True), unshadowed)
+        self.assertNotIn('path_command', unshadowed)
+
     def sh_finds_openwiz(self, path_value, cwd=None):
         return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(cwd or self.base), capture_output=True,
                               env={'PATH': path_value, 'HOME': str(self.home)}).returncode == 0
@@ -1213,6 +1245,49 @@ class CoreSkills(Installer):
             code, legacy = self.run_entry('skills', '--root', str(legacy_root))
         self.assertEqual((code, legacy['outcome'], legacy['skills'], legacy['not_shipped']),
                          (0, 'installed', ['grill', 'huntr', 'launch-fleet', 'setup', 'to-tickets'], []), legacy)
+
+    def test_successive_optional_skill_additions_preserve_both_plugin_manifests(self):
+        (self.home / '.claude/skills/mine').mkdir(parents=True, mode=0o700)
+        (self.home / '.claude/skills/mine/SKILL.md').write_text('owner skill\n', encoding='utf-8')
+        shipped = sorted(self.CORE + self.EXTRA)
+        assets = self.skill_bundle('assets-r1', shipped, self.core_json(self.CORE))
+        self.assertEqual(self.run_entry('install', '--assets', str(assets), '--target', TARGET,
+                                        '--root', str(self.root), '--no-link')[0], 0)
+        (self.root / 'skills/mine').mkdir(parents=True, mode=0o700)
+        (self.root / 'skills/mine/SKILL.md').write_text('owner canonical\n', encoding='utf-8')
+        self.assertEqual(self.run_entry('skills', '--root', str(self.root), '--skill', 'huntr')[0], 0)
+        self.assertEqual(self.run_entry('skills', '--root', str(self.root), '--skill', 'wayfind')[0], 0)
+        expected = ['./skills/' + n for n in shipped]
+        for manifest_path in (self.home / '.claude/.claude-plugin/plugin.json',
+                              self.root / '.claude-plugin/plugin.json'):
+            with self.subTest(manifest=str(manifest_path)):
+                plugin = json.loads(manifest_path.read_text(encoding='utf-8'))
+                self.assertEqual(plugin['skills'], expected)
+                self.assertNotIn('./skills/mine', plugin['skills'])
+
+    def test_empty_selection_returns_not_shipped_in_refused_skills_result(self):
+        (self.home / '.claude').mkdir(mode=0o700)
+        assets = self.skill_bundle('assets-r2', ('install', 'setup'), self.core_json(('ghost-b', 'ghost-a')))
+        self.assertEqual(self.run_entry('install', '--assets', str(assets), '--target', TARGET,
+                                        '--root', str(self.root), '--no-link')[0], 0)
+        code, value = self.run_entry('skills', '--root', str(self.root))
+        self.assertEqual((code, value.get('schema'), value.get('outcome'), value.get('skills'),
+                          value.get('not_shipped')),
+                         (5, 'openwiz.skills-install.v1', 'refused', [], ['ghost-a', 'ghost-b']), value)
+        self.assertFalse((self.home / '.claude/skills').exists())
+        self.assertFalse((self.root / 'skills').exists())
+
+    def test_all_and_skill_still_refuse_malformed_core_json_at_cli(self):
+        (self.home / '.claude').mkdir(mode=0o700)
+        assets = self.skill_bundle('assets-r3', ('install', 'setup'), b'{bad\n')
+        self.assertEqual(self.run_entry('install', '--assets', str(assets), '--target', TARGET,
+                                        '--root', str(self.root), '--no-link')[0], 0)
+        for flag in (('--all',), ('--skill', 'setup')):
+            with self.subTest(flag=flag):
+                code, value = self.run_entry('skills', '--root', str(self.root), *flag)
+                self.assertEqual((code, value['outcome']), (5, 'refused'), value)
+                self.assertFalse((self.home / '.claude/skills').exists())
+                self.assertFalse((self.root / 'skills').exists())
 
 
 if __name__ == '__main__':
