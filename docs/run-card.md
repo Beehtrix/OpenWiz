@@ -35,7 +35,7 @@ The run card follows the five rules of the [presence contract](https://github.co
 - **Your tools stay yours.** OpenWiz writes nothing into your coding harness's settings.
 - **No commit rewriting.** Commits and branches keep their original authorship and history.
 
-When updating a card, the fleet script reads and edits only a comment authored by one of the repository's `Record authors` listed in [docs/agents/fleet.md](agents/fleet.md).
+When updating a card, the fleet script reads and edits only a comment authored by one of the repository's `Record authors` listed in `docs/agents/fleet.md` on your repository's default branch.
 
 ## What it shows
 
@@ -65,9 +65,9 @@ On a public repository, the comment is public like any other comment on GitHub.
 
 ## Turn it off
 
-Run cards are controlled by the `## Presence` table in the default branch's [docs/agents/fleet.md](agents/fleet.md).
+Run cards are controlled by the `## Presence` table in `docs/agents/fleet.md` on your repository's default branch.
 
-To turn the run card off, set `| Run card | off |` in that table (or `| Run card | on |` to turn it on):
+To turn the run card off, edit `docs/agents/fleet.md` on your repository's default branch and set `| Run card | off |` in that table (or `| Run card | on |` to turn it on):
 
 ```markdown
 ## Presence
