@@ -1,0 +1,58 @@
+test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) ... 
+  test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='wizskills.lock') ... FAIL
+  test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='tools/install/install') ... FAIL
+  test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='README.md') ... FAIL
+  test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='docs/install.md') ... FAIL
+test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) ... FAIL
+
+======================================================================
+FAIL: test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='wizskills.lock')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "ci/test_plan_paths.py", line 222, in test_lock_installer_script_and_install_docs_select_their_consumers
+    self.assertNotEqual(selected, full)
+AssertionError: {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False} == {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False}
+
+======================================================================
+FAIL: test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='tools/install/install')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "ci/test_plan_paths.py", line 222, in test_lock_installer_script_and_install_docs_select_their_consumers
+    self.assertNotEqual(selected, full)
+AssertionError: {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False} == {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False}
+
+======================================================================
+FAIL: test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='README.md')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "ci/test_plan_paths.py", line 222, in test_lock_installer_script_and_install_docs_select_their_consumers
+    self.assertNotEqual(selected, full)
+AssertionError: {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False} == {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False}
+
+======================================================================
+FAIL: test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers) (path='docs/install.md')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "ci/test_plan_paths.py", line 222, in test_lock_installer_script_and_install_docs_select_their_consumers
+    self.assertNotEqual(selected, full)
+AssertionError: {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False} == {'lint': True, 'rust': True, 'parts': [1, 2, 3, 4], 'suites': ['chrome', 'driver-tests', 'github-app', 'helpers', 'importer', 'installer', 'kernel-kits', 'live-rig', 'live-smoke', 'release-package', 'release-proofs', 'wizskills'], 'cache_only': False}
+
+======================================================================
+FAIL: test_lock_installer_script_and_install_docs_select_their_consumers (__main__.PathPlanTests.test_lock_installer_script_and_install_docs_select_their_consumers)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "ci/test_plan_paths.py", line 234, in test_lock_installer_script_and_install_docs_select_their_consumers
+    self.assertEqual((passed.returncode, passed.stdout.strip()), (0, "ci: all planned jobs passed"))
+AssertionError: Tuples differ: (1, '') != (0, 'ci: all planned jobs passed')
+
+First differing element 0:
+1
+0
+
+- (1, '')
++ (0, 'ci: all planned jobs passed')
+
+----------------------------------------------------------------------
+Ran 1 test in 0.297s
+
+FAILED (failures=5)
