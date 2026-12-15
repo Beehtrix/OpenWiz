@@ -52,7 +52,8 @@ def check_text(text):
     if FORBIDDEN_CONTROL.search(text):
         errors.append('page contains hidden zero-width or control characters')
     outside = strip_fenced_blocks(text)
-    if '<!--' in outside or '-->' in outside:
+    plain_outside = re.sub(r'`[^`\n]+`', '', outside)
+    if '<!--' in plain_outside or '-->' in plain_outside:
         errors.append('page contains an HTML comment outside a fenced example')
     for phrase in REQUIRED_PHRASES:
         if phrase not in text:
