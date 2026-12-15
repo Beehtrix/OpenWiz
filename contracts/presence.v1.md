@@ -31,7 +31,7 @@ OpenWiz 0.1.3 · fleet #12 in example/site · driver local · Claude Code builds
 and the last:
 
 ```text
-OpenWiz 0.1.3 ran this session: 3 started, 2 reviewed, 1 merged. See openwiz.dev/app
+OpenWiz 0.1.3 ran this session: 3 started, 2 review starts, 1 merged. See openwiz.dev/app
 ```
 
 | Part | Read from |
@@ -40,11 +40,11 @@ OpenWiz 0.1.3 ran this session: 3 started, 2 reviewed, 1 merged. See openwiz.dev
 | Fleet and repository | The session's own spec number and repository |
 | Driver | The project's host setting, `docs/agents/host.md`; else the Roster's driver when it names exactly one |
 | Who builds and reviews | The `Builder` and `Reviewer` rows' Harness cells of the Models table in `docs/agents/fleet.md` |
-| The three counts | What this session itself started and merged |
+| The three counts | What this session itself recorded: builds started (`started`), review starts (`review starts`, counted when the session records a review start), and pull requests merged (`merged`) |
 
 - **Lines are added, none are changed.** Every existing `session:`, `launch-fleet:` and `carry on:` line keeps its exact text. A tool that reads them by prefix reads them as before.
 - The line is ordinary output. In a terminal, a chat or an agentic development environment it appears wherever the session's output appears.
-- **The absence is the signal.** A chat with no such line and a pull request with no run card were not a fleet.
+- **Positive evidence, not a guarantee of absence.** A chat with no presence line was not a fleet session. On a pull request, a present run card is positive evidence that a fleet ran; a missing run card does not prove no fleet ran, because the project may have opted out (`Run card` off or absent) or the card write may have failed.
 - A session that was refused before it ran (another session already runs the spec) prints neither line.
 - While it posts or edits a run card, the session also prints `OpenWiz run card: #<pull request> posted <id>`, `edited <id>` or `not written: <why>`. A card that cannot be written never stops a review or a merge.
 
