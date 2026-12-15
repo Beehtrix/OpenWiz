@@ -1,0 +1,17 @@
+test receipt::receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits ... FAILED
+test receipt::receipt_a_four_ticket_fleet_with_one_caught_review_matches_its_fixture ... ok
+test receipt::receipt_a_role_cost_goes_to_one_agent_only_when_all_its_notes_were_read ... ok
+test receipt::receipt_a_note_linked_to_another_pull_request_takes_neither_its_outcome_nor_its_cost ... ok
+test receipt::receipt_a_ticket_list_read_in_part_leaves_every_counted_proof_line_unknown ... ok
+test receipt::receipt_a_third_builder_note_on_one_ticket_is_one_duplicate_start ... ok
+test receipt::receipt_an_unknown_cost_record_never_becomes_zero ... ok
+test receipt::receipt_contract_fixtures_validate_and_each_invalid_one_is_refused_for_its_reason ... ok
+test receipt::receipt_an_unreadable_ticket_is_partial_and_turns_its_proof_lines_unknown ... ok
+test receipt::receipt_counts_agents_outside_the_approved_plan_and_agents_left_running ... ok
+test receipt::receipt_ignores_records_from_an_account_that_is_not_a_record_author ... ok
+test receipt::receipt_reads_grouped_credit_totals_and_role_figures_with_a_token_count ... ok
+test receipt::receipt_prints_nothing_when_the_spec_or_the_record_authors_cannot_be_read ... ok
+thread 'receipt::receipt_a_cost_record_for_another_pull_request_gives_no_agent_its_credits' (40671) panicked at tests/cli-agent/receipt.rs:900:9:
+  left: [(Number(12.1), Null), (Number(6.3), Null)]
+ right: [(Null, String("the cost record covers PR synthetic-owner/other-repo#421, not this agent's PR #421")), (Null, String("the cost record covers PR synthetic-owner/other-repo#421, not this agent's PR #421"))]
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 207 filtered out; finished in 1.25s

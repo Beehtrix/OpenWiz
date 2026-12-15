@@ -8,6 +8,9 @@
       "$ref": "#/$defs/not_built"
     },
     {
+      "$ref": "#/$defs/fire_report"
+    },
+    {
       "$ref": "#/$defs/validate_report"
     },
     {
@@ -17,7 +20,25 @@
       "$ref": "#/$defs/plan_report"
     },
     {
+      "$ref": "#/$defs/t3_plan_report"
+    },
+    {
       "$ref": "#/$defs/apply_report"
+    },
+    {
+      "$ref": "#/$defs/github_actions_plan_report"
+    },
+    {
+      "$ref": "#/$defs/github_actions_apply_report"
+    },
+    {
+      "$ref": "#/$defs/github_actions_export_report"
+    },
+    {
+      "$ref": "#/$defs/cron_plan_report"
+    },
+    {
+      "$ref": "#/$defs/cron_apply_report"
     }
   ],
   "$defs": {
@@ -608,6 +629,875 @@
         "webhook_address": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "github_actions_plan_item": {
+      "type": "object",
+      "required": [
+        "file",
+        "id",
+        "action",
+        "path",
+        "workflow",
+        "differences",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "workflow": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "github_actions_plan_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "repo_dir",
+        "items",
+        "unmanaged",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-github-actions-plan.v1"
+        },
+        "command": {
+          "const": "plan"
+        },
+        "runner": {
+          "const": "github-actions"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "repo_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/github_actions_plan_item"
+          }
+        },
+        "unmanaged": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "github_actions_read_back": {
+      "type": "object",
+      "required": [
+        "unchanged"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unchanged": {
+          "type": "boolean"
+        }
+      }
+    },
+    "github_actions_apply_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "repo_dir",
+        "id",
+        "file",
+        "action",
+        "path",
+        "outcome",
+        "workflow",
+        "differences",
+        "read_back",
+        "refusals",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-github-actions-apply.v1"
+        },
+        "command": {
+          "const": "apply"
+        },
+        "runner": {
+          "const": "github-actions"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5,
+            6
+          ]
+        },
+        "repo_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "created",
+            "updated",
+            "unchanged",
+            "different",
+            "refused",
+            "failed",
+            "unknown"
+          ]
+        },
+        "workflow": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "read_back": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/github_actions_read_back"
+            }
+          ]
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "github_actions_exported_workflow": {
+      "type": "object",
+      "required": [
+        "workflow",
+        "id",
+        "source",
+        "result",
+        "files",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "workflow": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "result": {
+          "enum": [
+            "written",
+            "unchanged",
+            "refused"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "github_actions_export_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "repo_dir",
+        "out",
+        "workflows"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-github-actions-export.v1"
+        },
+        "command": {
+          "const": "export"
+        },
+        "runner": {
+          "const": "github-actions"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "repo_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "out": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/github_actions_exported_workflow"
+          }
+        }
+      }
+    },
+    "t3_schedule": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "everyMs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "interval"
+            },
+            "everyMs": {
+              "type": "integer",
+              "minimum": 60000
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "timeOfDay"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "fixed_time"
+            },
+            "timeOfDay": {
+              "type": "string",
+              "minLength": 1
+            },
+            "weekdays": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "runAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "once"
+            },
+            "runAt": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "webhook"
+            }
+          }
+        }
+      ]
+    },
+    "t3_schedule_task_create": {
+      "type": "object",
+      "required": [
+        "title",
+        "prompt",
+        "schedule",
+        "bindToCurrentThread",
+        "freshSession"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schedule": {
+          "$ref": "#/$defs/t3_schedule"
+        },
+        "bindToCurrentThread": {
+          "type": "boolean"
+        },
+        "freshSession": {
+          "type": "boolean"
+        }
+      }
+    },
+    "t3_schedule_task_update": {
+      "type": "object",
+      "required": [
+        "scheduledTaskId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scheduledTaskId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schedule": {
+          "$ref": "#/$defs/t3_schedule"
+        }
+      }
+    },
+    "t3_plan_item": {
+      "type": "object",
+      "required": [
+        "file",
+        "id",
+        "action",
+        "schedule_task",
+        "unchanged",
+        "refusals",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "unchanged",
+            "refused"
+          ]
+        },
+        "schedule_task": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/t3_schedule_task_create"
+            },
+            {
+              "$ref": "#/$defs/t3_schedule_task_update"
+            }
+          ]
+        },
+        "unchanged": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "t3_orphan": {
+      "type": "object",
+      "required": [
+        "task",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "task": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "t3_plan_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "items",
+        "unmanaged",
+        "orphans"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-plan-t3.v1"
+        },
+        "command": {
+          "const": "plan"
+        },
+        "runner": {
+          "const": "t3"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/t3_plan_item"
+          }
+        },
+        "unmanaged": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "orphans": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/t3_orphan"
+          }
+        }
+      }
+    },
+    "cron_write": {
+      "type": "object",
+      "required": [
+        "target",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bytes": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "cron_plan_item": {
+      "type": "object",
+      "required": [
+        "file",
+        "id",
+        "action",
+        "writes",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_write"
+          }
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "cron_plan_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "project",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-cron-plan.v1"
+        },
+        "command": {
+          "const": "plan"
+        },
+        "runner": {
+          "enum": [
+            "cron",
+            "systemd"
+          ]
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_plan_item"
+          }
+        }
+      }
+    },
+    "cron_apply_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "runner",
+        "exit_code",
+        "project",
+        "id",
+        "file",
+        "action",
+        "outcome",
+        "writes",
+        "read_back",
+        "refusals"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-cron-apply.v1"
+        },
+        "command": {
+          "const": "apply"
+        },
+        "runner": {
+          "enum": [
+            "cron",
+            "systemd"
+          ]
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            5
+          ]
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "none",
+            "refused"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "created",
+            "updated",
+            "unchanged",
+            "refused",
+            "failed"
+          ]
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cron_write"
+          }
+        },
+        "read_back": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/github_actions_read_back"
+            }
+          ]
+        },
+        "refusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        }
+      }
+    },
+    "fire_report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "command",
+        "exit_code",
+        "id",
+        "outcome",
+        "agents_started",
+        "refusal"
+      ],
+      "additionalProperties": false,
+      "description": "openwiz loop fire (LR11 #3804): one run of a cron or systemd loop. quiet and ok exit 0; refused and failed exit 5; unreadable exits 1. refusal is null exactly when the run succeeded.",
+      "properties": {
+        "schema": {
+          "const": "openwiz.loop-fire.v1"
+        },
+        "command": {
+          "const": "fire"
+        },
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            5
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": [
+            "quiet",
+            "ok",
+            "refused",
+            "failed",
+            "unreadable"
+          ]
+        },
+        "agents_started": {
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "code",
+                "field",
+                "message"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
         }
       }
     }

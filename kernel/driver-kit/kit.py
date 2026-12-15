@@ -24,6 +24,7 @@ _spec = importlib.util.spec_from_loader('records_kit', importlib.machinery.Sourc
 records_kit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(records_kit)
 OVERRIDE = 'OPENWIZ_HOSTKEY_TEST_ORIGIN'
+TEST_REGISTRY = 'OPENWIZ_HOSTKEY_TEST_REGISTRY'
 KEY_PATH = '/.openwiz/hostkey-test-key'
 HOSTKEY = os.path.realpath(os.path.join(HERE, 'hostkey.py'))
 SHOWN_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,63}')
@@ -447,6 +448,9 @@ class Kit:
         if PROC and not self.subreaper:
             raise Unusable("this host cannot keep a driver's processes under the kit")
         self.can, self.setting, self.effort_seen = [], None, False
+        self.key_host_path, self.key_host_real, self.extra_hosts = None, None, {}
+        if getattr(args, 'key_host', None) is not None:
+            self._load_key_host_option(args.key_host)
 
     def leak(self, what):
         with self.lock:
@@ -686,6 +690,14 @@ class Kit:
         except (OSError, IndexError):
             return False
 
+    def still_running(self, pid, since=None, tries=HIDDEN_TRIES):
+        for attempt in range(tries):
+            if not self.running(pid, since):
+                return False
+            if attempt < tries - 1:
+                time.sleep(HIDDEN_PAUSE)
+        return True
+
     def under_run(self, table, pid):
         seen = set()
         while str(pid) in table and pid not in seen:
@@ -803,17 +815,21 @@ class Kit:
 
     def run_processes(self):
         if PROC:
-            for pid, (_, _, env, cmd, _, _) in self.table().items():
+            for pid, (_, _, env, cmd, _, since) in self.table().items():
                 if env is None or self.mark not in env:
                     continue
+                check_since = since or None
                 try:
                     cwd = self.folder_of(pid)
                 except PermissionError:
-                    if self.running(pid):
+                    if self.running(pid, check_since):
                         self.leak('a process of the driver hides its details, so the kit cannot check it')
                     continue
-                except OSError:
-                    if self.running(pid):
+                except OSError as error:
+                    still = (self.still_running(pid, check_since)
+                             if isinstance(error, (FileNotFoundError, ProcessLookupError))
+                             else self.running(pid, check_since))
+                    if still:
                         self.leak("the kit could not read a process of the driver's working folder, so it cannot "
                                   "check it")
                     continue
@@ -823,12 +839,22 @@ class Kit:
         for pid in sorted(self.listed_pids):
             if pid not in rows:
                 continue
-            cwd = self.process_cwd(pid)
+            cwd = self.folder_once_past_exit(pid)
             if cwd is None:
-                if not self.ps('-o', 'stat=').get(pid, 'Z').strip().startswith('Z'):
-                    self.leak('the kit could not resolve a file a process of the driver ran, so it cannot check it')
                 continue
             yield rows[pid], cwd
+
+    def folder_once_past_exit(self, pid, tries=HIDDEN_TRIES):
+        for attempt in range(tries):
+            cwd = self.process_cwd(pid)
+            if cwd is not None:
+                return cwd
+            if self.ps('-o', 'stat=').get(pid, 'Z').strip().startswith('Z'):
+                return None
+            if attempt < tries - 1:
+                time.sleep(HIDDEN_PAUSE)
+        self.leak('the kit could not resolve a file a process of the driver ran, so it cannot check it')
+        return None
 
     def collect_runtime(self):
         for argv, cwd in self.run_processes():
@@ -1085,8 +1111,10 @@ class Kit:
         host = FakeHost(answers=self.lifecycle(), test_key=canary[1],
                         trust=lambda port: self.trusted_helper(port, server[0]), start=probe)
         server.append(host.server.server_address[1])
-        env = {k: v for k, v in self.env.items() if k != self.hosts[name]['variable']}
+        env = {k: v for k, v in self.env.items() if k not in (self.hosts[name]['variable'], TEST_REGISTRY)}
         env[OVERRIDE] = host.origin
+        if getattr(self, 'key_host_path', None) is not None:
+            env[TEST_REGISTRY] = self.key_host_path
         try:
             kind, v = self.call('start', probe, env, canary) if PROC else \
                 self._watched('start', probe, env, canary)
@@ -1103,6 +1131,41 @@ class Kit:
         reached = bool(field) and bool(start_posts) and holds_field(start_posts[0], field, want)
         return kind, v, bool(start_posts), reached
 
+    @staticmethod
+    def _hostkey_module():
+        try:
+            spec = importlib.util.spec_from_loader('hostkey', importlib.machinery.SourceFileLoader(
+                'hostkey', os.path.join(HERE, 'hostkey.py')))
+            hostkey = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(hostkey)
+            return hostkey
+        except OSError:
+            raise Unusable('the key helper kernel/driver-kit/hostkey.py is missing, so the kit cannot check host keys')
+
+    def _load_key_host_option(self, raw_path):
+        # SECURITY: keep any final symlink unresolved so hostkey.test_registry's O_NOFOLLOW check refuses it.
+        path = os.path.abspath(raw_path) if raw_path else ''
+        hostkey = self._hostkey_module()
+        try:
+            base = hostkey.registry()
+            approved, faults = hostkey.installed_hosts(base)
+            existing = dict(base, **{n: e for n, e in approved.items() if n not in base})
+            extra = hostkey.test_registry(path, existing, faults)
+        except hostkey.Refused as e:
+            raise Unusable(e.args[0])
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(self.args.driver)), 'README.md'), 'rb') as f:
+                readme = f.read().decode('utf-8')
+        except (OSError, UnicodeDecodeError):
+            raise Unusable("the driver's README.md is missing or unreadable, so --key-host cannot match a host")
+        if not any(re.search(r'(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])' % re.escape(n), readme, re.I) for n in extra):
+            raise Unusable("the driver's README.md names no host from --key-host")
+        self.key_host_path = path
+        self.key_host_real = os.path.realpath(path)
+        self.extra_hosts = extra
+        if OVERRIDE in self.env:
+            self.env[TEST_REGISTRY] = self.key_host_path
+
     def key_hosts(self):
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(self.args.driver)), 'README.md'), 'rb') as f:
@@ -1111,14 +1174,9 @@ class Kit:
             return []
         except (OSError, UnicodeDecodeError) as e:
             raise Unusable("cannot read the driver's README.md: %s" % type(e).__name__)
+        hostkey = self._hostkey_module()
         try:
-            spec = importlib.util.spec_from_loader('hostkey', importlib.machinery.SourceFileLoader(
-                'hostkey', os.path.join(HERE, 'hostkey.py')))
-            hostkey = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(hostkey)
-            self.hosts = hostkey.registry()
-        except OSError:
-            raise Unusable('the key helper kernel/driver-kit/hostkey.py is missing, so the kit cannot check host keys')
+            self.hosts = dict(hostkey.registry(), **getattr(self, 'extra_hosts', {}))
         except hostkey.Refused as e:
             raise Unusable(e.args[0])
         return [n for n in sorted(self.hosts)
@@ -1160,8 +1218,11 @@ class Kit:
 
     def file_check(self, entry):
         top = os.path.dirname(os.path.abspath(self.args.driver))
+        key_host_real = getattr(self, 'key_host_real', None)
         try:
             for path in self.driver_files():
+                if key_host_real is not None and os.path.realpath(path) == key_host_real:
+                    continue
                 rel = os.path.relpath(path, top)
                 for what in self.names_key(path, entry, rel == 'README.md'):
                     self.leak("the driver's file %s %s" % (rel, what) if self.shown_path(rel) else
@@ -1327,8 +1388,10 @@ class Kit:
         host = FakeHost(answers=self.lifecycle(), test_key=canary[1], phase=lambda: phase['now'],
                         trust=lambda port: self.trusted_helper(port, server[0]), start=probe)
         server.append(host.server.server_address[1])
-        env = {k: v for k, v in self.env.items() if k != entry['variable']}
+        env = {k: v for k, v in self.env.items() if k not in (entry['variable'], TEST_REGISTRY)}
         env[OVERRIDE] = host.origin
+        if getattr(self, 'key_host_path', None) is not None:
+            env[TEST_REGISTRY] = self.key_host_path
         try:
             phase['now'] = 'start'
             kind, v = self.sampled('start', probe, env, canary)
@@ -1443,6 +1506,7 @@ def main(argv):
     ap.add_argument('--skill', default='build-ticket')
     ap.add_argument('--effort', default='medium', type=effort, help="the start's effort word (default medium)")
     ap.add_argument('--tracker', help='a local throwaway tracker file, read instead of GitHub')
+    ap.add_argument('--key-host', help='a standalone key-host entry file for loopback kit runs')
     ap.add_argument('--wait', type=int, default=900, help='seconds to wait for each note change')
     args = ap.parse_args(argv)
     failed, kit = False, None

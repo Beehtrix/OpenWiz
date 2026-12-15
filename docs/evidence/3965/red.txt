@@ -1,0 +1,11 @@
+Command: python3 -I tools/fetch-integrity/test_driver_fetcher.py -v
+Result before the refusal change: 5 tests, 3 failures on the exact error field.
+- Archive byte: the archive does not match the pinned checksum
+- Checksum filename: the checksums file does not match the release assets
+- Manifest: the manifest does not match the pinned release
+The valid release reached the marker, and the failed-read retry passed.
+
+Mutation in the synthetic test process only: suppress the asset-integrity
+refusal handler while running the same suite against loopback fixtures.
+Result: all three tamper tests fail at the marker-absent assertion.
+The marker wrote only to the test's temporary directory.

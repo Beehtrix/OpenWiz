@@ -1,0 +1,24 @@
+test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex) ... ok
+test_each_profile_reads_its_own_codex_home (__main__.CodexUsageTests.test_each_profile_reads_its_own_codex_home) ... ok
+test_fake_fails_on_any_write_method (__main__.CodexUsageTests.test_fake_fails_on_any_write_method) ... ok
+test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process) ... ok
+test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) ... ok
+test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows) ... ok
+test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) ... ok
+test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) ... ok
+test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) ... ok
+test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth (__main__.CodexUsageTests.test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth) ... ok
+test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) ... ok
+test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) ... ok
+test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) ... ok
+test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) ... ok
+test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only) ... ok
+test_signed_out_home_and_keyring_store (__main__.CodexUsageTests.test_signed_out_home_and_keyring_store) ... ok
+test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message) ... ok
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... ok
+test_usage_check_passes_on_the_fakes (__main__.CodexUsageTests.test_usage_check_passes_on_the_fakes) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 23.605s
+
+OK

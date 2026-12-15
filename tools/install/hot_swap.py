@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import errno
 import fcntl
 import hashlib
 import json
@@ -19,14 +20,42 @@ SCHEMA = 'openwiz.hot-update.v1'
 KERNEL = ('kernel', 'kernel')
 VERSION = re.compile(r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}')
 ID = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+MAX_JSON_BYTES = 4 * 1024 * 1024
 
 
 def matches(pattern, value):
     return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
+def open_regular(path, *, label='file'):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise install.Refused(f'{label} must be a regular file') from None
+        raise
+    stream = os.fdopen(fd, 'rb')
+    meta = os.fstat(stream.fileno())
+    if not stat.S_ISREG(meta.st_mode):
+        stream.close()
+        raise install.Refused(f'{label} must be a regular file')
+    return stream, meta
+
+
+def read_regular_bytes(path, limit=None, *, label='file'):
+    stream, meta = open_regular(path, label=label)
+    with stream:
+        if limit is not None:
+            require(meta.st_size <= limit, f'{label} exceeds byte limit')
+            data = stream.read(limit + 1)
+            require(len(data) <= limit, f'{label} exceeds byte limit')
+            return data, meta
+        return stream.read(), meta
+
+
 def read_json(path):
-    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=install.unique)
+    data, _ = read_regular_bytes(path, MAX_JSON_BYTES, label='JSON file')
+    return json.loads(data.decode('utf-8'), object_pairs_hook=install.unique)
 
 
 def read_set(path):
@@ -106,8 +135,9 @@ def verify_candidate(candidate, manifest, archive):
     require(install.digest(value['sha256']) and value['sha256'] == candidate['archive_sha256'],
             'component and installer archive checksums disagree')
     assets = {asset['path']: asset for asset in candidate['assets']}
-    with archive.open('rb') as stream:
-        require(os.fstat(stream.fileno()).st_size == candidate['archive_bytes'], 'archive size mismatch')
+    stream, meta = open_regular(archive, label='archive')
+    with stream:
+        require(meta.st_size == candidate['archive_bytes'], 'archive size mismatch')
         require(stream_sha256(stream) == value['sha256'], 'archive checksum mismatch')
         stream.seek(0)
         with tarfile.open(fileobj=stream, mode='r:gz') as bundle:

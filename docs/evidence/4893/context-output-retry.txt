@@ -1,0 +1,12 @@
+Context output retry on a synthetic project
+
+Command: target/debug/examples/openwiz context --json
+Setup: use an isolated HOME and project, plant an existing file in the project,
+and give only the first child an RLIMIT_FSIZE of 32 bytes with SIGXFSZ ignored.
+Send its stdout to a fresh file outside the project. Retry the same command
+without the output limit, with stdout captured separately.
+
+Observed: the first invocation wrote 32 bytes, exited 1, and printed
+`openwiz context: could not write output` to stderr. The retry exited 0 with
+complete JSON for the same project and empty stderr. The original project file
+and the first output retained their exact bytes. No state directory was created.

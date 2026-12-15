@@ -1,15 +1,34 @@
 name: Prepare a CI job
-description: The pinned Python, Node and Rust, zsh, a Cargo cache and the pinned WizSkills
+description: The pinned Python, optional Node and Rust, zsh, optional Cargo cache and optional pinned WizSkills
 inputs:
   cache:
-    required: true
+    required: false
+    default: ''
     description: The job's Cargo cache partition
+  rust:
+    required: false
+    default: 'true'
+    description: Whether to install the pinned Rust toolchain and restore the Cargo cache
   rust-version:
-    required: true
+    required: false
+    default: ''
     description: The workflow Rust pin
+  rust-components:
+    required: false
+    default: 'rustfmt,clippy'
+    description: Comma-separated rustup components to install with Rust
+  node:
+    required: false
+    default: 'false'
+    description: Whether to install the pinned Node toolchain
   node-version:
-    required: true
+    required: false
+    default: ''
     description: The workflow Node pin
+  wizskills:
+    required: false
+    default: 'true'
+    description: Whether to install the pinned WizSkills release
 runs:
   using: composite
   steps:
@@ -33,6 +52,7 @@ runs:
           echo "target/tmp: on a tmpfs, one device"
         fi
     - name: Restore the Cargo cache
+      if: ${{ inputs.rust == 'true' && inputs.cache != '' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -45,18 +65,28 @@ runs:
     - name: Python
       shell: bash
       run: sh "$GITHUB_ACTION_PATH/../python.sh"
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    - if: ${{ inputs.node == 'true' }}
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}
         package-manager-cache: false
-    - name: Rust and zsh
+    - name: Rust
+      if: ${{ inputs.rust == 'true' }}
       shell: bash
       env:
         PIN: ${{ inputs.rust-version }}
+        COMPONENTS: ${{ inputs.rust-components }}
       run: |
-        rustup toolchain install "$PIN" --profile minimal --component rustfmt,clippy --no-self-update
+        set -- toolchain install "$PIN" --profile minimal --no-self-update
+        if [ -n "$COMPONENTS" ]; then
+          set -- "$@" --component "$COMPONENTS"
+        fi
+        rustup "$@"
         rustup default "$PIN"
-        command -v zsh >/dev/null || { sudo apt-get update -q && sudo apt-get install -y zsh; }
+    - name: zsh
+      shell: bash
+      run: command -v zsh >/dev/null || { sudo apt-get update -q && sudo apt-get install -y zsh; }
     - name: The pinned WizSkills
+      if: ${{ inputs.wizskills == 'true' }}
       shell: bash
       run: python3 -I tools/wizskills/install.py

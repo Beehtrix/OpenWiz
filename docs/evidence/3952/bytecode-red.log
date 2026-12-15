@@ -1,0 +1,5 @@
+FAIL: Python cache files are tracked.
+tests/red-team/fetcher/__pycache__/loopback.cpython-312.pyc
+FAIL: fetcher allows staging Python cache files.
+FAIL: market allows staging Python cache files.
+Exit: 1

@@ -176,6 +176,30 @@ fi
         self.forward()
         self.assertEqual(self.selector.readlink(), self.new)
 
+    def test_refuses_symlink_fifo_and_oversized_candidate_files(self):
+        hot_swap = self.tool()
+        linked_manifest = self.fixtures.base / 'linked-manifest.json'
+        linked_manifest.symlink_to(self.manifest)
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_swap.swap_kernel(self.root, manifest=linked_manifest, archive=self.archive, source=NEW)
+
+        linked_archive = self.fixtures.base / 'linked-archive.tar.gz'
+        linked_archive.symlink_to(self.archive)
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_swap.swap_kernel(self.root, manifest=self.manifest, archive=linked_archive, source=NEW)
+
+        fifo_manifest = self.fixtures.base / 'fifo-manifest.json'
+        os.mkfifo(fifo_manifest)
+        with self.assertRaisesRegex(install.Refused, 'regular file'):
+            hot_swap.swap_kernel(self.root, manifest=fifo_manifest, archive=self.archive, source=NEW)
+
+        with patch.object(hot_swap, 'MAX_JSON_BYTES', 16):
+            with self.assertRaisesRegex(install.Refused, 'exceeds byte limit'):
+                hot_swap.swap_kernel(self.root, manifest=self.manifest, archive=self.archive, source=NEW)
+
+        self.assertEqual(self.selector.readlink(), self.old)
+        self.assertFalse(self.record.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

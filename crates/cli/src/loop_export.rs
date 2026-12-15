@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -7,9 +8,10 @@ use std::time::Instant;
 use openwiz_adapter_cloudroom::loop_files::{self, ExportRefusal, Exported};
 use openwiz_adapter_cloudroom::source::CloudRoomSource;
 use openwiz_core::limits::RUN_BUDGET;
+use openwiz_core::loops::{actions, marker};
 use serde_json::{Value, json};
 
-use crate::loop_files::{Args, escape_untrusted};
+use super::{Args, escape_untrusted, loop_plan};
 
 struct Outcome {
     exported: Exported,
@@ -369,6 +371,253 @@ fn failed(
 
 fn line(stream: &mut dyn Write, text: &str) -> std::io::Result<()> {
     writeln!(stream, "{}", escape_untrusted(text))
+}
+
+pub fn run_github_actions(args: &Args, stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+    let repo_dir_raw = args.repo_dir.as_deref().unwrap_or_default();
+    let out = args.out.as_deref().unwrap_or(".");
+    let canonical_repo = match loop_plan::canonical_repo_dir(repo_dir_raw) {
+        Ok(dir) => dir,
+        Err(why) => {
+            return failed(
+                args.json,
+                "read_failed",
+                &format!("{why}; nothing was written"),
+                "The repository folder could not be read; nothing was written.",
+                stdout,
+                stderr,
+            );
+        }
+    };
+    let harnesses = match loop_plan::load_harnesses(&canonical_repo, args.harnesses.as_deref()) {
+        Ok(h) => h,
+        Err(why) => {
+            return failed(
+                args.json,
+                "read_failed",
+                &format!("{why}; nothing was written"),
+                "The harnesses file could not be read; nothing was written.",
+                stdout,
+                stderr,
+            );
+        }
+    };
+    let workflows = match loop_plan::read_workflows(&canonical_repo) {
+        Ok(w) => w,
+        Err(why) => {
+            return failed(
+                args.json,
+                "read_failed",
+                &format!("{why}; nothing was written"),
+                "The repository's workflows could not be read; nothing was written.",
+                stdout,
+                stderr,
+            );
+        }
+    };
+
+    let mut marked: Vec<(String, String, String)> = Vec::new();
+    let mut id_counts: BTreeMap<String, usize> = BTreeMap::new();
+    for (wf_name, content) in workflows {
+        let Some(title) = actions::read_workflow_name(&content) else {
+            continue;
+        };
+        let Some((id, _)) = marker::split_marker(&title) else {
+            continue;
+        };
+        let id = id.to_owned();
+        *id_counts.entry(id.clone()).or_insert(0) += 1;
+        marked.push((wf_name, content, id));
+    }
+
+    let mut items: Vec<(String, Option<String>, Option<String>, Outcome)> = Vec::new();
+    for (wf_name, content, id) in marked {
+        let source_and_starter = actions::read_workflow_env(&content);
+        let source_display = source_and_starter.as_ref().map(|(f, _)| f.clone());
+        let make_refusal = |code: &str, field: &str, message: &str| Exported {
+            loop_id: wf_name.clone(),
+            name: wf_name.clone(),
+            id: Some(id.clone()),
+            files: Vec::new(),
+            binding: None,
+            refusals: vec![ExportRefusal {
+                file: wf_name.clone(),
+                code: code.into(),
+                field: field.into(),
+                message: message.into(),
+            }],
+            unmapped: Vec::new(),
+        };
+
+        let exported = if id_counts.get(&id).copied().unwrap_or(0) > 1 {
+            make_refusal(
+                "actions-marker",
+                "id",
+                "the workflow marker is ambiguous or the workflow file is already owned",
+            )
+        } else if let Some((file_rel, starter)) = source_and_starter {
+            verify_and_build_export(
+                &canonical_repo,
+                &wf_name,
+                &content,
+                &id,
+                &file_rel,
+                &starter,
+                &harnesses,
+            )
+            .unwrap_or_else(|r| make_refusal(r.code, &r.field, &r.message))
+        } else {
+            make_refusal(
+                "actions-export",
+                "workflow",
+                "this workflow is not one these rules write for its loop file",
+            )
+        };
+
+        if !HOLDS_FOLDERS && exported.files.iter().any(|(rel, _)| rel.contains('/')) {
+            return failed(
+                args.json,
+                "unavailable",
+                &format!("{NO_HELD_FOLDER}; nothing was written"),
+                "A loop with a check is exported only on Linux; nothing was written.",
+                stdout,
+                stderr,
+            );
+        }
+        match write(Path::new(out), exported) {
+            Ok(outcome) => items.push((wf_name, Some(id), source_display, outcome)),
+            Err(why) => {
+                return failed(
+                    args.json,
+                    "read_failed",
+                    &format!("could not write to {out}: {why}; the loops before it were written"),
+                    "The export folder could not be written; the loops before it were written.",
+                    stdout,
+                    stderr,
+                );
+            }
+        }
+    }
+
+    let code = if items.iter().any(|(_, _, _, o)| o.result == "refused") {
+        5
+    } else {
+        0
+    };
+    let printed = if args.json {
+        let entries: Vec<Value> = items
+            .iter()
+            .map(|(wf_name, id, source, o)| {
+                json!({
+                    "workflow": wf_name,
+                    "id": id,
+                    "source": source,
+                    "result": o.result,
+                    "files": o.files,
+                    "refusals": o.exported.refusals.iter().map(|r| json!({
+                        "file": r.file,
+                        "code": r.code,
+                        "field": r.field,
+                        "message": r.message,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        let doc = json!({
+            "schema": "openwiz.loop-github-actions-export.v1",
+            "command": "export",
+            "runner": "github-actions",
+            "exit_code": code,
+            "repo_dir": repo_dir_raw,
+            "out": out,
+            "workflows": entries,
+        });
+        writeln!(stdout, "{doc}")
+    } else {
+        github_actions_export_text(&items, repo_dir_raw, out, stdout, stderr)
+    };
+    if printed.is_err() { 1 } else { code }
+}
+
+fn verify_and_build_export(
+    canonical_repo: &Path,
+    wf_name: &str,
+    content: &str,
+    id: &str,
+    file_rel: &str,
+    starter: &str,
+    harnesses: &BTreeMap<String, actions::HarnessRow>,
+) -> Result<Exported, actions::Refusal> {
+    let refuse = || {
+        actions::Refusal::new(
+            "actions-export",
+            "workflow",
+            "this workflow is not one these rules write for its loop file",
+        )
+    };
+    let norm_rel = actions::normalize_repo_path(file_rel).ok_or_else(refuse)?;
+    let source_path = canonical_repo.join(&norm_rel);
+    let canon_source = fs::canonicalize(&source_path).map_err(|_| refuse())?;
+    if !canon_source.starts_with(canonical_repo) {
+        return Err(refuse());
+    }
+    let source_text = fs::read_to_string(&canon_source).map_err(|_| refuse())?;
+    let read = loop_files::read_loop_path(&canon_source).map_err(|_| refuse())?;
+    let loop_file = read.file.as_ref().ok_or_else(refuse)?;
+    let loop_input = loop_plan::to_actions_loop(loop_file).ok_or_else(refuse)?;
+    if loop_input.id != id {
+        return Err(refuse());
+    }
+    actions::verify_export(wf_name, content, &loop_input, &norm_rel, starter, harnesses)?;
+    let mut files = vec![(format!("{id}.md"), source_text)];
+    if let Some(check) = loop_input.check {
+        files.push((check.run, check.text));
+    }
+    Ok(Exported {
+        loop_id: wf_name.to_owned(),
+        name: wf_name.to_owned(),
+        id: Some(id.to_owned()),
+        files,
+        binding: None,
+        refusals: Vec::new(),
+        unmapped: Vec::new(),
+    })
+}
+
+fn github_actions_export_text(
+    items: &[(String, Option<String>, Option<String>, Outcome)],
+    repo_dir: &str,
+    out: &str,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> std::io::Result<()> {
+    let done = items
+        .iter()
+        .filter(|(_, _, _, o)| o.result != "refused")
+        .count();
+    line(
+        stdout,
+        &format!(
+            "Exported {done} of {} GitHub Actions workflows from {repo_dir} to {out}.",
+            items.len()
+        ),
+    )?;
+    for (wf_name, id, _, o) in items {
+        let id = id.as_deref().unwrap_or("-");
+        let files: Vec<String> = o
+            .files
+            .iter()
+            .map(|f| PathBuf::from(out).join(f).display().to_string())
+            .collect();
+        line(
+            stdout,
+            &format!("  {wf_name} {id}: {} {}", o.result, files.join(" ")),
+        )?;
+        for r in &o.exported.refusals {
+            line(stderr, &format!("{}: {}: {}", r.file, r.field, r.message))?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

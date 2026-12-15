@@ -1,0 +1,22 @@
+$ python3 -I docs/evidence/3029/check_contract.py   # at origin/main 2ed322c3, before the contract change
+missing: driver v1 has no `### Full` section
+missing: the Full section does not give the exact `next` text
+missing: the Full section does not give the error example
+missing: a full start is not a D3 exit 1 that starts nothing
+missing: the Full section does not make full start-only
+missing: wake and stop may still answer full
+missing: the Full section does not rule out a can entry and a schema change
+missing: an older caller is not told to read full as an ordinary refusal
+missing: the cap may arrive in an input
+missing: the README Cap line is not defined
+missing: section 6 has no `Host: local, boat` example
+missing: section 6 does not define a 1 to 8 comma list in order
+missing: section 6 allows a repeated name
+missing: section 6 has no try-in-order rule
+missing: a full answer does not move on
+missing: another refusal does not end the start
+missing: an all-full start does not wait
+missing: H3 does not refuse a malformed list
+missing: section 6 lets a cap into the file
+contract: 19 missing
+exit 1

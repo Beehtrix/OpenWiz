@@ -1,0 +1,232 @@
+[
+  {
+    "case": "draft-written-item-pending",
+    "about": "An earlier run wrote the it-shipped draft, then stopped before marking the item Done: the retry keeps that one draft and marks the item Done once.",
+    "version": "9.5.0",
+    "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+    "release": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0",
+    "before": {
+      "customer_file": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "customer-file",
+        "person": "person-ada",
+        "waiting": true,
+        "items": [
+          {
+            "type": "bug",
+            "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+            "from": {
+              "source": "imessage",
+              "conversation": "chat-7",
+              "message_id": "message-12"
+            },
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1",
+              "state": {
+                "kind": "Ticketed",
+                "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              }
+            },
+            "links": [
+              {
+                "rel": "issue",
+                "link": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              }
+            ]
+          }
+        ]
+      },
+      "waiting_on_you": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "waiting-on-you",
+        "entries": [
+          {
+            "about": "draft",
+            "person": "person-ada",
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1-shipped-9.5.0",
+              "state": {
+                "kind": "Reply",
+                "draft": "The fix for the export button shipped in 9.5.0. Update when you can, and thanks again for telling me.",
+                "approval": "pending",
+                "sent_by_engine": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    "after": {
+      "customer_file": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "customer-file",
+        "person": "person-ada",
+        "waiting": true,
+        "items": [
+          {
+            "type": "bug",
+            "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+            "from": {
+              "source": "imessage",
+              "conversation": "chat-7",
+              "message_id": "message-12"
+            },
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1",
+              "state": {
+                "kind": "Done",
+                "proof": {
+                  "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+                }
+              }
+            },
+            "links": [
+              {
+                "rel": "issue",
+                "link": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              },
+              {
+                "rel": "release",
+                "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+              }
+            ]
+          }
+        ]
+      },
+      "waiting_on_you": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "waiting-on-you",
+        "entries": [
+          {
+            "about": "draft",
+            "person": "person-ada",
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1-shipped-9.5.0",
+              "state": {
+                "kind": "Reply",
+                "draft": "The fix for the export button shipped in 9.5.0. Update when you can, and thanks again for telling me.",
+                "approval": "pending",
+                "sent_by_engine": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "case": "nothing-written",
+    "about": "An earlier run closed the issue and wrote nothing private: the retry writes the one draft and marks the item Done.",
+    "version": "9.5.0",
+    "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+    "release": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0",
+    "before": {
+      "customer_file": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "customer-file",
+        "person": "person-ada",
+        "waiting": true,
+        "items": [
+          {
+            "type": "bug",
+            "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+            "from": {
+              "source": "imessage",
+              "conversation": "chat-7",
+              "message_id": "message-12"
+            },
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1",
+              "state": {
+                "kind": "Ticketed",
+                "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              }
+            },
+            "links": [
+              {
+                "rel": "issue",
+                "link": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              }
+            ]
+          }
+        ]
+      },
+      "waiting_on_you": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "waiting-on-you",
+        "entries": []
+      }
+    },
+    "after": {
+      "customer_file": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "customer-file",
+        "person": "person-ada",
+        "waiting": true,
+        "items": [
+          {
+            "type": "bug",
+            "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+            "from": {
+              "source": "imessage",
+              "conversation": "chat-7",
+              "message_id": "message-12"
+            },
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1",
+              "state": {
+                "kind": "Done",
+                "proof": {
+                  "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+                }
+              }
+            },
+            "links": [
+              {
+                "rel": "issue",
+                "link": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+              },
+              {
+                "rel": "release",
+                "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+              }
+            ]
+          }
+        ]
+      },
+      "waiting_on_you": {
+        "schema": "openwiz.customer-loop.v1",
+        "kind": "waiting-on-you",
+        "entries": [
+          {
+            "about": "draft",
+            "person": "person-ada",
+            "ledger": {
+              "schema": "openwiz.context-engine.v1",
+              "kind": "ledger-item",
+              "id": "item-bug-1-shipped-9.5.0",
+              "state": {
+                "kind": "Reply",
+                "draft": "The fix for the export button shipped in 9.5.0. Update when you can, and thanks again for telling me.",
+                "approval": "pending",
+                "sent_by_engine": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+]

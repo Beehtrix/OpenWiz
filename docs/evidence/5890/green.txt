@@ -1,0 +1,54 @@
+# Green: the README change on top of base 96a53d12.
+# guide.md is docs/install.md at tag v0.1.2 (d7ca6694); base.md is README.md at 96a53d12.
+
+$ python3 -I docs/evidence/5890/check.py README.md guide.md base.md
+check: ok, README names 0.1.2 as the current release
+exit 0
+
+# The acceptance criterion's grep: every sentence that calls a release current, previous or earlier; only 0.1.2 is current.
+$ grep -n -o -E 'OpenWiz 0\.1\.[0-9]+( \("OpenWiz 0\.0[0-9]"\))? is (the current|the previous|an earlier) release|The previous release is OpenWiz 0\.1\.[0-9]+' README.md
+20:OpenWiz 0.1.2 is the current release
+20:The previous release is OpenWiz 0.1.1
+32:OpenWiz 0.1.2 is the current release
+36:OpenWiz 0.1.1 ("OpenWiz 0.02") is the previous release
+40:OpenWiz 0.1.0 ("OpenWiz 0.01") is an earlier release
+
+# The proof refuses each planted break, and an input it cannot read. Each run uses a scratch copy of README.md.
+$ check.py README.md guide.md base.md   # the ARM64 link back on #what-the-agent-does
+FAIL Status: #what-the-agent-does is the anchor of 0 headings in the v0.1.2 guide
+check: 1 failed
+exit 1
+
+$ check.py README.md guide.md base.md   # the 0.1.1 section calls 0.1.1 current again
+FAIL README: 3 sentences say "current release", expected exactly 2
+FAIL README: a sentence calls another release current: 'OpenWiz 0.1.1 ("OpenWiz 0.02") is the current release ([v0.1.1](https:'
+FAIL 0.1.1 section: does not say 'is the previous release'
+check: 3 failed
+exit 1
+
+$ check.py README.md guide.md base.md   # one line under Links changed
+FAIL README: a line outside the Status line and the release sections differs from the base
+check: 1 failed
+exit 1
+
+$ check.py README.md guide.md base.md   # the 0.1.2 section loses the synthetic-fixtures caveat
+FAIL 0.1.2 section: does not say 'tested on synthetic fixtures only'
+check: 1 failed
+exit 1
+
+$ check.py README.md guide.md base.md   # a second 0.1.2 section
+check: unreadable: README: two sections named '### OpenWiz 0.1.2'
+exit 2
+
+$ check.py README.md missing.md base.md # the guide file is missing
+check: unreadable: [Errno 2] No such file or directory: 'missing.md'
+exit 2
+
+$ check.py README.md empty.md base.md   # the guide file is empty
+check: unreadable: empty.md: empty
+exit 2
+
+$ check.py README.md guide.md           # an argument is missing
+usage: check.py <README.md> <the v0.1.2 docs/install.md> <the base README.md>
+exit 2
+

@@ -58,3 +58,29 @@ values from three versions back as a new version. The default is one version
 back. Undo can itself be undone. A request beyond the retained history exits
 5 and leaves the settings file unchanged. See the
 [settings command contract](../contracts/settings-cli.v1.md) for JSON answers.
+
+## `openwiz usage`
+
+From the home checkout, run `openwiz usage [--json] [--record]` to read usage
+meters from each driver marked on in `.openwiz/settings.json` and merge their
+lanes by label. Off drivers are never executed and report `unavailable: driver off`
+for any configured account or budgeted lane. A driver that times out, refuses,
+returns invalid output or has no `usage` command reports `unavailable` with its
+fixed reason and never zero.
+
+Budgets from `.openwiz/settings.json` are attached with their margin and pace
+against `.openwiz/usage/history.v1.jsonl` (see the
+[usage contract](../contracts/usage.v1.md) and
+[optional driver usage](../kernel/driver.v1.md#optional-usage)). Without
+`--record`, nothing is written. With `--record`, readings are appended to
+`.openwiz/usage/history.v1.jsonl` and entries older than 14 days are dropped.
+The command exits 0 on a usage report, 3 when `.openwiz/settings.json` is
+missing, 2 for invalid arguments and 1 for unreadable or invalid settings or
+history or a failed write.
+
+## `openwiz loop new`
+
+Run `openwiz loop new "<description>" [--id <id>] [--name <name>] [--out <path>] [--timezone <zone>] [--cron <expr>] [--project <project>] [--runner github-actions --repo-dir <dir> [--starter <starter>] [--utc] [--harnesses <file>]] [--yes] [--json]`
+to turn a plain-words schedule description (for example, `"every morning at 8, summarize what merged overnight"`) into a valid WizLoops Markdown file and show the exact plan.
+
+Without `--yes`, `openwiz loop new` writes nothing and applies nothing. With `--yes`, it writes the new loop file without overwriting an existing file (exiting 5 if the target already exists) and applies it when a host (`--project` or `--runner github-actions --repo-dir`) is given; for `--runner github-actions`, relative paths write inside `--repo-dir`, and if host apply fails, the error is reported on stderr and the newly written loop file is removed so the same command can be retried safely. Default loops such as `loops/fleet-wake.md` are ordinary files in your project that you can edit, replace, or turn off on their host (`room-cli loop pause <loop-id>` on Cloudroom or disabling/deleting `.github/workflows/wizloop-<id>.yml` on GitHub Actions); updates and reinstalls keep edited loop files unchanged.

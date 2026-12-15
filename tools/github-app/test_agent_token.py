@@ -166,10 +166,39 @@ def load_helper():
     return module
 
 
+_CACHED_ANSWER_KEY = None
+_REUSE_KEY_BOOT = (
+    "import importlib.util, json, os, sys; "
+    "fd = int(sys.argv[1]); helper = sys.argv[2]; args = sys.argv[3:]; "
+    "raw = os.fdopen(fd, 'rb').read(); "
+    "data = json.loads(raw.decode('ascii')); "
+    "pair = (data['priv'].encode('ascii'), data['pub']); "
+    "spec = importlib.util.spec_from_file_location('agent_token', helper); "
+    "mod = importlib.util.module_from_spec(spec); "
+    "spec.loader.exec_module(mod); "
+    "mod.one_time_key = lambda: pair; "
+    "sys.exit(mod.main(args))"
+)
+
+
+def _cached_answer_key():
+    global _CACHED_ANSWER_KEY
+    if _CACHED_ANSWER_KEY is None:
+        priv = SUPPORT.rsa_pem(3072)
+        pub = subprocess.run(
+            ["/usr/bin/openssl", "pkey", "-pubout"],
+            input=priv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+        ).stdout.decode("ascii")
+        _CACHED_ANSWER_KEY = (priv, pub)
+    return _CACHED_ANSWER_KEY
+
+
 CONTRACT, SCHEMA = SERVICE_TESTS.CONTRACT, SERVICE_TESTS.SCHEMA
 
 
 class Helper(unittest.TestCase):
+    _reuse_answer_key = True
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="agent-token-"))
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -203,8 +232,24 @@ class Helper(unittest.TestCase):
         full.update(env)
         for key in [k for k, v in full.items() if v is None]:
             del full[key]
-        return subprocess.run([sys.executable, "-I", str(HELPER), *args], input=stdin,
-                              capture_output=True, text=True, env=full, timeout=30)
+        if not self._reuse_answer_key:
+            return subprocess.run([sys.executable, "-I", str(HELPER), *args], input=stdin,
+                                  capture_output=True, text=True, env=full, timeout=30)
+        priv, pub = _cached_answer_key()
+        payload = json.dumps({"priv": priv.decode("ascii"), "pub": pub}).encode("ascii")
+        read_fd, write_fd = os.pipe()
+        try:
+            os.write(write_fd, payload)
+            os.close(write_fd)
+            write_fd = -1
+            return subprocess.run(
+                [sys.executable, "-I", "-c", _REUSE_KEY_BOOT, str(read_fd), str(HELPER), *args],
+                input=stdin, capture_output=True, text=True, env=full, pass_fds=(read_fd,), timeout=30,
+            )
+        finally:
+            if write_fd >= 0:
+                os.close(write_fd)
+            os.close(read_fd)
 
     def start(self, *extra, **env):
         return self.helper("start", "--requester", "builder-1", "--repository", REPO, *extra, **env)
@@ -266,6 +311,8 @@ class Refresh(unittest.TestCase):
 
 
 class MintedToken(Helper):
+    _reuse_answer_key = False
+
     def test_gh_and_git_use_the_minted_token(self):
         self.answers(answer())
         started = self.start()
@@ -391,6 +438,8 @@ print(json.dumps([code, len(lines) > 30, len(keys), pipes, outside, leaks]))
 
 
 class Sealed(Helper):
+    _reuse_answer_key = False
+
     def service(self):
         fixture = SERVICE_TESTS.ServiceFixture()
         fixture.setUp()
@@ -2398,6 +2447,9 @@ class ActionsRoute(unittest.TestCase):
         self.private = self.root / "private"
         self.private.mkdir(mode=0o700)
         self.helper = load_helper()
+        key_patch = mock.patch.object(self.helper, "one_time_key", _cached_answer_key)
+        key_patch.start()
+        self.addCleanup(key_patch.stop)
         self.wanted = {"requester": "builder-3235", "repositories": [REPO], "permissions": WRITE}
 
     def start_fake(self, mode="ok"):
@@ -2686,6 +2738,7 @@ class ActionsRoute(unittest.TestCase):
 
 if __name__ == "__main__":
     SUPPORT.rsa_pem(2048)
+    _cached_answer_key()
     SUPPORT.self_signed_tls("github.com")
     SUPPORT.run_main(
         sys.modules[__name__],

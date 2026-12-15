@@ -1,0 +1,10 @@
+[[skills.config]]
+name = "old-codex-notes"
+enabled = false
+
+[mcp_servers.synthetic-tracker]
+command = "synthetic-tracker-server"
+args = []
+
+[projects."@HOME@/work/synthetic-app"]
+trust_level = "trusted"

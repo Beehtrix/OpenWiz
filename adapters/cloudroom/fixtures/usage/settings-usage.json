@@ -1,0 +1,76 @@
+{
+  "codex": {
+    "status": "authenticated",
+    "accountEmail": "synthetic-codex@example.com",
+    "accountKey": "acct_syn_codex_0001",
+    "accountId": "usr_syn_codex_0001",
+    "planLabel": "Pro",
+    "windows": [
+      {
+        "label": "Weekly",
+        "usedPercent": 17,
+        "resetsAt": "2030-01-17T08:16Z",
+        "kind": "weekly"
+      }
+    ]
+  },
+  "claude-code": {
+    "status": "authenticated",
+    "accountEmail": "synthetic-claude@example.com",
+    "accountKey": "acct_syn_claude_0001",
+    "accountId": "usr_syn_claude_0001",
+    "planLabel": "Max",
+    "windows": [
+      {
+        "label": "Session",
+        "usedPercent": 24.5,
+        "resetsAt": "2030-01-10T17:00:00.000Z",
+        "kind": "session"
+      },
+      {
+        "label": "Weekly",
+        "usedPercent": 33,
+        "resetsAt": "2030-01-16T23:00Z",
+        "kind": "weekly"
+      }
+    ]
+  },
+  "acp-antigravity": {
+    "status": "authenticated",
+    "accountEmail": "synthetic-ag@example.com",
+    "accountKey": "acct_syn_ag_0001",
+    "planLabel": "Pro",
+    "windows": [
+      {
+        "label": "Five-hour",
+        "usedPercent": 11,
+        "resetsAt": "2030-01-10T15:27Z",
+        "kind": "five-hour"
+      },
+      {
+        "label": "Weekly",
+        "usedPercent": 6,
+        "resetsAt": "2030-01-16T21:00:00+00:00",
+        "kind": "weekly"
+      },
+      {
+        "label": "3P",
+        "usedPercent": 0,
+        "resetsAt": "1970-01-01T00:00:00Z",
+        "kind": "other"
+      },
+      {
+        "label": "3P",
+        "usedPercent": 0,
+        "resetsAt": "1970-01-01T00:00:00.000Z",
+        "kind": "other"
+      }
+    ]
+  },
+  "acp-cursor": {
+    "status": "unauthenticated",
+    "accountEmail": "synthetic-cursor@example.com",
+    "accountKey": "acct_syn_cursor_0001",
+    "windows": []
+  }
+}

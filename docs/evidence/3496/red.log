@@ -1,0 +1,492 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+======================================================================
+FAIL: test_ambiguous_config_dir_and_bad_profile_fail_closed_without_touching_state (__main__.LocalUsageTests.test_ambiguous_config_dir_and_bad_profile_fail_closed_without_touching_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 270, in test_ambiguous_config_dir_and_bad_profile_fail_closed_without_touching_state
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='not_json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='duplicate_top_key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='extra_top_key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='missing_accounts')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='accounts_not_list')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='extra_account_key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='duplicate_lane')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='email_label')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='credential_label')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='bad_profile_var')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='profile_traversal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude (__main__.LocalUsageTests.test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude) (case='profile_absolute')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 326, in test_invalid_stdin_duplicate_keys_and_credentials_refused_without_running_claude
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_privacy_no_credentials_or_raw_diagnostics_leak (__main__.LocalUsageTests.test_privacy_no_credentials_or_raw_diagnostics_leak) (mode='valid-with-leak')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 295, in test_privacy_no_credentials_or_raw_diagnostics_leak
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_privacy_no_credentials_or_raw_diagnostics_leak (__main__.LocalUsageTests.test_privacy_no_credentials_or_raw_diagnostics_leak) (mode='signed-out-leak')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 295, in test_privacy_no_credentials_or_raw_diagnostics_leak
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_signed_out_other_harnesses_and_empty_accounts (__main__.LocalUsageTests.test_signed_out_other_harnesses_and_empty_accounts) (mode='signed-out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 169, in test_signed_out_other_harnesses_and_empty_accounts
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_signed_out_other_harnesses_and_empty_accounts (__main__.LocalUsageTests.test_signed_out_other_harnesses_and_empty_accounts) (mode='signed-out-zero')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 169, in test_signed_out_other_harnesses_and_empty_accounts
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_signed_out_other_harnesses_and_empty_accounts (__main__.LocalUsageTests.test_signed_out_other_harnesses_and_empty_accounts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 185, in test_signed_out_other_harnesses_and_empty_accounts
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_timeout_kills_process_group_and_total_budget_caps_multi_account (__main__.LocalUsageTests.test_timeout_kills_process_group_and_total_budget_caps_multi_account)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 238, in test_timeout_kills_process_group_and_total_budget_caps_multi_account
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_two_claude_accounts_with_distinct_config_dirs_and_schema (__main__.LocalUsageTests.test_two_claude_accounts_with_distinct_config_dirs_and_schema)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 127, in test_two_claude_accounts_with_distinct_config_dirs_and_schema
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='garbled')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='empty')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='missing_percent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='over_hundred')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='negative_percent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='duplicate_window')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='bad_reset')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='bad_model_label')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='nonzero_with_output')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='stderr_error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='flood')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero (__main__.LocalUsageTests.test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero) (case='missing_binary')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 217, in test_unparseable_nonzero_and_malformed_outputs_fail_closed_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_usage_check_passes_on_fake_claude (__main__.LocalUsageTests.test_usage_check_passes_on_fake_claude)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/adapters/local/test_usage.py", line 347, in test_usage_check_passes_on_fake_claude
+    self.assertEqual(proc.stdout, 'usage: pass\n')
+AssertionError: 'usage: none\n' != 'usage: pass\n'
+- usage: none
++ usage: pass
+
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.445s
+
+FAILED (failures=33)

@@ -14,6 +14,9 @@ import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import alive
+sys.path.pop(0)
 DRIVER = os.path.join(HERE, 'driver')
 KIT = os.path.join(HERE, '..', '..', 'kernel', 'driver-kit', 'kit.py')
 NO_PROC = os.path.join(HERE, '..', '..', 'kernel', 'driver-kit', 'fixtures', 'no-proc')
@@ -44,14 +47,6 @@ CODEX = dict(REQUEST, harness='codex', model='gpt-6.2-sol')
 
 if ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:
     raise SystemExit('these tests need Linux, to keep the processes they start under them')
-
-
-def alive(pid):
-    try:
-        with open('/proc/%d/stat' % pid) as f:
-            return f.read().rpartition(')')[2].split()[0] != 'Z'
-    except OSError:
-        return False
 
 
 class Codespaces(unittest.TestCase):

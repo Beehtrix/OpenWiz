@@ -18,6 +18,9 @@ import unittest
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import alive
+sys.path.pop(0)
 DRIVER = os.path.join(HERE, 'driver')
 KIT = os.path.join(HERE, '..', '..', 'kernel', 'driver-kit', 'kit.py')
 NO_PROC = os.path.join(HERE, '..', '..', 'kernel', 'driver-kit', 'fixtures', 'no-proc')
@@ -178,14 +181,6 @@ REQUEST = {'repository': 'example/site', 'ticket': 7, 'skill': 'build-ticket', '
 CANT = ("this host can't set effort: remove the effort for this harness in your Models table or Roster to run it at "
         "the host's default")
 HARNESSES = ('claude', 'codex', 'pi', 'opencode', 'prime', 'kimi', 'mistral')
-
-
-def alive(pid):
-    try:
-        with open('/proc/%d/stat' % pid) as f:
-            return f.read().rpartition(')')[2].split()[0] != 'Z'
-    except OSError:
-        return False
 
 
 class Boat(unittest.TestCase):
@@ -1265,6 +1260,20 @@ class Boat(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(self.driver('stop', out), (0, dict(out, stopped=True)))
 
+    def test_a_review_start_skips_the_git_push_check(self):
+        review = dict(REQUEST, skill='review-ticket')
+        code, out = self.driver('start', review, FAKE_BOAT_PUSH='denied')
+        self.assertEqual(code, 0, out)
+        home = self.env['FAKE_BOAT_STATE'] + '.homes/bx_fake0001'
+        pushes = os.path.join(home, '.fake-github-pushes')
+        with open(pushes) if os.path.exists(pushes) else open(os.devnull) as f:
+            self.assertEqual(f.read().splitlines(), [])
+        for root in ('.claude', '.agents'):
+            self.assertEqual(os.readlink(os.path.join(home, root, 'skills', 'build-ticket')),
+                             os.path.join(home, 'wizskills', 'skills', 'build-ticket'))
+        self.assertEqual(len(self.logged()), 1)
+        self.assertEqual(self.driver('stop', out), (0, dict(out, stopped=True)))
+
     def test_the_kits_start_check_names_the_push_fix(self):
         p = subprocess.run([sys.executable, '-I', KIT, '--driver', DRIVER, '--repo', 'example/site',
                             '--ticket', '7', '--harness', 'claude', '--model', 'claude-opus-5-5',
@@ -1318,6 +1327,20 @@ class Boat(unittest.TestCase):
         self.assertTrue(any(' -A ' in ' %s ' % c for c in asked), 'the driver never listed processes through ps')
         self.assertEqual([c for c in asked if '-E' in c.split() or 'e' in c.split()], [],
                          'the driver asked ps for process environments')
+
+    def test_without_proc_as_on_macos_a_run_is_found_from_another_time_zone(self):
+        open(self.hold, 'w').close()
+        macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
+        code, out = self.driver('start', REQUEST, TZ='EAST-9', **macos)
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.until(lambda: len(self.logged()) == 1))
+        prompt_pid, worker_pid = self.logged()[0][:2]
+        self.assertEqual(self.driver('wake', out, TZ='WEST+5', **macos), (0, dict(out, woke=True)))
+        time.sleep(0.5)
+        self.assertEqual(len(self.logged()), 1, 'wake in another time zone started a second turn')
+        self.assertEqual(self.driver('stop', out, TZ='UTC0', **macos), (0, dict(out, stopped=True)))
+        self.assertEqual((alive(prompt_pid), alive(worker_pid)), (False, False),
+                         'the run still runs after a stop in another zone')
 
     def test_without_proc_as_on_macos_stop_ends_a_worker_writing_the_log_after_its_supervisor_is_gone(self):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}

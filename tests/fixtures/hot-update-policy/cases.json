@@ -1,0 +1,186 @@
+{
+  "offers": {
+    "patch": {
+      "selected": "0.2.9",
+      "verification": "verified",
+      "release": {
+        "schema": "openwiz.hot-update.v1",
+        "record": "release-record",
+        "latest": "0.2.10",
+        "pulled": []
+      }
+    },
+    "minor": {
+      "selected": "0.2.10",
+      "verification": "verified",
+      "release": {
+        "schema": "openwiz.hot-update.v1",
+        "record": "release-record",
+        "latest": "0.3.0",
+        "pulled": []
+      }
+    },
+    "major": {
+      "selected": "0.3.0",
+      "verification": "verified",
+      "release": {
+        "schema": "openwiz.hot-update.v1",
+        "record": "release-record",
+        "latest": "1.0.0",
+        "pulled": []
+      }
+    },
+    "pulled": {
+      "selected": "0.2.10",
+      "verification": "verified",
+      "release": {
+        "schema": "openwiz.hot-update.v1",
+        "record": "release-record",
+        "latest": "0.2.9",
+        "pulled": [
+          {
+            "version": "0.2.10",
+            "last_good": "0.2.9",
+            "reason": "live-check-failed"
+          }
+        ]
+      }
+    },
+    "bad-checksum": {
+      "selected": "0.2.9",
+      "verification": "checksum-invalid",
+      "release": {
+        "schema": "openwiz.hot-update.v1",
+        "record": "release-record",
+        "latest": "0.2.10",
+        "pulled": []
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "syn-patch-no-default", "offer": "patch", "updates": null, "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-patch-yes-default", "offer": "patch", "updates": null, "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.10", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-patch-no-ask", "offer": "patch", "updates": "ask", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-patch-yes-ask", "offer": "patch", "updates": "ask", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.10", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-patch-no-auto", "offer": "patch", "updates": "auto-patches", "yes": false,
+      "expected": {"decision": "apply", "selected": "0.2.10", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-patch-yes-auto", "offer": "patch", "updates": "auto-patches", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.10", "may_change_selection": true, "may_restart": false}
+    },
+
+    {
+      "id": "syn-minor-no-default", "offer": "minor", "updates": null, "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.10", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-minor-yes-default", "offer": "minor", "updates": null, "yes": true,
+      "expected": {"decision": "apply", "selected": "0.3.0", "may_change_selection": true, "may_restart": true}
+    },
+    {
+      "id": "syn-minor-no-ask", "offer": "minor", "updates": "ask", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.10", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-minor-yes-ask", "offer": "minor", "updates": "ask", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.3.0", "may_change_selection": true, "may_restart": true}
+    },
+    {
+      "id": "syn-minor-no-auto", "offer": "minor", "updates": "auto-patches", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.10", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-minor-yes-auto", "offer": "minor", "updates": "auto-patches", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.3.0", "may_change_selection": true, "may_restart": true}
+    },
+
+    {
+      "id": "syn-major-no-default", "offer": "major", "updates": null, "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.3.0", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-major-yes-default", "offer": "major", "updates": null, "yes": true,
+      "expected": {"decision": "apply", "selected": "1.0.0", "may_change_selection": true, "may_restart": true}
+    },
+    {
+      "id": "syn-major-no-ask", "offer": "major", "updates": "ask", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.3.0", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-major-yes-ask", "offer": "major", "updates": "ask", "yes": true,
+      "expected": {"decision": "apply", "selected": "1.0.0", "may_change_selection": true, "may_restart": true}
+    },
+    {
+      "id": "syn-major-no-auto", "offer": "major", "updates": "auto-patches", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.3.0", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-major-yes-auto", "offer": "major", "updates": "auto-patches", "yes": true,
+      "expected": {"decision": "apply", "selected": "1.0.0", "may_change_selection": true, "may_restart": true}
+    },
+
+    {
+      "id": "syn-pulled-no-default", "offer": "pulled", "updates": null, "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.10", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-pulled-yes-default", "offer": "pulled", "updates": null, "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.9", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-pulled-no-ask", "offer": "pulled", "updates": "ask", "yes": false,
+      "expected": {"decision": "await-confirmation", "selected": "0.2.10", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-pulled-yes-ask", "offer": "pulled", "updates": "ask", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.9", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-pulled-no-auto", "offer": "pulled", "updates": "auto-patches", "yes": false,
+      "expected": {"decision": "apply", "selected": "0.2.9", "may_change_selection": true, "may_restart": false}
+    },
+    {
+      "id": "syn-pulled-yes-auto", "offer": "pulled", "updates": "auto-patches", "yes": true,
+      "expected": {"decision": "apply", "selected": "0.2.9", "may_change_selection": true, "may_restart": false}
+    },
+
+    {
+      "id": "syn-bad-checksum-no-default", "offer": "bad-checksum", "updates": null, "yes": false,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-bad-checksum-yes-default", "offer": "bad-checksum", "updates": null, "yes": true,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-bad-checksum-no-ask", "offer": "bad-checksum", "updates": "ask", "yes": false,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-bad-checksum-yes-ask", "offer": "bad-checksum", "updates": "ask", "yes": true,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-bad-checksum-no-auto", "offer": "bad-checksum", "updates": "auto-patches", "yes": false,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    },
+    {
+      "id": "syn-bad-checksum-yes-auto", "offer": "bad-checksum", "updates": "auto-patches", "yes": true,
+      "expected": {"decision": "refuse-checksum-invalid", "selected": "0.2.9", "may_change_selection": false, "may_restart": false}
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "home": "fake-home",
+  "cwd": "fake-home/work/synthetic-app",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "@HOME@/.config/claude-moved"
+  },
+  "report": "../../reports/moved.json"
+}

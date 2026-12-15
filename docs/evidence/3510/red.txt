@@ -1,0 +1,44 @@
+   Compiling openwiz-tests v0.0.1-dev (/code/OpenWiz/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.43s
+     Running cli-agent/main.rs (target/debug/build/openwiz-tests/629f9e12294bed34/out/cli_agent-629f9e12294bed34)
+
+running 5 tests
+test loop_actions::pinned_github_actions_fixtures_match_readme_sha256 ... ok
+test loop_actions::plan_matches_all_pinned_github_actions_cases ... FAILED
+test loop_actions::failure_paths_preserve_existing_workflows_and_allow_safe_retry ... FAILED
+test loop_actions::apply_updates_existing_workflow_preserves_other_workflows_and_exports_round_trip ... FAILED
+test loop_actions::generated_workflow_check_and_agent_scripts_enforce_timeout_and_outcomes ... ok
+
+failures:
+
+---- loop_actions::plan_matches_all_pinned_github_actions_cases stdout ----
+
+thread 'loop_actions::plan_matches_all_pinned_github_actions_cases' (3891) panicked at tests/cli-agent/loop_actions.rs:169:13:
+assertion `left == right` failed: at: {"command":"loop.plan","error":{"kind":"usage","message":"Invalid loop arguments: loop plan cannot use --runner github-actions."},"exit_code":2,"schema":"openwiz.cli-error.v1"}
+  left: 2
+ right: 5
+
+---- loop_actions::failure_paths_preserve_existing_workflows_and_allow_safe_retry stdout ----
+
+thread 'loop_actions::failure_paths_preserve_existing_workflows_and_allow_safe_retry' (3886) panicked at tests/cli-agent/loop_actions.rs:285:5:
+assertion `left == right` failed
+  left: (2, None)
+ right: (5, Some("actions-marker"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- loop_actions::apply_updates_existing_workflow_preserves_other_workflows_and_exports_round_trip stdout ----
+
+thread 'loop_actions::apply_updates_existing_workflow_preserves_other_workflows_and_exports_round_trip' (3885) panicked at tests/cli-agent/loop_actions.rs:219:5:
+assertion `left == right` failed
+  left: (2, None)
+ right: (0, Some("created"))
+
+
+failures:
+    loop_actions::apply_updates_existing_workflow_preserves_other_workflows_and_exports_round_trip
+    loop_actions::failure_paths_preserve_existing_workflows_and_allow_safe_retry
+    loop_actions::plan_matches_all_pinned_github_actions_cases
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 165 filtered out; finished in 1.02s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

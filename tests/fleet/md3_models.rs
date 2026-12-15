@@ -203,3 +203,138 @@ fn md3_five_tables_keep_the_older_lowercase_setting_form() {
         );
     }
 }
+
+#[test]
+fn md3_reviewer_fallback_rows_are_parsed_and_modelless_rows_are_refused() {
+    let models = format!(
+        "## Models\n\n\
+         | Role | Harness | Model | Effort | `room-cli thread spawn` flags |\n\
+         | --- | --- | --- | --- | --- |\n\
+         | Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |\n\
+         | Builder | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |\n\
+         | Reviewer | Claude Code | Opus 5.5 | High | `--provider claude-code --model claude-opus-5-5 --reasoning-level high` |\n\
+         | Small builder | follows Builder | | | |\n\
+         | Fixer | follows Builder | | | |\n\
+         | Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --model gemini-4-neon --reasoning-level high` |\n\
+         | Reviewer fall-back 2 | Codex | Sol 6.2 | Medium | `--provider codex --model gpt-6.2-sol --reasoning-level medium` |\n\
+         {TAIL}"
+    );
+    let parsed =
+        Rules::parse(&models, &flags()).expect("fall-back rows and antigravity are parsed");
+    assert_eq!(
+        parsed.reviewer_for(BuilderFamily::Claude),
+        Some(&AgentRule {
+            harness: "antigravity".into(),
+            model: "gemini-4-neon".into(),
+            effort: "high".into(),
+        })
+    );
+    assert_eq!(
+        parsed.reviewer_for(BuilderFamily::Gpt),
+        Some(&AgentRule {
+            harness: "claude-code".into(),
+            model: "claude-opus-5-5".into(),
+            effort: "high".into(),
+        })
+    );
+
+    let modelless_cases = [
+        (
+            "Reviewer fall-back 1",
+            models.replace(
+                "--provider antigravity --model gemini-4-neon --reasoning-level high",
+                "--provider antigravity --reasoning-level high",
+            ),
+        ),
+        (
+            "Reviewer",
+            models.replace(
+                "| Reviewer | Claude Code | Opus 5.5 | High | `--provider claude-code --model claude-opus-5-5 --reasoning-level high` |",
+                "| Reviewer | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |",
+            ),
+        ),
+        (
+            "Fixer",
+            models.replace(
+                "| Fixer | follows Builder | | | |",
+                "| Fixer | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |",
+            ),
+        ),
+        (
+            "Orchestrator",
+            models.replace(
+                "| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |",
+                "| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --reasoning-level medium` |",
+            ),
+        ),
+        (
+            "Builder",
+            models.replace(
+                "| Builder | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |",
+                "| Builder | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |",
+            ),
+        ),
+        (
+            "Small builder",
+            models.replace(
+                "| Small builder | follows Builder | | | |",
+                "| Small builder | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |",
+            ),
+        ),
+    ];
+    for (role, text) in modelless_cases {
+        assert_ne!(text, models, "{role}");
+        assert_eq!(
+            Rules::parse(&text, &flags()).err(),
+            Some("models table refused: a row without --model"),
+            "{role}"
+        );
+    }
+
+    let gap = models.replace("Reviewer fall-back 1", "Reviewer fall-back 2");
+    assert_eq!(
+        Rules::parse(&gap, &flags()).err(),
+        Some("models table refused")
+    );
+
+    let following_fb = models.replace(
+        "| Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --model gemini-4-neon --reasoning-level high` |",
+        "| Reviewer fall-back 1 | follows Builder | | | |",
+    );
+    assert_eq!(
+        Rules::parse(&following_fb, &flags()).err(),
+        Some("models table refused")
+    );
+
+    assert_eq!(
+        parsed.reviewer_for(BuilderFamily::Gemini),
+        Some(&AgentRule {
+            harness: "claude-code".into(),
+            model: "claude-opus-5-5".into(),
+            effort: "high".into(),
+        })
+    );
+    assert_eq!(
+        parsed.reviewer_for_excluding(BuilderFamily::Claude, &[BuilderFamily::Gemini]),
+        Some(&AgentRule {
+            harness: "codex".into(),
+            model: "gpt-6.2-sol".into(),
+            effort: "medium".into(),
+        })
+    );
+    assert_eq!(
+        parsed.reviewer_for_excluding(
+            BuilderFamily::Claude,
+            &[BuilderFamily::Gemini, BuilderFamily::Gpt],
+        ),
+        None
+    );
+    assert_eq!(
+        parsed.reviewer_for_excluding(BuilderFamily::Grok, &[BuilderFamily::Claude]),
+        Some(&AgentRule {
+            harness: "antigravity".into(),
+            model: "gemini-4-neon".into(),
+            effort: "high".into(),
+        })
+    );
+}

@@ -1,0 +1,12 @@
+# Red run for R1 of the review at 74d7402: the Boot Wiz step never says a missing handoff page stops boot
+# home.py: the home skill's script in openwizdev/WizSkills at b6405b2daec703582794260dc7e06900d77f9777
+# T3 docs: pingdotgg/t3code docs/user/{background-service,cli,install,remote-access,updating,voice-input}.md at v0.1.14
+$ python3 -I docs/evidence/3441/check_page.py . "$HOME_PY" "$T3DOCS"/*.md
+PASS install.md links home.md in one line: 1 links
+PASS at least three kinds of machine: your own Mac, a Linux box, a VPS, a Boat box
+PASS no host named as a default: none
+PASS every command is in the home skill's checks or T3's help: 12 commands
+PASS updates install only on the user's yes: An update installs only after your yes, and it keeps your drivers and settings.
+PASS no real account, project or identifier: none
+FAIL boot says a missing handoff page stops before the pin and .openwiz/home/: no such sentence in the Boot Wiz step
+exit 1

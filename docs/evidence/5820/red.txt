@@ -1,0 +1,21 @@
+python3 tools/install/tests/installer/test_installer.py Preflight.test_missing_awk_stops_before_first_fleet
+F
+======================================================================
+FAIL: test_missing_awk_stops_before_first_fleet (__main__.Preflight.test_missing_awk_stops_before_first_fleet)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/tests/installer/test_installer.py", line 297, in test_missing_awk_stops_before_first_fleet
+    self.assertEqual((code, report['ready']), (5, False))
+AssertionError: Tuples differ: (0, True) != (5, False)
+
+First differing element 0:
+0
+5
+
+- (0, True)
++ (5, False)
+
+----------------------------------------------------------------------
+Ran 1 test in 0.012s
+
+FAILED (failures=1)

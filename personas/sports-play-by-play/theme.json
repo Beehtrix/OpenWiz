@@ -1,0 +1,11 @@
+{
+  "schema": "openwiz.persona.v1",
+  "id": "sports-play-by-play",
+  "light": {"background": "#F4F8F5", "surface": "#FFFFFF", "text": "#10241A", "muted": "#46604F", "accent": "#C2410C", "border": "#C9D8CE"},
+  "dark": {"background": "#0D1A13", "surface": "#15271D", "text": "#F1F8F3", "muted": "#A3BDAC", "accent": "#FDBA74", "border": "#2F4A3A"},
+  "sounds": {
+    "needs_you": {"waveform": "triangle", "frequency_hz": 1047, "duration_ms": 110, "gain": 0.06},
+    "status": {"waveform": "triangle", "frequency_hz": 523, "duration_ms": 70, "gain": 0.03}
+  },
+  "room": {"palette": ["#0D1A13", "#FDBA74", "#F1F8F3"], "lighting": "bright floodlights over a broadcast booth", "mood": ["energetic", "focused"]}
+}

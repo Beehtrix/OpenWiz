@@ -1,0 +1,28 @@
+Synthetic Chrome fixture proof
+python3 -I tools/ghost-t3/test_sidecar.py
+Ran 20 tests in 29.744s
+OK
+Exit 0.
+
+grill_code_j1 'J1' ' all recs' requests=1 outcomes=['shown']
+ticket_approve_42 'approve #4' '2 and merge' requests=1 outcomes=['shown']
+ship_magic_link 'ship magic' '-link sign-in' requests=1 outcomes=['shown']
+phrase_all_recs 'all r' 'ecs' requests=1 outcomes=['shown']
+spec_seat_billing 'the seat bil' 'ling spec' requests=1 outcomes=['shown']
+unknown_zzq 'zzq' None requests=1 outcomes=[]
+typed_through 'all r' 'ecs' requests=1 outcomes=['shown']
+typed_through 'all re' 'cs' requests=0 outcomes=['typed_through']
+typed_through 'all rec' 's' requests=0 outcomes=['typed_through']
+word_accept_and_accept_all 'approve #4' '2 and merge' requests=1 outcomes=['shown']
+word_accept_and_accept_all 'approve #42 ' 'and merge' requests=0 outcomes=['accepted_word']
+word_accept_and_accept_all 'approve #42 and ' 'merge' requests=0 outcomes=['accepted_word']
+word_accept_and_accept_all 'approve #42 and merge' None requests=0 outcomes=['accepted_all']
+dismiss_esc_until_next_word 'J1' ' all recs' requests=1 outcomes=['shown']
+dismiss_esc_until_next_word 'J1' None requests=0 outcomes=['dismissed']
+dismiss_esc_until_next_word 'J1 ' None requests=0 outcomes=[]
+dismiss_esc_until_next_word 'J1 ok' None requests=1 outcomes=[]
+typed_over_contradicts_ghost 'approve #4' '2 and merge' requests=1 outcomes=['shown']
+typed_over_contradicts_ghost 'approve #49' None requests=1 outcomes=['typed_over']
+
+Removing settings rollback in a scratch checkout failed the retained-registration assertion.
+The same injected write failure passed with rollback enabled, and retry saved the new origin.

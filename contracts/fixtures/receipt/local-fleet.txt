@@ -1,0 +1,24 @@
+receipt: fleet #412 · 4 tickets · 2030-01-14 09:02 → 11:47 UTC (2h 45m)
+
+agents: 8 started, all 8 on a ticket of the approved plan
+  #413  builder   Claude Code · Opus 5.5 Medium  40m  unmetered  merged #421
+  #413  reviewer  Codex · Sol 6.2 Medium         12m  unmetered  approved
+  #414  builder   Claude Code · Opus 5.5 Medium  58m  unmetered  merged #422
+  #414  reviewer  Codex · Sol 6.2 Medium         19m  unmetered  caught, then approved
+  #415  builder   Claude Code · Opus 5.5 Medium  37m  unmetered  merged #423
+  #415  reviewer  Codex · Sol 6.2 Medium          9m  unmetered  approved
+  #416  builder   Claude Code · Opus 5.5 Medium  52m  unmetered  in review #424
+  #416  reviewer  Codex · Sol 6.2 Medium         11m  unmetered  reviewing
+  not counted: the fleet's own check-ins (not recorded one by one)
+
+spend
+  per agent  unmetered: no cost record gives a figure for any of the 3 merged tickets
+
+nothing wasted
+  0 duplicate starts      4 tickets, 4 builders; 4 pull requests, 4 review starts
+  0 unapproved agents     8 of 8 are on a ticket of the plan approved 2030-01-14
+  1 caught before merge   #414: changes asked at 3f9c2d1, fixed, approved, then merged
+  0 left running          3 of 3 merged tickets have their agents archived
+  1 start refused         #416: 1 refused or withdrawn, no agent ran
+
+complete: every read was complete

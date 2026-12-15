@@ -1,0 +1,54 @@
+{
+  "imessage-manifest": {
+    "schema": "openwiz.context-engine.v1",
+    "kind": "connector-manifest",
+    "id": "imessage",
+    "source": "imessage",
+    "scopes": [
+      {
+        "name": "messages-database",
+        "access": "read"
+      }
+    ],
+    "default": "off",
+    "requirements": {
+      "account": "Messages on the owner's Mac, with read access the owner grants in macOS settings",
+      "plan": "none"
+    }
+  },
+  "x-manifest": {
+    "schema": "openwiz.context-engine.v1",
+    "kind": "connector-manifest",
+    "id": "x",
+    "source": "x",
+    "scopes": [],
+    "default": "off",
+    "requirements": {
+      "account": "The owner's own browser, signed in to X by the owner",
+      "plan": "none"
+    }
+  },
+  "linkedin-manifest": {
+    "schema": "openwiz.context-engine.v1",
+    "kind": "connector-manifest",
+    "id": "linkedin",
+    "source": "linkedin",
+    "scopes": [],
+    "default": "off",
+    "requirements": {
+      "account": "The owner's own browser, signed in to LinkedIn by the owner",
+      "plan": "none"
+    }
+  },
+  "transcript": {
+    "schema": "openwiz.context-engine.v1",
+    "kind": "transcript",
+    "source": "imessage",
+    "conversation": "chat-7",
+    "message_id": "message-12",
+    "author": "Synthetic Ada",
+    "time": "2031-01-04T05:06:07Z",
+    "text": "hey the export button does nothing when I tap it on settings, tried twice",
+    "attachments": []
+  }
+}

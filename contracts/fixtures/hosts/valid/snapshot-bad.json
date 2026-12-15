@@ -1,0 +1,9 @@
+{
+  "schema": "openwiz.hosts.v1.snapshot-case",
+  "rule": "snapshot_bad",
+  "about": "A file that is not JSON: unavailable, never zero.",
+  "tick_minutes": 10,
+  "now": "2030-01-01T12:01:00Z",
+  "file": "{\"schema\": \"openwiz.hosts.v1\", \"read_at\":",
+  "expect": {"available": false}
+}

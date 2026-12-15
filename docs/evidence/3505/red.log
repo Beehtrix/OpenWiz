@@ -1,0 +1,49 @@
+   Compiling openwiz-core v0.0.1-dev (<repo>/crates/core)
+   Compiling openwiz-cli v0.0.1-dev (<repo>/crates/cli)
+   Compiling openwiz-adapter-github v0.0.1-dev (<repo>/crates/adapters/github)
+   Compiling openwiz-adapter-cloudroom v0.0.1-dev (<repo>/crates/adapters/cloudroom)
+   Compiling openwiz-tests v0.0.1-dev (<repo>/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.77s
+     Running cli-agent/main.rs (target/debug/deps/cli_agent-<hash>)
+
+running 5 tests
+test loop_t3::pinned_t3_files_match_readme_sha256_record ... ok
+
+thread 'loop_t3::text_output_folder_input_and_orphans_are_reported_without_writes' (184768) panicked at tests/cli-agent/loop_t3.rs:267:5:
+assertion `left == right` failed
+  left: 2
+ right: 5
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'loop_t3::invalid_or_missing_context_fails_closed_and_retry_preserves_files' (184763) panicked at tests/cli-agent/loop_t3.rs:321:9:
+assertion `left == right` failed: invalid-json.json: {
+  "command": "loop.plan",
+  "error": {
+    "kind": "usage",
+    "message": "Invalid loop arguments: loop plan cannot use --runner t3."
+  },
+  "exit_code": 2,
+  "schema": "openwiz.cli-error.v1"
+}
+  left: 2
+ right: 1
+test loop_t3::text_output_folder_input_and_orphans_are_reported_without_writes ... FAILED
+test loop_t3::invalid_or_missing_context_fails_closed_and_retry_preserves_files ... FAILED
+
+thread 'loop_t3::every_pinned_t3_plan_fixture_matches_json_and_schema' (184762) panicked at tests/cli-agent/loop_t3.rs:169:9:
+assertion `left == right` failed: at-past
+  left: String("openwiz.cli-error.v1")
+ right: "openwiz.loop-plan-t3.v1"
+test loop_t3::every_pinned_t3_plan_fixture_matches_json_and_schema ... FAILED
+test loop_t3::t3_cli_usage_errors_and_cloudroom_unchanged ... ok
+
+failures:
+
+failures:
+    loop_t3::every_pinned_t3_plan_fixture_matches_json_and_schema
+    loop_t3::invalid_or_missing_context_fails_closed_and_retry_preserves_files
+    loop_t3::text_output_folder_input_and_orphans_are_reported_without_writes
+
+test result: FAILED. 2 passed; 3 failed; 0 ignored; 0 measured; 165 filtered out; finished in 0.64s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

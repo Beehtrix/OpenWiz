@@ -1,0 +1,7 @@
+# Red run on the parent of the fix (synthetic fixtures only)
+# cargo test -p openwiz-tests --test cli-agent receipt_a_status_note_of_an_unsupported
+test receipt::receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_reason ... FAILED
+thread 'receipt::receipt_a_status_note_of_an_unsupported_version_is_an_unknown_row_with_its_reason'  panicked at tests/cli-agent/receipt.rs:872:5:
+  left: (8, 0)
+ right: (10, 2)
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 219 filtered out; finished in 0.08s

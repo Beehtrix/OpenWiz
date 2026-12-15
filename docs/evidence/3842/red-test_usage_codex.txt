@@ -1,0 +1,226 @@
+test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex) ... FAIL
+test_fake_fails_on_any_write_method (__main__.CodexUsageTests.test_fake_fails_on_any_write_method) ... ok
+test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process) ... FAIL
+test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows) ... FAIL
+test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only) ... FAIL
+test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message) ... FAIL
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... 
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='garbage') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='exit') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='no-windows') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='over-100') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='odd-window') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='same-window') ... FAIL
+  test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='api-key') ... FAIL
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... ERROR
+test_usage_check_passes_on_the_fakes (__main__.CodexUsageTests.test_usage_check_passes_on_the_fakes) ... ok
+
+======================================================================
+ERROR: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 99, in test_unmappable_answers_are_probe_failed_never_zero
+    os.remove(self.log)
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmp7uir6b2b/codex.jsonl'
+
+======================================================================
+FAIL: test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 130, in test_claude_rows_and_state_are_unchanged_beside_codex
+    self.assertEqual([(l['lane'], l['status']) for l in out['lanes']], [
+AssertionError: Lists differ: [('lo[39 chars]:codex:main', 'unavailable'), ('local:amp:row', 'unavailable')] != [('lo[39 chars]:codex:main', 'signed-in'), ('local:amp:row', 'unavailable')]
+
+First differing element 1:
+('local:codex:main', 'unavailable')
+('local:codex:main', 'signed-in')
+
+  [('local:claude:demo', 'signed-in'),
+-  ('local:codex:main', 'unavailable'),
+?                        ^ ^^^ ^^^^^
+
++  ('local:codex:main', 'signed-in'),
+?                        ^^^ ^^^ ^
+
+   ('local:amp:row', 'unavailable')]
+
+======================================================================
+FAIL: test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 118, in test_hang_is_bounded_and_leaves_no_process
+    self.assertEqual(out['lanes'][0]['reason'], 'probe-failed')
+AssertionError: 'no-meter' != 'probe-failed'
+- no-meter
++ probe-failed
+
+
+======================================================================
+FAIL: test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 109, in test_partial_and_null_reset_windows
+    self.assertEqual([w['label'] for w in out['lanes'][0]['windows']], ['5h'])
+AssertionError: Lists differ: [] != ['5h']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'5h'
+
+- []
++ ['5h']
+
+======================================================================
+FAIL: test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 61, in test_signed_in_lane_comes_from_rate_limits_read_only
+    self.assertEqual(out['lanes'], [{
+AssertionError: Lists differ: [{'la[67 chars]e': 'local usage', 'status': 'unavailable', 'w[116 chars]nd'}] != [{'la[67 chars]e': 'codex app-server', 'status': 'signed-in',[199 chars]'}]}]
+
+First differing element 0:
+{'lan[66 chars]e': 'local usage', 'status': 'unavailable', 'w[115 chars]and'}
+{'lan[66 chars]e': 'codex app-server', 'status': 'signed-in',[198 chars]Z'}]}
+
+  [{'checked_at': '2026-12-07T06:49:19Z',
+    'driver': 'local',
+    'label': 'main',
+    'lane': 'local:codex:main',
+-   'message': 'this harness has no meter command',
+-   'reason': 'no-meter',
+-   'source': 'local usage',
+-   'status': 'unavailable',
+-   'windows': []}]
++   'source': 'codex app-server',
++   'status': 'signed-in',
++   'windows': [{'label': '5h',
++                'resets_at': '2030-01-10T21:00:00Z',
++                'used_percent': 18},
++               {'label': 'Weekly',
++                'resets_at': '2030-01-13T00:00:00Z',
++                'used_percent': 42}]}]
+
+======================================================================
+FAIL: test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 85, in test_signed_out_is_signed_out_with_no_message
+    self.assertEqual((lane['status'], lane['windows']), ('signed-out', []))
+AssertionError: Tuples differ: ('unavailable', []) != ('signed-out', [])
+
+First differing element 0:
+'unavailable'
+'signed-out'
+
+- ('unavailable', [])
++ ('signed-out', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='exit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='no-windows')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='over-100')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='odd-window')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='same-window')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+======================================================================
+FAIL: test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) (mode='api-key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/openwiz/adapters/local/test_usage_codex.py", line 96, in test_unmappable_answers_are_probe_failed_never_zero
+    self.assertEqual((lane['status'], lane['reason'], lane['message'], lane['windows']),
+AssertionError: Tuples differ: ('unavailable', 'no-meter', 'this harness has no meter command', []) != ('unavailable', 'probe-failed', 'probe failed', [])
+
+First differing element 1:
+'no-meter'
+'probe-failed'
+
+- ('unavailable', 'no-meter', 'this harness has no meter command', [])
++ ('unavailable', 'probe-failed', 'probe failed', [])
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.789s
+
+FAILED (failures=12, errors=1)

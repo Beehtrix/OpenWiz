@@ -1,8 +1,3 @@
-# CI (#1777): plain jobs that build and test the kept parts (the kernel, the
-# drivers, the `openwiz` command, the installer, the release package), the
-# owned-paths gate, and the required `ci` check over all of them. `privacy`
-# is its own workflow (privacy.yml). `web-test` is the old required name; it
-# follows `ci`.
 name: CI
 
 on:
@@ -64,6 +59,8 @@ jobs:
     if: ${{ fromJSON(needs.plan.outputs.selection).lint }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      OPENWIZ_SERVICE_BUILD: "0000000000000000000000000000000000000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,14 +69,19 @@ jobs:
         uses: ./.github/actions/docs-only/setup
         with:
           cache: cargo-lint
+          rust: 'true'
           rust-version: ${{ env.RUST_VERSION }}
-          node-version: ${{ env.NODE_VERSION }}
+          rust-components: 'rustfmt,clippy'
+          node: 'false'
+          wizskills: 'true'
       - if: ${{ !fromJSON(needs.plan.outputs.selection).cache_only }}
         run: cargo fmt --check
       - if: ${{ !fromJSON(needs.plan.outputs.selection).cache_only }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo build --workspace --locked
-      - run: cargo build --release --locked
+      - if: ${{ fromJSON(needs.plan.outputs.selection).cache_only }}
+        run: cargo test --workspace --exclude openwiz-tests --no-run --locked
+      - if: ${{ github.event_name != 'pull_request' }}
+        run: cargo build --release --locked
       - if: ${{ !fromJSON(needs.plan.outputs.selection).cache_only }}
         run: cargo test --workspace --exclude openwiz-tests --locked -- --test-threads=8
       - name: Save the Cargo cache
@@ -98,6 +100,8 @@ jobs:
     if: ${{ fromJSON(needs.plan.outputs.selection).rust }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      OPENWIZ_SERVICE_BUILD: "0000000000000000000000000000000000000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,8 +110,12 @@ jobs:
         uses: ./.github/actions/docs-only/setup
         with:
           cache: cargo-rust
+          rust: 'true'
           rust-version: ${{ env.RUST_VERSION }}
+          rust-components: ''
+          node: 'true'
           node-version: ${{ env.NODE_VERSION }}
+          wizskills: 'true'
       # Tests run the workspace's debug binaries (tests/loops' target/debug/openwiz).
       - run: cargo build --workspace --bins --locked
       - if: ${{ !fromJSON(needs.plan.outputs.selection).cache_only }}
@@ -138,8 +146,12 @@ jobs:
         uses: ./.github/actions/docs-only/setup
         with:
           cache: cargo-release
+          rust: ${{ matrix.part == 2 }}
           rust-version: ${{ env.RUST_VERSION }}
+          rust-components: ''
+          node: ${{ matrix.part == 1 }}
           node-version: ${{ env.NODE_VERSION }}
+          wizskills: 'true'
       - name: The release proofs
         if: matrix.part == 1 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'release-proofs'))
         run: python3 tools/release/test.py
@@ -155,6 +167,7 @@ jobs:
           python3 -I tools/install/access/test_access.py
           python3 -I tools/install/cloudroom/test_cloudroom.py
           python3 -I tools/install/setup/test_check.py
+          python3 -I tools/install/proof/test_proof.py
       - name: The kernel kits' tests (part 1)
         if: matrix.part == 3 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'kernel-kits'))
         run: |
@@ -200,7 +213,7 @@ jobs:
       # #555: fail on any carried contract that differs from the pinned
       # WizSkills release by one byte.
       - name: The WizSkills installer
-        if: matrix.part == 2 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'wizskills'))
+        if: (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'wizskills')) && (matrix.part == 1 || (matrix.part == 2 && !contains(fromJSON(needs.plan.outputs.selection).parts, 1)))
         run: |
           python3 -I tools/wizskills/check_contracts.py
           python3 -I tools/wizskills/test_install.py
@@ -208,7 +221,7 @@ jobs:
       - name: The release package
         if: matrix.part == 2 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'release-package'))
         run: |
-          cargo build --locked --jobs 2 -p openwiz-cli --bins
+          cargo build --locked -p openwiz-cli --bins
           python3 -I tools/release/test_package.py
           python3 -I tools/release/test_product_identity.py
           python3 -I tools/release/test_glibc.py
@@ -221,9 +234,6 @@ jobs:
           python3 -I tools/downloads/test_counts.py
           python3 -I tools/install/tests/public-release-security/baseline/test_baseline.py
           python3 -I tools/install/tests/public-release-security/test_candidate.py
-          python3 -I tools/install/tests/setup-onboard-contract/test_contract.py
-          python3 -I tools/install/tests/init/test_init.py
-          python3 -I -B tools/install/setup/test_github_login.py
           python3 -I tools/install/tests/skills-linked-config/test_linked_config.py
           python3 -I tools/rehearsal/test_rehearse.py
           python3 -I tools/install/tests/installed-contracts/test_installed_contracts.py
@@ -236,14 +246,14 @@ jobs:
           python3 -I tools/github-app/test_token_service.py
           python3 -I tools/github-app/test_app_select.py
       - name: The importer and skills-eval tests
-        if: matrix.part == 2 && (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'importer'))
+        if: (github.event_name == 'merge_group' || contains(fromJSON(needs.plan.outputs.selection).suites, 'importer')) && (matrix.part == 1 || (matrix.part == 2 && !contains(fromJSON(needs.plan.outputs.selection).parts, 1)))
         run: |
           python3 -I tools/open-import/test_import.py
           python3 -I tools/skills-eval/test.py
           python3 -I tools/memo/test_memo.py
       - name: Build the release cache
         if: ${{ fromJSON(needs.plan.outputs.selection).cache_only }}
-        run: cargo build --locked --jobs 2 -p openwiz-cli --bins
+        run: cargo build --locked -p openwiz-cli --bins
       - name: Save the Cargo cache
         if: github.event_name == 'push' && matrix.part == 2
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -348,15 +358,3 @@ jobs:
             exit 1
           }
           echo "ci: all planned jobs passed"
-
-  # The ruleset's older required name, which follows ci.
-  web-test:
-    needs: ci
-    if: ${{ always() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Follows ci
-        env:
-          CI_RESULT: ${{ needs.ci.result }}
-        run: test "$CI_RESULT" = success

@@ -1,0 +1,319 @@
+# #3032 red, before the fix: python3 -I adapters/local/test_driver.py -k cap -k two_starts_at_once -k count_cannot_read
+# The checkout's folder is replaced with <tmp> here.
+test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) ... 
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='0') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='1001') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='-1') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='2.0') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='02') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='+2') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap=' 2') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='2\n') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='two') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='') ... FAIL
+  test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='٢') ... FAIL
+test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) ... FAIL
+test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record (__main__.Local.test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record) ... FAIL
+test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next (__main__.Local.test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next) ... FAIL
+test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running (__main__.Local.test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running) ... FAIL
+test_two_starts_at_once_with_one_place_left_take_it_once (__main__.Local.test_two_starts_at_once_with_one_place_left_take_it_once) ... FAIL
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='0')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-d105f51b285d'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-d105f51b285d'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='1001')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-7f84618a311b'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-7f84618a311b'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='-1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-201252609d90'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-201252609d90'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='2.0')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-f15e131b1d0d'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-f15e131b1d0d'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='02')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-e51941abcb80'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-e51941abcb80'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='+2')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-03f149121abe'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-03f149121abe'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap=' 2')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-0ab7e421c062'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-0ab7e421c062'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='2\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-f7cd8dd649fd'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-f7cd8dd649fd'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='two')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-dda89ffd61f3'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-dda89ffd61f3'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-e4f5e8356288'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-e4f5e8356288'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop) (cap='٢')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1212, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.assertEqual(self.start(env=self.capped(cap)), (1, BAD_CAP))
+AssertionError: Tuples differ: (0, {'run': 'run-dcbf4594314e'}) != (1, {'error': 'OPENWIZ_LOCAL_MAX is not a [154 chars]in'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-dcbf4594314e'})
++ (1,
++  {'error': 'OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing '
++            'was started',
++   'next': 'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it '
++           'for no cap, then start again'})
+
+======================================================================
+FAIL: test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop (__main__.Local.test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1214, in test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop
+    self.no_new_turn(0)
+  File "<tmp>/adapters/local/test_driver.py", line 235, in no_new_turn
+    self.assertEqual(len(self.logged()), count, 'a turn was started')
+AssertionError: 11 != 0 : a turn was started
+
+======================================================================
+FAIL: test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record (__main__.Local.test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1232, in test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record
+    self.assertEqual(self.start(env=self.capped('2')), self.full(2, 2))
+AssertionError: Tuples differ: (0, {'run': 'run-828e6faf4fc1'}) != (1, {'error': 'local is full: 2 of 2 agent[90 chars]ce'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-828e6faf4fc1'})
++ (1,
++  {'error': 'local is full: 2 of 2 agents are running',
++   'next': 'this host is full: start on the next host, or wait for a free '
++           'place'})
+
+======================================================================
+FAIL: test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next (__main__.Local.test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1166, in test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next
+    self.assertEqual(self.start(env=self.capped('2')), self.full(2, 2))
+AssertionError: Tuples differ: (0, {'run': 'run-f5685ea1d8d9'}) != (1, {'error': 'local is full: 2 of 2 agent[90 chars]ce'})
+
+First differing element 0:
+0
+1
+
+- (0, {'run': 'run-f5685ea1d8d9'})
++ (1,
++  {'error': 'local is full: 2 of 2 agents are running',
++   'next': 'this host is full: start on the next host, or wait for a free '
++           'place'})
+
+======================================================================
+FAIL: test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running (__main__.Local.test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1262, in test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running
+    self.assertEqual(lines[end:end + 3], ['', 'Cap: `OPENWIZ_LOCAL_MAX` agents running at once (unset: no cap)', ''])
+AssertionError: Lists differ: ['', "Both CLIs say the levels a model takes d[326 chars], ''] != ['', 'Cap: `OPENWIZ_LOCAL_MAX` agents running [24 chars], '']
+
+First differing element 1:
+"Both CLIs say the levels a model takes d[321 chars]vel."
+'Cap: `OPENWIZ_LOCAL_MAX` agents running [19 chars]cap)'
+
++ ['', 'Cap: `OPENWIZ_LOCAL_MAX` agents running at once (unset: no cap)', '']
+- ['',
+-  'Both CLIs say the levels a model takes depend on the model, and Claude Code '
+-  "runs a level a model doesn't support at the highest one below it; the driver "
+-  "passes exactly the level it was sent and can't see a model's own list. "
+-  "`ultracode` is not passed: `claude --help` doesn't list it, and Claude Code "
+-  'documents it as a mode that runs at `xhigh`, not an effort level.',
+-  '']
+
+======================================================================
+FAIL: test_two_starts_at_once_with_one_place_left_take_it_once (__main__.Local.test_two_starts_at_once_with_one_place_left_take_it_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<tmp>/adapters/local/test_driver.py", line 1202, in test_two_starts_at_once_with_one_place_left_take_it_once
+    self.assertEqual(sorted(code for code, _ in answers), [0, 1], answers)
+AssertionError: Lists differ: [0, 0] != [0, 1]
+
+First differing element 1:
+0
+1
+
+- [0, 0]
+?     ^
+
++ [0, 1]
+?     ^
+ : [(0, {'run': 'run-7c3ab971940d'}), (0, {'run': 'run-fa659f23e939'})]
+
+----------------------------------------------------------------------
+Ran 5 tests in 10.224s
+
+FAILED (failures=16)

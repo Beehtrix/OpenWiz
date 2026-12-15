@@ -1,8 +1,7 @@
 use super::{Sandbox, fixture_cli};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::{fs, os::unix::process::ExitStatusExt};
 
 const REMOVED: &str = "openwiz: the terminal app was removed in OpenWiz 0.0.16; \
                        nothing was opened (see openwiz --help)\n";
@@ -10,10 +9,11 @@ const REMOVED: &str = "openwiz: the terminal app was removed in OpenWiz 0.0.16; 
 fn install(sandbox: &Sandbox) -> PathBuf {
     let dir = sandbox.0.join("install");
     super::dirs::private_dir(&dir).unwrap();
-    fs::copy(fixture_cli(), dir.join("openwiz")).unwrap();
-    let sibling = dir.join("openwiz-terminal");
-    fs::write(&sibling, "#!/bin/sh\n: > \"${0%/*}/ran\"\n").unwrap();
-    fs::set_permissions(&sibling, fs::Permissions::from_mode(0o700)).unwrap();
+    super::place::place(fixture_cli(), &dir.join("openwiz"));
+    super::place::place_script(
+        &dir.join("openwiz-terminal"),
+        "#!/bin/sh\n: > \"${0%/*}/ran\"\n",
+    );
     dir
 }
 
@@ -124,4 +124,48 @@ fn ui_json_is_a_usage_error_document_and_the_catalogue_has_no_ui() {
         "the agent catalogue still lists the terminal app"
     );
     assert!(!sandbox.0.join("calls").exists(), "no source call");
+}
+
+#[test]
+fn executables_these_tests_run_are_placed_by_a_child_cp_not_in_process() {
+    let in_process = [
+        "from_mode(0o7",
+        "from_mode(0o75",
+        "set_mode(0o7",
+        "set_mode(0o75",
+        "fs::copy(fixture_cli()",
+        "fs::copy(super::fixture_cli()",
+        "fs::copy(&gh_src",
+    ];
+    let files = [
+        ("tests/cli-agent/ui.rs", include_str!("ui.rs")),
+        (
+            "tests/cli-agent/models_forms.rs",
+            include_str!("models_forms.rs"),
+        ),
+        ("tests/cli-agent/loop_plan.rs", include_str!("loop_plan.rs")),
+        ("tests/cli-agent/usage.rs", include_str!("usage.rs")),
+        (
+            "tests/harness_eval/main.rs",
+            include_str!("../harness_eval/main.rs"),
+        ),
+    ];
+    let mut found = Vec::new();
+    for (name, text) in files {
+        for (n, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with('"') {
+                continue;
+            }
+            if in_process.iter().any(|p| line.contains(p)) {
+                found.push(format!("{name}:{}: {}", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "an executable written or copied in the multithreaded test process can be inherited \
+         by a concurrent fork and fail with ETXTBSY; place it with place::place or \
+         place::place_script:\n{}",
+        found.join("\n")
+    );
 }

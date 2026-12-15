@@ -1,0 +1,10 @@
+Repository: example/openwiz-bench-20261128t100000z (public, throwaway)
+Time to first merged PR: none (no fleet pull request merged within 30:00)
+Checker: PASS, 5/5 pages agree with GitHub
+  PASS You
+  PASS Specs
+  PASS Agents
+  PASS Canvas
+  PASS Models
+Repository removed: deleted
+Row: | Real-user | none | no merge | 5/5 pages agree | 2026-11-28 |

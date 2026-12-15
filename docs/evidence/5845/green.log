@@ -1,0 +1,20 @@
+$ cargo test -p openwiz-tests --test cli-agent -- usage:: ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process
+running 9 tests
+test ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process ... ok
+test usage::usage_hardening_installed_current_selector ... ok
+test usage::usage_hardening_only_passes_supported_environment_on_success_and_failure ... ok
+test usage::usage_hardening_refuses_linked_history_and_preserves_records_on_retry ... ok
+test usage::usage_hardening_refuses_unsafe_driver_locations ... ok
+test usage::usage_merges_turned_on_drivers_skips_off_drivers_and_formats_text ... ok
+test usage::usage_classifies_pace_at_contract_edges_and_amount_targets ... ok
+test usage::usage_record_trims_14_days_preserves_on_failure_and_checks_cli_boundaries ... ok
+test usage::usage_reports_unavailable_on_refusal_bad_json_spoof_no_usage_and_timeout ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 210 filtered out; finished in 1.40s
+
+exit 0
+
+$ cargo test -p openwiz-tests --test cli-agent
+running 219 tests
+test result: ok. 219 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.32s
+exit 0

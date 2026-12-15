@@ -594,30 +594,40 @@ def check_output_dir(destination):
                     raise GiveUp(2, 'usage', 'the output corpus folder contains unmanaged files')
 
 
+def check_root(root):
+    raw = Path(root)
+    if raw.is_symlink() or not raw.is_dir():
+        raise GiveUp(2, 'usage', 'the root folder is missing or is a symlink')
+    return raw
+
+
 def stage(corpus, out):
     destination = Path(out)
     corpus_root = Path(corpus).resolve()
     files = corpus_files(corpus)
     check_output_dir(destination)
-    staged = destination / 'corpus'
-    if staged.exists():
-        shutil.rmtree(staged)
-    copied = []
-    for path in files:
-        rel = path.relative_to(corpus_root).as_posix()
-        target = staged / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, target)
-        copied.append(rel)
-    destination.mkdir(parents=True, exist_ok=True)
-    (destination / 'corpus.json').write_text(
-        json.dumps({'files': copied}, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-    script = destination / 'memo-build.sh'
-    script.write_text(script_text(), encoding='utf-8')
-    os.chmod(script, 0o755)
-    plan = plan_document(len(copied))
-    (destination / 'plan.json').write_text(
-        json.dumps(plan, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    try:
+        destination.mkdir(parents=True, exist_ok=True)
+        staged = destination / 'corpus'
+        if staged.exists():
+            shutil.rmtree(staged)
+        copied = []
+        for path in files:
+            rel = path.relative_to(corpus_root).as_posix()
+            target = staged / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+            copied.append(rel)
+        (destination / 'corpus.json').write_text(
+            json.dumps({'files': copied}, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+        script = destination / 'memo-build.sh'
+        script.write_text(script_text(), encoding='utf-8')
+        os.chmod(script, 0o755)
+        plan = plan_document(len(copied))
+        (destination / 'plan.json').write_text(
+            json.dumps(plan, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    except OSError:
+        raise GiveUp(2, 'usage', 'the output folder could not be created or written')
     return plan
 
 
@@ -645,13 +655,15 @@ def fail(error):
 
 
 def command_ask(args):
-    settings = settings_for(args.root, args.settings)
-    emit(ask(args.root, settings, args.question))
+    root = check_root(args.root)
+    settings = settings_for(root, args.settings)
+    emit(ask(root, settings, args.question))
     return 0
 
 
 def command_status(args):
-    emit(status_report(settings_for(args.root, args.settings)))
+    root = check_root(args.root)
+    emit(status_report(settings_for(root, args.settings)))
     return 0
 
 
@@ -662,19 +674,25 @@ def command_build(args):
         raise GiveUp(2, 'usage', 'build --execute and --train need --out')
     if args.train and os.environ.get('OPENWIZ_MEMO_TRAIN') != '1':
         raise GiveUp(2, 'usage', 'training stays off until OPENWIZ_MEMO_TRAIN=1 on a GPU machine')
+    root = check_root(args.root)
+    corpus_arg = Path(args.corpus)
+    corpus_path = corpus_arg if corpus_arg.is_absolute() else root / corpus_arg
     if args.out:
         out_path = Path(args.out)
         if out_path.is_symlink():
             raise GiveUp(2, 'usage', 'the output folder must not be a symlink')
-        corpus = Path(args.corpus).resolve()
-        out = out_path.resolve()
+        try:
+            corpus = corpus_path.resolve()
+            out = out_path.resolve()
+        except OSError:
+            raise GiveUp(2, 'usage', 'the output folder is not usable')
         if out == corpus or corpus in out.parents or out in corpus.parents:
             raise GiveUp(2, 'usage', 'the corpus and output folders must not overlap')
-    count = len(corpus_files(args.corpus))
+    count = len(corpus_files(corpus_path))
     if not args.execute and not args.train:
         emit(plan_document(count))
         return 0
-    plan = stage(args.corpus, args.out)
+    plan = stage(corpus_path, args.out)
     if args.execute:
         emit({
             'schema': 'openwiz.memo.build.v1',
@@ -713,7 +731,8 @@ def parser():
     ask_command.set_defaults(run=command_ask)
     status_command = commands.add_parser('status', parents=[common])
     status_command.set_defaults(run=command_status)
-    build_command = commands.add_parser('build', parents=[common])
+    build_command = commands.add_parser('build')
+    build_command.add_argument('--root', default='.')
     build_command.add_argument('--corpus', required=True)
     build_command.add_argument('--out')
     build_command.add_argument('--execute', action='store_true')

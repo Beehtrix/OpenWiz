@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import argparse
+from contextlib import ExitStack
+import errno
 import json
 import os
 from pathlib import Path
@@ -22,7 +24,7 @@ commands are the reference that agent runs.
   install preflight
       Reads this machine only: Python, the supported target, free disk space,
       on Linux the glibc version (from ldd --version; 2.34 or later), and
-      whether room-cli, gh and git are on PATH. It runs none of those three.
+      whether awk, room-cli, gh and git are on PATH. It runs none of those tools.
   install download --target TARGET --dir PRIVATE_DIR [--version vX.Y.Z] [--early]
       Fetches a release's checksum file, manifest and archive from
       github.com/openwizdev/OpenWiz/releases into a new private folder, within
@@ -155,6 +157,9 @@ def preflight(host, which, disk):
                    else 'Free at least 512 MB in your home folder.'})
     if host[0] == 'Linux':
         checks.append(glibc_check(which))
+    if target and which('awk') is None:
+        checks.append({'id': 'awk', 'state': 'refused',
+                       'next': 'The first fleet needs awk. Install awk or restore it on PATH, then rerun preflight.'})
     for tool, missing in TOOLS:
         found = which(tool) is not None
         checks.append({'id': tool, 'state': 'ok' if found else 'missing',
@@ -165,11 +170,27 @@ def preflight(host, which, disk):
             + '; nothing was installed.'}, 0 if ready else 5
 
 
-def fresh_private(folder):
+def check_fresh_private(folder):
     folder = Path(folder)
     installer.require(folder.is_absolute(), 'the download folder must be an absolute path')
-    installer.require(not folder.exists() or (folder.is_dir() and not any(folder.iterdir())),
-                      'the download folder must be new or empty')
+    installer.require('..' not in folder.parts and '.' not in folder.parts,
+                      'the download folder must be an absolute plain path')
+    if os.path.lexists(folder):
+        installer.require(not folder.is_symlink() and folder.is_dir(),
+                          'the download folder must be new or empty')
+        installer.path_guard(folder)
+        installer.private(folder)
+        installer.require(stat.S_IMODE(folder.lstat().st_mode) == 0o700,
+                          'path must be private, owned and have the expected type')
+        installer.require(not any(folder.iterdir()), 'the download folder must be new or empty')
+    else:
+        installer.path_guard(folder)
+        installer.require(folder.parent.is_dir(), 'the download folder parent must exist')
+    return folder
+
+
+def fresh_private(folder):
+    folder = check_fresh_private(folder)
     folder.mkdir(mode=0o700, exist_ok=True)
     installer.private(folder)
     return folder
@@ -191,6 +212,8 @@ def integrity_check(condition, reason):
 
 
 def download(target, folder, fetch, version=None, early=False, which=shutil.which):
+    installer.require(target in installer.TARGETS, 'unsupported package target')
+    check_fresh_private(folder)
     name = 'openwiz-' + target
     if early:
         found, origin, asset_fetch, release_ver = pull.published_early(target, fetch=fetch, version=version, which=which)
@@ -324,12 +347,42 @@ def link_state(root):
     return program, path, 'taken' if path.exists() or path.is_symlink() else 'free'
 
 
+def same_folder(entry, directory):
+    directory = Path(directory)
+    try:
+        found, wanted = os.stat(entry), os.stat(str(directory))
+        return (found.st_dev, found.st_ino) == (wanted.st_dev, wanted.st_ino)
+    except OSError:
+        if directory.exists() or directory.is_symlink() or directory.parent == directory:
+            return False
+    while entry.endswith('/.') or (entry.endswith('/') and entry.strip('/')):
+        entry = entry[:-2] if entry.endswith('/.') else entry[:-1]
+    head, tail = os.path.split(entry)
+    return tail == directory.name and same_folder(head or '.', directory.parent)
+
+
+def path_reach(directory, env_path=None):
+    raw = os.environ.get('PATH', '') if env_path is None else env_path
+    found = [entry for entry in raw.split(os.pathsep) if same_folder(entry or '.', directory)]
+    if any(entry.startswith('/') for entry in found):
+        return True, None
+    return bool(found), (found[0] or '.') if found else None
+
+
+def linked_next(directory):
+    on_path, relative = path_reach(directory)
+    if relative is not None:
+        return on_path, ('openwiz runs by name only from %s, through the relative PATH entry %s; to run it '
+                         'elsewhere, add %s to PATH.' % (os.getcwd(), relative, directory))
+    return on_path, 'Run openwiz from any terminal.' if on_path else 'Add %s to PATH to run openwiz by name.' % directory
+
+
 def link(root, yes, state_root=None):
     selected(root, state_root)
     program, path, state = link_state(root)
     installer.require(state != 'taken', '%s already exists and is not a link to %s; it was left as it is'
                       % (path, program))
-    on_path = str(path.parent) in os.environ.get('PATH', '').split(os.pathsep)
+    on_path = path_reach(path.parent)[0]
     value = {'schema': 'openwiz.install-link.v1', 'link': str(path), 'to': str(program), 'on_path': on_path}
     if state == 'free' and not yes:
         return dict(value, outcome='preview', effects=['Make %s a link to %s, creating its folder if missing.'
@@ -338,8 +391,8 @@ def link(root, yes, state_root=None):
     if state == 'free':
         prepare_parent(path)
         os.symlink(str(program), path)
-    return dict(value, outcome='linked', next='Run openwiz from any terminal.' if on_path else
-                'Add %s to PATH to run openwiz by name.' % path.parent)
+    on_path, after = linked_next(path.parent)
+    return dict(value, outcome='linked', on_path=on_path, next=after)
 
 
 def installed(root):
@@ -484,6 +537,43 @@ def remove(root, state_root, yes, home, codex_home=None):
         os.close(lock)
 
 
+def check_bin_link(path, target, *, unlink_if_selected=None):
+    directory = os.O_RDONLY | os.O_DIRECTORY
+    with ExitStack() as stack:
+        parents = []
+        try:
+            fd = os.open(path.parents[2], directory)
+            stack.callback(os.close, fd)
+            for part in ('.local', 'bin'):
+                fd = os.open(part, directory | os.O_NOFOLLOW, dir_fd=fd)
+                stack.callback(os.close, fd)
+                info = os.fstat(fd)
+                if info.st_uid != os.getuid():
+                    return None
+                parents.append((info.st_dev, info.st_ino))
+        except OSError as error:
+            if error.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                return None
+            raise
+        try:
+            info = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            if info.st_uid != os.getuid() or not stat.S_ISLNK(info.st_mode):
+                return None
+            if os.readlink(path.name, dir_fd=fd) != target:
+                return None
+            after = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
+            if not os.path.samestat(info, after) or info.st_ctime_ns != after.st_ctime_ns:
+                return None
+            snapshot = (*parents, info.st_dev, info.st_ino, info.st_ctime_ns)
+            if unlink_if_selected is not None:
+                if snapshot != unlink_if_selected:
+                    return None
+                os.unlink(path.name, dir_fd=fd)
+            return snapshot
+        except FileNotFoundError:
+            return None
+
+
 def remove_unlocked(root, state, state_root, yes, home, codex_home, made=None):
     builds = state / 'service/builds'
     for folder in (state / 'service', builds, root / 'skills'):
@@ -519,6 +609,10 @@ def remove_unlocked(root, state, state_root, yes, home, codex_home, made=None):
     delete += [root / name for name in marked_beside(root)]
     delete += [builds / name for name in installer.entries(builds) if verified_build(builds / name)]
     delete += [state / name for name in SETTINGS if os.path.lexists(state / name)]
+    home_path = Path(home)
+    bin_link = home_path / '.local' / 'bin' / 'openwiz'
+    bin_target = str(root / 'current' / 'openwiz')
+    selected_bin_link = check_bin_link(bin_link, bin_target) if home_path.is_absolute() else None
     if made in delete:
         delete.remove(made)
     folders = (root / 'skills', builds, state / 'service', state, root)
@@ -533,7 +627,9 @@ def remove_unlocked(root, state, state_root, yes, home, codex_home, made=None):
             rows.append(row)
     value = {'schema': 'openwiz.install-remove.v1', 'root': str(root), 'state_root': str(state),
              'delete': [str(path) for path in delete], 'skills': rows}
-    if not delete:
+    if selected_bin_link:
+        value['delete'].append(str(bin_link))
+    if not value['delete']:
         return dict(value, outcome='not installed', reason='Nothing here is OpenWiz\'s; nothing was changed.'), 1
     hand = (' Your agents still hold OpenWiz\'s skill copies: delete the listed folders by name from each path '
             'in skills, and each folder in its beside; other skills there are yours.' if rows else '')
@@ -549,15 +645,31 @@ def remove_unlocked(root, state, state_root, yes, home, codex_home, made=None):
             shutil.rmtree(path)
         else:
             os.unlink(path)
+    bin_removed = False
+    bin_error = None
+    if selected_bin_link:
+        try:
+            bin_removed = check_bin_link(bin_link, bin_target, unlink_if_selected=selected_bin_link) is not None
+        except OSError:
+            bin_error = 'Could not safely check or remove the PATH link at %s.' % bin_link
+        if not bin_removed:
+            value['delete'].remove(str(bin_link))
     for folder in folders:
         try:
             os.rmdir(folder)
         except OSError:
             pass
     kept = [str(folder) for folder in folders if os.path.lexists(folder)]
-    return dict(value, outcome='removed', kept=kept, next='Deleted exactly the listed entries; '
-                + ('%s still hold other files and stay.' % ', '.join(kept) if kept else 'no folder was left.')
-                + hand), 0
+    folders_note = ('%s still hold other files and stay.' % ', '.join(kept) if kept else 'no folder was left.')
+    next_step = 'Deleted exactly the listed entries; ' + folders_note
+    if selected_bin_link and os.path.lexists(bin_link):
+        kept.append(str(bin_link))
+    if bin_error:
+        return dict(value, outcome='partial', kept=kept, reason=bin_error,
+                    next=next_step + ' Run install remove again to retry the PATH link.' + hand), 5
+    if selected_bin_link and not bin_removed:
+        next_step += ' The PATH link changed or was removed during uninstall and was skipped.'
+    return dict(value, outcome='removed', kept=kept, next=next_step + hand), 0
 
 
 def main(argv=None, fetch=None, host=None, stdout=None):

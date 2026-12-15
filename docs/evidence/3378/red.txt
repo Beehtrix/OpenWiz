@@ -1,0 +1,6 @@
+cargo test --locked -p openwiz-tests --test cli-agent models_settings
+models_show_follows_settings_over_fleet_md_and_names_source: openwiz models show --json in a home with both .openwiz/settings.json (builder codex gpt-6.2-sol medium, reviewer claude-code claude-opus-5-5 high) and docs/agents/fleet.md (builder claude-code claude-opus-5-5 medium, reviewer codex gpt-6.2-sol medium) returned the fleet.md table choices (file: docs/agents/fleet.md, read: models_table) instead of the settings choices (source: settings, file: .openwiz/settings.json, read: settings).
+models_show_falls_back_to_fleet_md_and_reads_full_settings_fixture: plain text models show omitted the Source line on fleet.md.
+models_show_refuses_same_family_reviewer_in_settings: exited 0 with fleet.md output instead of exit 1 refusing the same-family reviewer in .openwiz/settings.json.
+models_show_refuses_broken_duplicate_linked_and_unreadable_settings_and_recovers: exited 0 with fleet.md output instead of exit 1 refusing duplicate-key, invalid, linked, or unreadable .openwiz/settings.json.
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 158 filtered out.

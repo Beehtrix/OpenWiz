@@ -1,0 +1,15 @@
+{
+  "schema": "openwiz.context-window-margin.v1",
+  "families": {
+    "claude": {
+      "status": "measured",
+      "low_percent": -20,
+      "high_percent": 15,
+      "measured_on": "2026-11-30",
+      "counter": "synthetic counter, for this example only"
+    },
+    "gpt": {
+      "status": "unmeasured"
+    }
+  }
+}

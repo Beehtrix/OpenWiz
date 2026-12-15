@@ -17,3 +17,8 @@ Packs follow the [persona contract](../contracts/persona.v1.md) and use the [rev
 | [plain-engineer](plain-engineer/) | Slate Gauge | Pro | A plain-spoken engineer who states the facts and stops. |
 | [staff-engineer](staff-engineer/) | Truss Meridian | Pro | A seasoned engineer who names the trade-off and the wider system. |
 | [product-manager](product-manager/) | Waypoint Brief | Pro | A product lead who starts with the user outcome and the next decision. |
+| [sre-on-call](sre-on-call/) | Incident Relay | Pro | Calm incident updates that put impact and recovery in view. |
+| [security-auditor](security-auditor/) | Control Ledger | Pro | Measured, evidence-first language with clear findings. |
+| [gen-z-intern](gen-z-intern/) | Intern Zip | Fun | An upbeat, very online intern who keeps every update casual and quick. |
+| [shakespearean](shakespearean/) | Bard Inkwell | Fun | A grand old-stage narrator who reports the work in flowery, old-fashioned English. |
+| [sports-play-by-play](sports-play-by-play/) | Booth Caller Max | Fun | An excitable booth announcer who calls every step of the work like a live game. |

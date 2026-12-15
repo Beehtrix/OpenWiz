@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-import ctypes, fcntl, importlib.machinery, importlib.util, io, json, os, re, secrets, shutil, signal, subprocess, sys, time, uuid
-import math, shlex, tempfile
+import ctypes, fcntl, importlib.machinery, importlib.util, io, json, os, re, secrets, selectors, shutil, signal, subprocess, sys, time, uuid
+import math, shlex, stat, tempfile
 from datetime import datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True
@@ -39,6 +39,7 @@ ENV_NAME = r'(?!OPENWIZ_)[A-Z][A-Z0-9_]{0,59}'
 PROGRAM = r'[A-Za-z0-9][A-Za-z0-9._-]{0,59}'
 CANT_SET_EFFORT = ("this host can't set effort: remove the effort for this harness in your Models table or Roster "
                    "to run it at the host's default")
+FULL = 'this host is full: start on the next host, or wait for a free place'
 GRACE = 10
 PRECHECK_SECONDS = 30
 STOP_SECONDS = 20
@@ -1425,6 +1426,54 @@ def lock(run):
         raise Refused('the driver cannot lock run %s in its state folder' % run, WRITABLE)
 
 
+def cap():
+    value = os.environ.get('OPENWIZ_LOCAL_MAX')
+    if value is None:
+        return None
+    if not re.fullmatch(r'[1-9][0-9]{0,3}', value) or int(value) > 1000:
+        raise Refused('OPENWIZ_LOCAL_MAX is not a whole number from 1 to 1000; nothing was started',
+                      'set OPENWIZ_LOCAL_MAX to a whole number from 1 to 1000, or unset it for no cap, then start '
+                      'again')
+    return int(value)
+
+
+def counts(name):
+    try:
+        with open(os.path.join(STATE, name)) as f:
+            state = json.load(f)
+        turns = state['turns']
+        if type(state['stopped']) is not bool or not isinstance(turns, list):
+            raise ValueError(name)
+        return not state['stopped'] and bool(state.get('starting') or (turns and running(turns[-1])))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, TypeError, LookupError):
+        raise Refused('the driver cannot count the agents running here: it cannot tell from %s in its state folder '
+                      'whether that run is running; nothing was started' % name,
+                      'end any processes that run still has, repair that file or move it out of the state folder, '
+                      'then start again')
+
+
+def lock_held_for_a_free_place(limit):
+    try:
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        held = os.open(os.path.join(STATE, 'driver.lock'), os.O_RDONLY | os.O_CREAT, 0o600)
+    except OSError:
+        raise Refused('the driver cannot save runs in its state folder; nothing was started', WRITABLE)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        live = sum(counts(n) for n in sorted(os.listdir(STATE)) if re.fullmatch(RUN['run'] + r'\.json', n))
+        if live >= limit:
+            raise Refused('local is full: %d of %d agents are running' % (live, limit), FULL)
+    except (OSError, Refused) as e:
+        os.close(held)
+        if isinstance(e, Refused):
+            raise
+        raise Refused('the driver cannot count the agents running here in its state folder; nothing was started',
+                      WRITABLE)
+    return held
+
+
 def saved(run, state=None):
     path = os.path.join(STATE, run + '.json')
     if state is not None:
@@ -1502,12 +1551,617 @@ def unsaved(run, turn, cmd):
                   'read the ticket for what its agent did before you %s it again' % cmd)
 
 
+USAGE_WAIT = 20.0
+USAGE_TOTAL_WAIT = 90.0
+USAGE_OUTPUT_LIMIT = 256 * 1024
+USAGE_REASONS = {'no-meter': 'this harness has no meter command', 'probe-failed': 'probe failed'}
+USAGE_PRIVATE = re.compile(
+    r'[@\x00-\x1f\x7f]|(?:^|[^A-Za-z0-9])(?:acct|org|usr|mch|prj|proj|thr|auto)_[A-Za-z0-9_-]+'
+    r'|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|github_pat_|glpat-|xox[abprs]-'
+    r'|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{8,}\.|-----BEGIN|[A-Za-z0-9+=_-]{40,}')
+USAGE_ANSI = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])')
+USAGE_SIGNED_OUT = re.compile(DIAGNOSTIC_LINE % r"(?:you(?:'re| are) )?(?:not|no longer) (?:logged|signed) in\b")
+USAGE_HEADING_SESSION = re.compile(r'^current session(?:\s*:(.*))?$', re.I)
+USAGE_HEADING_WEEK = re.compile(r'^current week(?:\s*\(([^)]+)\))?(?:\s*:(.*))?$', re.I)
+USAGE_PCT = re.compile(r'(?<![0-9.-])(\d+(?:\.\d+)?)\s*%\s*used\b', re.I)
+USAGE_RESET_LINE = re.compile(r'resets?(?:\s+(?:at|on))?\s+(.+?)\s*$', re.I)
+USAGE_ZONES = {
+    'UTC': timezone.utc, 'GMT': timezone.utc,
+    'PST': timezone(timedelta(hours=-8)), 'PDT': timezone(timedelta(hours=-7)),
+    'EST': timezone(timedelta(hours=-5)), 'EDT': timezone(timedelta(hours=-4)),
+    'CST': timezone(timedelta(hours=-6)), 'CDT': timezone(timedelta(hours=-5)),
+    'MST': timezone(timedelta(hours=-7)), 'MDT': timezone(timedelta(hours=-6)),
+}
+USAGE_IANA_ABBR = {'PT': 'America/Los_Angeles', 'ET': 'America/New_York', 'CT': 'America/Chicago', 'MT': 'America/Denver'}
+USAGE_WEEKDAYS = {
+    'mon': 0, 'monday': 0, 'tue': 1, 'tues': 1, 'tuesday': 1, 'wed': 2, 'wednesday': 2,
+    'thu': 3, 'thur': 3, 'thurs': 3, 'thursday': 3, 'fri': 4, 'friday': 4, 'sat': 5, 'saturday': 5, 'sun': 6, 'sunday': 6,
+}
+
+
+def usage_now():
+    return time.time()
+
+
+def usage_public(value, pattern=None):
+    return (isinstance(value, str) and bool(value) and not USAGE_PRIVATE.search(value)
+            and (pattern is None or bool(re.fullmatch(pattern, value))) and not holds_credential(value))
+
+
+def read_usage():
+    try:
+        req = json.loads(sys.stdin.read(), object_pairs_hook=unique)
+    except ValueError:
+        raise Refused('the input is not JSON', 'send one JSON object {"accounts": [...]} on stdin')
+    if not (isinstance(req, dict) and set(req) == {'accounts'} and isinstance(req['accounts'], list)):
+        raise Refused('the input needs exactly one JSON object with accounts',
+                      'send only {"accounts": [...]}; never a login')
+    seen = set()
+    for item in req['accounts']:
+        if not (isinstance(item, dict) and {'label', 'harness'} <= set(item) <= {'label', 'harness', 'profile'}):
+            raise Refused('an account entry is not valid', 'send label, harness, and optionally profile')
+        label, harness = item['label'], item['harness']
+        lane = 'local:%s:%s' % (harness, label) if isinstance(label, str) and isinstance(harness, str) else ''
+        if not (usage_public(label, r'[A-Za-z0-9_-]{1,32}') and usage_public(harness, r'[A-Za-z0-9._-]{1,60}')
+                and len(lane) <= 120 and usage_public(lane)) or (harness, label) in seen:
+            raise Refused('accounts has an invalid or repeated account',
+                          'send unique public harness and account labels; never an email, id or credential')
+        seen.add((harness, label))
+        if 'profile' in item:
+            p = item['profile']
+            var, fld = (p.get('variable'), p.get('folder')) if isinstance(p, dict) else (None, None)
+            if not (isinstance(p, dict) and set(p) == {'variable', 'folder'}
+                    and isinstance(var, str) and re.fullmatch(ENV_NAME, var) and not holds_credential(var)
+                    and isinstance(fld, str) and len(fld) <= 200 and re.fullmatch(r'~(/[A-Za-z0-9._-]+)+', fld)
+                    and not re.search(r'/\.\.?(?:/|$)', fld) and not holds_credential(fld)):
+                raise Refused('profile is not valid', 'send upper-case variable and ~/ folder without . or .. segments')
+    return req['accounts']
+
+
+def usage_lane(lane, label, source, checked_at, status, windows=None, reason=None):
+    return {
+        'lane': lane, 'label': label, 'driver': 'local', 'source': source, 'status': status,
+        'windows': [] if windows is None else windows, 'checked_at': checked_at,
+        **({'reason': reason, 'message': USAGE_REASONS[reason]} if status == 'unavailable' else {}),
+    }
+
+
+def usage_tz(zone, now):
+    if not zone:
+        return datetime.fromtimestamp(now).astimezone().tzinfo
+    if zone.upper() in USAGE_ZONES:
+        return USAGE_ZONES[zone.upper()]
+    target = USAGE_IANA_ABBR.get(zone.upper(), zone)
+    if '/' not in target:
+        return None
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        return ZoneInfo(target)
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+
+
+def usage_utc_stamp(dt):
+    utc_dt = dt.astimezone(timezone.utc)
+    out = utc_dt.strftime('%Y-%m-%dT%H:%M:%SZ') if 1 <= utc_dt.year <= 9999 else ''
+    return out if len(out) == 20 else None
+
+
+def usage_parse_reset(text, now):
+    raw = text.strip().rstrip('.')
+    while raw.endswith(')') and raw.count(')') > raw.count('('):
+        raw = raw[:-1].strip()
+    rel = re.fullmatch(r'in\s+((?:\d+\s*(?:days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])(?:\s*(?:,|and)?\s*)?)+)', raw, re.I)
+    if rel:
+        units = {'d': 86400, 'h': 3600, 'm': 60, 's': 1}
+        secs = sum(int(n) * units[u[0].lower()] for n, u in re.findall(r'(\d+)\s*([dhms])', rel[1], re.I))
+        return format_reset(int(now) + secs) if secs > 0 else None
+    iso = RESET_ISO.fullmatch(raw)
+    if iso:
+        val = re.sub(r'\.\d+', '', iso[0]).replace('Z', '+00:00')
+        if re.search(r'[+-]\d{4}$', val):
+            val = val[:-2] + ':' + val[-2:]
+        try:
+            return usage_utc_stamp(datetime.fromisoformat(val))
+        except ValueError:
+            return None
+    utc = RESET_UTC.fullmatch(raw)
+    if utc:
+        try:
+            return usage_utc_stamp(datetime.fromisoformat('%sT%02d:%s:%s+00:00' % (utc[1], int(utc[2]), utc[3], utc[4] or '00')))
+        except ValueError:
+            return None
+    zone = ''
+    zm = re.search(r'\s*\(([^()]+)\)\s*$', raw) or re.search(r'\s+(UTC|GMT|[A-Za-z_]+/[A-Za-z0-9_/+.-]+|[A-Z]{2,5})$', raw)
+    if zm:
+        zone, raw = zm[1].strip(), raw[:zm.start()].strip()
+    tz = usage_tz(zone, now)
+    if tz is None:
+        return None
+    base = datetime.fromtimestamp(now, tz=tz)
+    clk = re.fullmatch(
+        r'(?:(?P<wday>[a-z]{3,9}),?\s+(?:at\s+)?|(?P<month>[a-z]{3})\s+(?P<day>\d{1,2})(?:,\s*(?P<year>\d{4}))?,?\s+(?:at\s+)?)?'
+        r'(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?\s*(?P<ampm>am|pm)?', raw, re.I)
+    if not clk or (clk['minute'] is None and clk['ampm'] is None):
+        return None
+    hour, minute = int(clk['hour']), int(clk['minute'] or 0)
+    if clk['ampm']:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if clk['ampm'].lower() == 'pm' else 0)
+    if hour > 23 or minute > 59:
+        return None
+    if clk['month']:
+        mon = clk['month'].lower()
+        if mon not in RESET_MONTHS:
+            return None
+        m_num, day = RESET_MONTHS.index(mon) + 1, int(clk['day'])
+        for yr in ((int(clk['year']),) if clk['year'] else (base.year, base.year + 1)):
+            try:
+                cand = datetime(yr, m_num, day, hour, minute, tzinfo=tz)
+            except ValueError:
+                continue
+            if clk['year'] or cand.timestamp() > now:
+                return usage_utc_stamp(cand)
+        return None
+    cand = base.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if clk['wday']:
+        wd = USAGE_WEEKDAYS.get(clk['wday'].lower())
+        if wd is None:
+            return None
+        cand += timedelta(days=(wd - base.weekday()) % 7)
+        if cand.timestamp() <= now:
+            cand += timedelta(days=7)
+        return usage_utc_stamp(cand)
+    if cand.timestamp() <= now:
+        cand += timedelta(days=1)
+    return usage_utc_stamp(cand)
+
+
+def usage_parse_claude(stdout, now):
+    windows, seen, cur = [], set(), None
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return True
+        if cur['used_percent'] is None:
+            return False
+        windows.append({'label': cur['label'], 'used_percent': cur['used_percent'], 'resets_at': cur['resets_at']})
+        cur = None
+        return True
+    for raw_line in stdout.splitlines():
+        text = raw_line.strip()
+        if not text:
+            continue
+        ms, mw = USAGE_HEADING_SESSION.fullmatch(text), USAGE_HEADING_WEEK.fullmatch(text)
+        if ms or mw:
+            if not finish():
+                return None
+            if ms:
+                label, tail = 'Session', (ms[1] or '').strip()
+            else:
+                qual, tail = (mw[1] or '').strip(), (mw[2] or '').strip()
+                if not qual or qual.lower() == 'all models':
+                    label = 'Weekly'
+                else:
+                    model = re.sub(r'\s+only$', '', qual, flags=re.I).strip()
+                    label = 'Weekly (%s)' % model
+                    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9 .-]{0,31}', model) or not usage_public(label):
+                        return None
+            if label in seen:
+                return None
+            seen.add(label)
+            cur = {'label': label, 'used_percent': None, 'resets_at': None, 'resets_seen': False}
+            if not tail:
+                continue
+            text = tail
+        if cur is None:
+            continue
+        pm, rm = USAGE_PCT.search(text), USAGE_RESET_LINE.search(text)
+        if not pm and not rm:
+            if cur['used_percent'] is not None:
+                finish()
+            continue
+        if pm:
+            if cur['used_percent'] is not None:
+                return None
+            num = float(pm[1]) if '.' in pm[1] else int(pm[1])
+            if not math.isfinite(num) or not 0 <= num <= 100:
+                return None
+            cur['used_percent'] = num
+        if rm:
+            if cur['resets_seen']:
+                return None
+            cur['resets_seen'] = True
+            parsed = usage_parse_reset(rm[1], now)
+            if parsed is None:
+                return None
+            cur['resets_at'] = parsed
+    return windows if finish() and windows else None
+
+
+def usage_run_claude(claude_path, config_dir, timeout):
+    env = dict(os.environ, **({'CLAUDE_CONFIG_DIR': config_dir} if config_dir is not None else {}))
+    with tempfile.TemporaryDirectory(prefix='openwiz-usage-') as cwd:
+        try:
+            proc = subprocess.Popen(
+                [claude_path, '-p', '/usage'], stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env, start_new_session=True)
+        except OSError:
+            return None
+        out, err, total = bytearray(), bytearray(), 0
+        deadline = time.monotonic() + timeout
+        try:
+            with selectors.DefaultSelector() as sel:
+                for stream, buf in ((proc.stdout, out), (proc.stderr, err)):
+                    os.set_blocking(stream.fileno(), False)
+                    sel.register(stream, selectors.EVENT_READ, buf)
+                while sel.get_map():
+                    rem = deadline - time.monotonic()
+                    ready = sel.select(rem) if rem > 0 else []
+                    if not ready:
+                        return None
+                    for key, _ in ready:
+                        try:
+                            chunk = os.read(key.fd, min(8192, USAGE_OUTPUT_LIMIT + 1 - total))
+                        except BlockingIOError:
+                            continue
+                        if not chunk:
+                            sel.unregister(key.fileobj)
+                            continue
+                        total += len(chunk)
+                        if total > USAGE_OUTPUT_LIMIT:
+                            return None
+                        key.data.extend(chunk)
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                return None
+            return proc.wait(timeout=rem), out.decode('utf-8', errors='replace'), err.decode('utf-8', errors='replace')
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        finally:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+            for s in (proc.stdout, proc.stderr):
+                if s is not None:
+                    s.close()
+
+
+def usage_resolve_claude_dir(account):
+    home = os.environ.get('HOME', '')
+    if 'profile' not in account:
+        existing = os.environ.get('CLAUDE_CONFIG_DIR')
+        if existing:
+            return 'inherit', os.path.normpath(existing)
+        return 'inherit', os.path.normpath(os.path.join(home, '.claude')) if os.path.isabs(home) else 'default'
+    prof = account['profile']
+    if prof['variable'] != 'CLAUDE_CONFIG_DIR' or not os.path.isabs(home):
+        return 'invalid', None
+    root = os.path.normpath(home)
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    expanded = os.path.normpath(os.path.join(root, prof['folder'][2:]))
+    if not expanded.startswith(prefix) or holds_credential(expanded) or holds_credential('CLAUDE_CONFIG_DIR=' + expanded):
+        return 'invalid', None
+    return 'set', expanded
+
+
+def usage_claude(account, checked_at, now, deadline, resolved, ambiguous):
+    lane, label, src = 'local:%s:%s' % (account['harness'], account['label']), account['label'], 'claude /usage'
+    fail = lambda st='unavailable': usage_lane(lane, label, src, checked_at, st,
+                                               reason='probe-failed' if st == 'unavailable' else None)
+    if ambiguous or resolved[0] == 'invalid':
+        return fail()
+    rem, claude_path = deadline - time.monotonic(), shutil.which('claude')
+    if rem <= 0 or not claude_path:
+        return fail()
+    res = usage_run_claude(claude_path, resolved[1] if resolved[0] == 'set' else None, min(USAGE_WAIT, rem))
+    if res is None:
+        return fail()
+    code, out, err = res
+    clean_out, clean_err = USAGE_ANSI.sub('', out), USAGE_ANSI.sub('', err)
+    if code == 0:
+        windows = usage_parse_claude(clean_out, now)
+        if windows:
+            return usage_lane(lane, label, src, checked_at, 'signed-in', windows=windows)
+    if (SIGNED_OUT.search(clean_out) or SIGNED_OUT.search(clean_err)
+            or USAGE_SIGNED_OUT.search(clean_out) or USAGE_SIGNED_OUT.search(clean_err)):
+        return fail('signed-out')
+    return fail()
+
+
+USAGE_CODEX_READS = ('initialize', 'initialized', 'account/rateLimits/read')
+USAGE_CODEX_SIGNED_OUT = re.compile(r'codex account authentication required\b')
+USAGE_CODEX_LABELS = {300: '5h', 10080: 'Weekly'}
+
+
+USAGE_CODEX_FILE_LIMIT = 1024 * 1024
+USAGE_CODEX_REFRESH_MARGIN = 15 * 60
+
+
+def usage_codex_home_key(path):
+    real = os.path.realpath(path)
+    try:
+        st = os.stat(real)
+    except FileNotFoundError:
+        return ('path', real)
+    except OSError:
+        return None
+    return ('inode', st.st_dev, st.st_ino)
+
+
+def usage_resolve_codex_home(account):
+    home = os.environ.get('HOME', '')
+    if 'profile' not in account:
+        existing = os.environ.get('CODEX_HOME')
+        if existing:
+            return ('inherit', os.path.realpath(existing)) if os.path.isabs(existing) else ('invalid', None)
+        return ('inherit', os.path.realpath(os.path.join(home, '.codex'))) if os.path.isabs(home) else ('invalid', None)
+    prof = account['profile']
+    if prof['variable'] != 'CODEX_HOME' or not os.path.isabs(home):
+        return 'invalid', None
+    root = os.path.normpath(home)
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    expanded = os.path.normpath(os.path.join(root, prof['folder'][2:]))
+    if not expanded.startswith(prefix) or holds_credential(expanded) or holds_credential('CODEX_HOME=' + expanded):
+        return 'invalid', None
+    real_root = os.path.realpath(root)
+    real_prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep
+    real = os.path.realpath(expanded)
+    if not real.startswith(real_prefix):
+        return 'invalid', None
+    return 'set', real
+
+
+def usage_codex_read(path):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, 'rb') as f:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError('not a file')
+        data = f.read(USAGE_CODEX_FILE_LIMIT + 1)
+    if len(data) > USAGE_CODEX_FILE_LIMIT:
+        raise ValueError('too big')
+    return data
+
+
+def usage_codex_store_is_file(config):
+    if config is None:
+        return True
+    try:
+        import tomllib
+        doc = tomllib.loads(config.decode('utf-8'))
+    except (ImportError, UnicodeDecodeError, ValueError):
+        return False
+
+    def nested(table):
+        return any(k == 'cli_auth_credentials_store' or (isinstance(v, dict) and nested(v))
+                   or (isinstance(v, list) and any(isinstance(i, dict) and nested(i) for i in v))
+                   for k, v in table.items())
+
+    rest = {k: v for k, v in doc.items() if k != 'cli_auth_credentials_store'}
+    return doc.get('cli_auth_credentials_store', 'file') == 'file' and not nested(rest)
+
+
+def usage_codex_jwt_exp(token):
+    import base64
+    try:
+        part = token.split('.')[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)), object_pairs_hook=unique)
+    except (AttributeError, IndexError, ValueError, TypeError):
+        return None
+    exp = claims.get('exp') if isinstance(claims, dict) else None
+    return exp if type(exp) is int else None
+
+
+def usage_codex_auth_safe_from_refresh(data):
+    try:
+        auth = json.loads(data.decode('utf-8'), object_pairs_hook=unique)
+    except (UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(auth, dict):
+        return False
+    tokens = auth.get('tokens')
+    if tokens is None:
+        return True
+    if not isinstance(tokens, dict):
+        return False
+    exp = usage_codex_jwt_exp(tokens.get('access_token'))
+    return exp is not None and exp > time.time() + USAGE_CODEX_REFRESH_MARGIN
+
+
+def usage_codex_sandbox(codex_home, sandbox):
+    try:
+        config = usage_codex_read(os.path.join(codex_home, 'config.toml'))
+        auth = usage_codex_read(os.path.join(codex_home, 'auth.json'))
+    except (OSError, ValueError):
+        return None
+    if not usage_codex_store_is_file(config):
+        return None
+    if auth is None:
+        return 'empty'
+    if not usage_codex_auth_safe_from_refresh(auth):
+        return None
+    fd = os.open(os.path.join(sandbox, 'auth.json'), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'wb') as f:
+        f.write(auth)
+    return 'auth'
+
+
+def usage_run_codex(codex_path, codex_home, timeout):
+    deadline = time.monotonic() + timeout
+    with tempfile.TemporaryDirectory(prefix='openwiz-usage-', ignore_cleanup_errors=True) as tmp:
+        cwd, sandbox = os.path.join(tmp, 'work'), os.path.join(tmp, 'codex-home')
+        try:
+            os.mkdir(cwd, 0o700)
+            os.mkdir(sandbox, 0o700)
+            login = usage_codex_sandbox(codex_home, sandbox)
+            if login is None:
+                return None
+            env = {k: v for k, v in os.environ.items() if not k.startswith('CODEX_')}
+            env['CODEX_HOME'] = sandbox
+            proc = subprocess.Popen([codex_path, 'app-server'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, cwd=cwd, env=env, start_new_session=True)
+        except OSError:
+            return None
+        buf, total = bytearray(), 0
+
+        def send(method, rid=None):
+            assert method in USAGE_CODEX_READS
+            msg = {'method': method, **({'id': rid} if rid is not None else {})}
+            if method == 'initialize':
+                msg['params'] = {'clientInfo': {'name': 'openwiz', 'version': '1'}}
+            proc.stdin.write((json.dumps(msg) + '\n').encode())
+            proc.stdin.flush()
+
+        def answer(rid):
+            nonlocal total
+            while True:
+                while b'\n' in buf:
+                    line, _, rest = bytes(buf).partition(b'\n')
+                    buf[:] = rest
+                    try:
+                        msg = json.loads(line.decode('utf-8'), object_pairs_hook=unique)
+                    except ValueError:
+                        return None
+                    if isinstance(msg, dict) and msg.get('id') == rid and 'method' not in msg:
+                        if isinstance(msg.get('error'), dict):
+                            m = msg['error'].get('message')
+                            return 'error', m if isinstance(m, str) else ''
+                        return ('result', msg['result']) if 'result' in msg else None
+                rem = deadline - time.monotonic()
+                if rem <= 0 or not sel.select(rem):
+                    return None
+                chunk = os.read(proc.stdout.fileno(), min(8192, USAGE_OUTPUT_LIMIT + 1 - total))
+                total += len(chunk)
+                if not chunk or total > USAGE_OUTPUT_LIMIT:
+                    return None
+                buf.extend(chunk)
+
+        try:
+            with selectors.DefaultSelector() as sel:
+                sel.register(proc.stdout, selectors.EVENT_READ)
+                send('initialize', 1)
+                first = answer(1)
+                if not first or first[0] != 'result':
+                    return None
+                send('initialized')
+                send('account/rateLimits/read', 2)
+                res = answer(2)
+                return res + (login,) if res else None
+        except (OSError, ValueError):
+            return None
+        finally:
+            for s in (proc.stdin, proc.stdout):
+                try:
+                    s.close()
+                except OSError:
+                    pass
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+
+
+def usage_codex_windows(result):
+    snap = result.get('rateLimits') if isinstance(result, dict) else None
+    if not isinstance(snap, dict):
+        return None
+    windows = []
+    for key in ('primary', 'secondary'):
+        w = snap.get(key)
+        if w is None:
+            continue
+        if not isinstance(w, dict):
+            return None
+        pct, mins, reset = w.get('usedPercent'), w.get('windowDurationMins'), w.get('resetsAt')
+        if (type(pct) not in (int, float) or not 0 <= pct <= 100 or type(mins) is not int or mins not in USAGE_CODEX_LABELS
+                or not (reset is None or (type(reset) is int and reset > 0))):
+            return None
+        if reset is None:
+            stamp = None
+        else:
+            try:
+                stamp = usage_utc_stamp(datetime.fromtimestamp(reset, timezone.utc))
+            except (OverflowError, OSError, ValueError):
+                return None
+            if stamp is None:
+                return None
+        windows.append({'label': USAGE_CODEX_LABELS[mins], 'used_percent': pct, 'resets_at': stamp})
+    labels = [w['label'] for w in windows]
+    return windows if windows and len(set(labels)) == len(labels) else None
+
+
+def usage_codex(account, checked_at, now, deadline, resolved, ambiguous):
+    lane, label, src = 'local:%s:%s' % (account['harness'], account['label']), account['label'], 'codex app-server'
+    rem, codex_path = deadline - time.monotonic(), shutil.which('codex')
+    ok = rem > 0 and codex_path and resolved[0] != 'invalid' and not ambiguous
+    res = usage_run_codex(codex_path, resolved[1], min(USAGE_WAIT, rem)) if ok else None
+    if res and res[0] == 'result':
+        windows = usage_codex_windows(res[1])
+        if windows:
+            return usage_lane(lane, label, src, checked_at, 'signed-in', windows=windows)
+    if res and res[0] == 'error' and res[2] == 'empty' and USAGE_CODEX_SIGNED_OUT.match(res[1]):
+        return usage_lane(lane, label, src, checked_at, 'signed-out')
+    return usage_lane(lane, label, src, checked_at, 'unavailable', reason='probe-failed')
+
+
+USAGE_PROBES = {'claude': usage_claude, 'codex': usage_codex}
+
+
+def usage(accounts):
+    now = usage_now()
+    checked_at = format_reset(int(now))
+    deadline = time.monotonic() + USAGE_TOTAL_WAIT
+    resolved = {i: usage_resolve_claude_dir(a) for i, a in enumerate(accounts) if a['harness'] == 'claude'}
+    counts = {}
+    for kind, key in resolved.values():
+        if kind != 'invalid':
+            counts[key] = counts.get(key, 0) + 1
+    codex = {i: usage_resolve_codex_home(a) for i, a in enumerate(accounts) if a['harness'] == 'codex'}
+    codex_keys = {i: usage_codex_home_key(r[1]) if r[0] != 'invalid' else None for i, r in codex.items()}
+    codex = {i: r if codex_keys[i] else ('invalid', None) for i, r in codex.items()}
+    codex_counts = {}
+    for key in codex_keys.values():
+        if key:
+            codex_counts[key] = codex_counts.get(key, 0) + 1
+    lanes = []
+    for i, account in enumerate(accounts):
+        probe = USAGE_PROBES.get(account['harness'])
+        if probe is None:
+            lanes.append(usage_lane('local:%s:%s' % (account['harness'], account['label']),
+                                    account['label'], 'local usage', checked_at, 'unavailable', reason='no-meter'))
+        elif account['harness'] == 'claude':
+            r = resolved[i]
+            lanes.append(probe(account, checked_at, now, deadline, r, r[0] != 'invalid' and counts.get(r[1], 0) > 1))
+        elif account['harness'] == 'codex':
+            r = codex[i]
+            lanes.append(probe(account, checked_at, now, deadline, r,
+                               r[0] != 'invalid' and codex_counts.get(codex_keys[i], 0) > 1))
+        else:
+            lanes.append(probe(account, checked_at, now, deadline))
+    return {'schema': 'openwiz.usage.v1', 'lanes': lanes}
+
+
 def answer(cmd):
     if cmd == 'version':
         return VERSION
     if cmd == 'schema':
         with open(os.path.join(HERE, 'schema.json')) as f:
             return json.load(f)
+    if cmd == 'usage':
+        return usage(read_usage())
     if cmd == 'start':
         req, run = no_credentials(read(START)), 'run-' + secrets.token_hex(6)
         path, row = program(req['harness'], req.get('effort'))
@@ -1515,11 +2169,16 @@ def answer(cmd):
                  'workspace': None, 'mode': None}
         if row:
             state.update(row=row, session=str(uuid.uuid4()) if 'chosen' in row['session'] else None)
+        limit = cap()
+        place = None if limit is None else lock_held_for_a_free_place(limit)
         try:
             saved(run, state)
             os.close(os.open(os.path.join(STATE, run + '.lock'), os.O_WRONLY | os.O_CREAT, 0o600))
         except OSError:
             raise Refused('the driver cannot save runs in its state folder; nothing was started', WRITABLE)
+        finally:
+            if place is not None:
+                os.close(place)
         try:
             approved = approved_mode(req['repository'], req['harness'])
             if row and approved not in row['modes']:
@@ -1617,7 +2276,7 @@ def answer(cmd):
         except OSError:
             unsaved(run, turn, 'wake')
         return {'run': run, 'woke': True}
-    raise Refused('unknown command', 'run one of: version, schema, start, wake, stop')
+    raise Refused('unknown command', 'run one of: version, schema, start, wake, stop, usage')
 
 
 def main():

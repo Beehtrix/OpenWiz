@@ -488,6 +488,17 @@ class HostSetup(HostFixtureCase):
                 self.assertTrue(done.stderr.decode().endswith(
                     f'error: the following arguments are required: {missing}\n'), done.stderr)
 
+    def test_prepare_help_marks_cloudroom_ids_optional(self):
+        for argv in (('--help',), ('-h',), ('--host', 'cloud', '--help')):
+            with self.subTest(argv=argv):
+                done = self.invoke('prepare', *argv)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                out = ' '.join(done.stdout.decode().split())
+                self.assertIn('[--project PROJECT]', out)
+                self.assertIn('[--answer-thread ANSWER_THREAD]', out)
+                self.assertIn('CloudRoom project id (required only when --host is cloud)', out)
+                self.assertIn('CloudRoom answer thread id (required only when --host is cloud)', out)
+
 
 class HostCheck(HostFixtureCase):
     def program(self, name, code):
@@ -656,6 +667,278 @@ Source: synthetic
         self.program('openwiz', f'import json\nprint(json.dumps({cloud!r}))\n')
         answer = self.checked()
         self.assertEqual(answer['results']['harness'], 'harness_unreadable')
+
+    def test_check_with_host_before_prepare_never_mentions_cloudroom(self):
+        for host in ('local', 'boat'):
+            with self.subTest(host=host):
+                self.setUp()
+                done = self.invoke('check', '--host', host)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                answer = json.loads(done.stdout)
+                self.assertEqual(answer['schema'], 'openwiz.setup-check.v1')
+                self.assertEqual(answer.get('host'), host)
+                self.assertEqual(answer['results'], {
+                    'cloudroom': 'cloudroom_not_needed',
+                    'harness': 'harness_unselected',
+                    'personal_github': 'identity_unselected',
+                    'project': 'project_unprepared',
+                    'github_app': 'app_missing',
+                })
+                self.assertEqual(
+                    answer['next']['cloudroom'],
+                    f'None: your agents run on {host}, not CloudRoom, so CloudRoom is not needed.')
+                for component in ('harness', 'personal_github', 'project'):
+                    self.assertIn(f'--host {host}', answer['next'][component])
+                for component, line in answer['next'].items():
+                    if component == 'cloudroom':
+                        continue
+                    self.assertNotRegex(line, r'CloudRoom|cloudroom|room-cli|--answer-thread|--project ')
+
+    def test_check_rejects_invalid_or_mismatched_host(self):
+        for bad in ('cloudroom', 'BAD HOST', 'a' * 41, '-local'):
+            with self.subTest(bad=bad):
+                done = self.invoke('check', f'--host={bad}')
+                self.assertEqual(done.returncode, 5, done.stderr)
+                self.assertEqual(done.stdout, b'')
+        self.prepare_check()
+        self.program('claude', '')
+        same = self.invoke('check', *self.runtime_args, '--openwiz', str(self.openwiz), '--host', 'local')
+        self.assertEqual(same.returncode, 0, same.stderr)
+        for wrong in ('cloud', 'boat'):
+            with self.subTest(wrong=wrong):
+                done = self.invoke('check', *self.runtime_args, '--openwiz', str(self.openwiz), '--host', wrong)
+                self.assertEqual(done.returncode, 5, done.stderr)
+                self.assertEqual(done.stdout, b'')
+
+
+    def test_check_retry_hint_before_prepare_preserves_host(self):
+        for host in ('local', 'boat'):
+            with self.subTest(host=host):
+                self.setUp()
+                self.state.mkdir(mode=0o700)
+                os.chmod(self.state, 0o700)
+                app_dir = self.state / 'service/app'
+                app_dir.mkdir(parents=True)
+                (app_dir / 'app.json').write_text('{}\n')
+                (app_dir / 'private-key.pem').write_text('pem\n')
+                os.chmod(app_dir / 'app.json', 0o644)
+                os.chmod(app_dir / 'private-key.pem', 0o644)
+                done = self.invoke('check', '--host', host)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                answer = json.loads(done.stdout)
+                self.assertEqual(answer['results']['cloudroom'], 'cloudroom_not_needed')
+                self.assertEqual(answer['results']['github_app'], 'app_files_unusable')
+                hint = answer['next']['github_app']
+                self.assertIn(f'check --host {host} --state-dir', hint)
+                match = re.search(r'`([^`]*setup\.py check[^`]*)`', hint)
+                self.assertIsNotNone(match, hint)
+                retry_argv = shlex.split(match.group(1))
+                self.assertEqual(retry_argv[0], 'python3')
+                rerun = subprocess.run([sys.executable, *retry_argv[1:]], env=self.env, capture_output=True)
+                self.assertEqual(rerun.returncode, 0, rerun.stderr)
+                retried = json.loads(rerun.stdout)
+                self.assertEqual(retried['results']['cloudroom'], 'cloudroom_not_needed')
+                self.assertEqual(retried.get('host'), host)
+
+
+class PackagedStatePath(unittest.TestCase):
+    def test_packaged_store_resolves_its_own_state_root_when_env_is_unset(self):
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw).resolve()
+            state = base / 'root/state'
+            commit = 'b' * 40
+            setup_dir = state / 'service/builds' / commit / 'runtime/setup'
+            setup_dir.mkdir(parents=True, mode=0o700)
+            (state / 'service/builds' / commit / 'install-manifest.json').write_text('{}\n')
+            (state / 'service/builds' / commit / 'runtime/openwiz-build.txt').write_text(
+                f'openwiz.package.v1\n0.2.0\n{commit}\nsynthetic\n')
+            packaged_store = setup_dir / 'store.py'
+            packaged_store.write_bytes((HERE / 'store.py').read_bytes())
+            home = base / 'empty-home'
+            home.mkdir(mode=0o700)
+            code = ('import importlib.util, sys; '
+                    'spec = importlib.util.spec_from_file_location("pkg_store", sys.argv[1]); '
+                    'mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); '
+                    'print(mod.state_path(None))')
+            run = subprocess.run(
+                [sys.executable, '-I', '-B', '-c', code, str(packaged_store)],
+                env={'HOME': str(home), 'PATH': os.environ.get('PATH', '')},
+                capture_output=True, text=True, check=True)
+            self.assertEqual(Path(run.stdout.strip()), state)
+            override = base / 'override-state'
+            run_override = subprocess.run(
+                [sys.executable, '-I', '-B', '-c', code, str(packaged_store)],
+                env={'HOME': str(home), 'OPENWIZ_STATE_DIR': str(override),
+                     'PATH': os.environ.get('PATH', '')},
+                capture_output=True, text=True, check=True)
+            self.assertEqual(Path(run_override.stdout.strip()), override)
+
+    def test_packaged_store_rejects_missing_or_symlinked_markers_and_repo_state(self):
+        with tempfile.TemporaryDirectory() as raw:
+            base = Path(raw).resolve()
+            commit = 'c' * 40
+            state = base / 'root/state'
+            setup_dir = state / 'service/builds' / commit / 'runtime/setup'
+            setup_dir.mkdir(parents=True, mode=0o700)
+            manifest = state / 'service/builds' / commit / 'install-manifest.json'
+            stamp = state / 'service/builds' / commit / 'runtime/openwiz-build.txt'
+            manifest.write_text('{}\n')
+            stamp.write_text(f'openwiz.package.v1\n0.2.0\n{commit}\nsynthetic\n')
+            script = setup_dir / 'store.py'
+            script.write_text('pass\n')
+            self.assertEqual(setup.store.packaged_state_dir(script), state)
+
+            outside = base / 'outside.json'
+            outside.write_text('{}\n')
+            manifest.unlink()
+            manifest.symlink_to(outside)
+            self.assertIsNone(setup.store.packaged_state_dir(script))
+            manifest.unlink()
+            manifest.write_text('{}\n')
+
+            stamp.unlink()
+            self.assertIsNone(setup.store.packaged_state_dir(script))
+
+            (base / 'repo/.git').mkdir(parents=True, mode=0o700)
+            repo_setup = base / 'repo/state/service/builds' / commit / 'runtime/setup'
+            repo_setup.mkdir(parents=True, mode=0o700)
+            (base / 'repo/state/service/builds' / commit / 'install-manifest.json').write_text('{}\n')
+            (base / 'repo/state/service/builds' / commit / 'runtime/openwiz-build.txt').write_text('openwiz.package.v1\n')
+            repo_script = repo_setup / 'store.py'
+            repo_script.write_text('pass\n')
+            self.assertIsNone(setup.store.packaged_state_dir(repo_script))
+
+
+class PackagedRuntimeNoBytecode(unittest.TestCase):
+    def test_packaged_runtime_scripts_do_not_write_bytecode(self):
+        repo_root = HERE.parent.parent.parent
+        copies = (
+            ('tools/install/install.py', 'install.py'),
+            ('tools/install/setup/setup.py', 'setup/setup.py'),
+            ('tools/install/setup/store.py', 'setup/store.py'),
+            ('tools/install/setup/github_login.py', 'setup/github_login.py'),
+            ('tools/install/cloudroom/cloudroom.py', 'cloudroom/cloudroom.py'),
+            ('tools/github-app/setup.py', 'github-app/setup.py'),
+            ('tools/github-app/app.py', 'github-app/app.py'),
+        )
+        invocations = (
+            ('setup/setup.py', ['check', '--state-dir', '{state}']),
+            ('setup/github_login.py', ['--help']),
+            ('cloudroom/cloudroom.py', ['--help']),
+            ('github-app/setup.py', ['--help']),
+            ('install.py', ['--help']),
+        )
+        for rel_script, raw_args in invocations:
+            with self.subTest(script=rel_script):
+                with tempfile.TemporaryDirectory() as raw:
+                    base = Path(raw).resolve()
+                    runtime = base / 'runtime'
+                    state = base / 'state'
+                    home = base / 'home'
+                    home.mkdir(mode=0o700)
+                    for src_rel, dst_rel in copies:
+                        dst = runtime / dst_rel
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        dst.write_bytes((repo_root / src_rel).read_bytes())
+                    args = [a.format(state=state) for a in raw_args]
+                    env = {'HOME': str(home), 'PATH': '/usr/bin:/bin'}
+                    run = subprocess.run(
+                        [sys.executable, '-I', str(runtime / rel_script), *args],
+                        env=env, capture_output=True, text=True, check=False)
+                    self.assertEqual(run.returncode, 0, run.stderr or run.stdout)
+                    caches = sorted(p.relative_to(runtime).as_posix() for p in runtime.rglob('__pycache__'))
+                    pycs = sorted(p.relative_to(runtime).as_posix() for p in runtime.rglob('*.pyc'))
+                    self.assertEqual(caches, [], f'{rel_script} created bytecode directories: {caches}')
+                    self.assertEqual(pycs, [], f'{rel_script} created bytecode files: {pycs}')
+
+
+class FleetSettingsValidation(unittest.TestCase):
+    VALID = (
+        '# Fleet settings\n\n'
+        '## Models\n\n'
+        '| Role | Harness | Model | Effort | `room-cli thread spawn` flags |\n'
+        '| --- | --- | --- | --- | --- |\n'
+        '| Orchestrator | Claude Code | Opus 5.5 | Medium | '
+        '`--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |\n'
+        '| Builder | Claude Code | Opus 5.5 | Medium | '
+        '`--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |\n'
+        '| Reviewer | Codex | Sol 6.2 | Medium | '
+        '`--provider codex --model gpt-6.2-codex --reasoning-level medium` |\n'
+        '| Small builder | follows Builder | | | |\n'
+        '| Fixer | follows Builder | | | |\n\n'
+        'Source: Synthetic owner, 2026-12-01.\n\n'
+        '## Test commands\n\n'
+        '| # | Command |\n'
+        '| --- | --- |\n'
+        '| 1 | `pytest` |\n\n'
+        '- Run `pytest -k <case>` locally. Source: Synthetic owner, 2026-12-01.\n\n'
+        '## CI checks\n\n'
+        '| Check | Runs |\n'
+        '| --- | --- |\n'
+        '| `ci` | tests |\n\n'
+        'Drafts skip full runs. Source: the CI workflow.\n\n'
+        '## Standing merge rules\n\n'
+        'None yet: every merge waits for the user.\n\n'
+        '- Merge with `gh pr merge <N> --merge --match-head-commit <sha>`. Source: Synthetic owner, 2026-12-01.\n'
+    )
+
+    def test_accepts_inline_code_examples_mid_line_source_and_openwiz_fleet_md(self):
+        self.assertIsNone(setup.fleet_settings_issue(self.VALID))
+        self.assertTrue(setup.fleet_settings_usable(self.VALID))
+        own_fleet = (HERE.parent.parent.parent / 'docs/agents/fleet.md').read_text()
+        self.assertIsNone(setup.fleet_settings_issue(own_fleet))
+        self.assertTrue(setup.fleet_settings_usable(own_fleet))
+
+    def test_still_rejects_unfilled_table_and_prose_placeholders(self):
+        for label, bad in (
+            ('table placeholder', self.VALID.replace('| `pytest` |', '| `<test command>` |')),
+            ('prose placeholder', self.VALID.replace('Synthetic owner, 2026-12-01.', '<owner>, <date>.', 1)),
+            ('missing source', self.VALID.replace('Drafts skip full runs. Source: the CI workflow.\n', 'Drafts skip full runs.\n')),
+        ):
+            with self.subTest(label):
+                self.assertFalse(setup.fleet_settings_usable(bad))
+                self.assertIsNotNone(setup.fleet_settings_issue(bad))
+
+    def test_accepts_reviewer_fallback_and_modelless_antigravity_rows(self):
+        with_fb = self.VALID.replace(
+            '| Fixer | follows Builder | | | |\n',
+            '| Fixer | follows Builder | | | |\n'
+            '| Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | '
+            '`--provider antigravity --reasoning-level high` |\n'
+            '| Reviewer fall-back 2 | Cursor | Grok 4.7 | High | '
+            '`--provider cursor --model grok-4.7 --reasoning-level high` |\n',
+        )
+        self.assertIsNone(setup.fleet_settings_issue(with_fb))
+        self.assertTrue(setup.fleet_settings_usable(with_fb))
+        for label, bad in (
+            ('skipped fallback index', with_fb.replace('Reviewer fall-back 1', 'Reviewer fall-back 3', 1)),
+            ('fallback follows builder', with_fb.replace(
+                '| Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |',
+                '| Reviewer fall-back 1 | follows Builder | | | |')),
+            ('modelless orchestrator', self.VALID.replace(
+                '| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |',
+                '| Orchestrator | Antigravity | Gemini 4 Neon | Medium | `--provider antigravity --reasoning-level medium` |')),
+        ):
+            with self.subTest(label):
+                self.assertFalse(setup.fleet_settings_usable(bad))
+
+    def test_next_steps_surfaces_specific_project_settings_reason(self):
+        missing_source = self.VALID.replace('Drafts skip full runs. Source: the CI workflow.\n', 'Drafts skip full runs.\n')
+        issue = setup.fleet_settings_issue(missing_source)
+        self.assertIn('CI checks', issue)
+        self.assertIn('Source:', issue)
+        hints = setup.next_steps(
+            {'cloudroom': 'cloudroom_not_needed', 'harness': 'harness_listed',
+             'personal_github': 'identity_verified', 'project': 'project_settings_missing',
+             'github_app': 'app_missing'},
+            Path('/tmp/synthetic-state'),
+            dict(PROJECT, host='local', project=None, answer_thread=None),
+            None,
+            host='local',
+            project_detail=issue,
+        )
+        self.assertIn('docs/agents/fleet.md', hints['project'])
+        self.assertIn('CI checks', hints['project'])
 
 
 if __name__ == '__main__':

@@ -427,7 +427,7 @@ class LinuxArm(Bundles):
         tools = self.base / ('tools-' + host[0] + '-' + host[1] + '-' + str(self.counter))
         self.counter += 1
         tools.mkdir()
-        for tool in ('gh', 'git'):
+        for tool in ('gh', 'git', 'awk'):
             (tools / tool).write_text('#!/bin/sh\nexit 0\n')
             (tools / tool).chmod(0o755)
         (tools / 'ldd').write_text('#!/bin/sh\necho "%s"\n' % ldd_line)
@@ -524,6 +524,40 @@ class LinuxArm(Bundles):
         self.assertEqual(sorted(schema['properties']['target']['enum']), sorted(expected))
         contract = (ROOT / 'contracts/install.v1.md').read_text()
         self.assertIn(f'`{self.ARM}`', contract)
+
+    def test_project_loops_install_creates_fleet_wake_and_keeps_edited_files_on_reinstall(self):
+        spec = importlib.util.spec_from_file_location('installer_loops', HERE / 'install.py')
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        project = self.root / 'project'
+        project.mkdir(parents=True, mode=0o700)
+        first = installer.install_project_loops(project, ROOT / 'loops')
+        self.assertEqual(first, {'created': ['loops/fleet-wake.md'], 'unchanged': [], 'kept': []})
+        wake = project / 'loops/fleet-wake.md'
+        shipped = (ROOT / 'loops/fleet-wake.md').read_bytes()
+        self.assertEqual(wake.read_bytes(), shipped)
+        self.assertEqual(installer.DEFAULT_FLEET_WAKE, shipped)
+        self.assertNotIn(b'openwiz loop off', installer.DEFAULT_FLEET_WAKE)
+        self.assertIn(b'room-cli loop pause', installer.DEFAULT_FLEET_WAKE)
+        self.assertIn(b'.github/workflows/wizloop-fleet-wake.yml', installer.DEFAULT_FLEET_WAKE)
+
+        second = installer.install_project_loops(project, ROOT / 'loops')
+        self.assertEqual(second, {'created': [], 'unchanged': ['loops/fleet-wake.md'], 'kept': []})
+
+        edited = wake.read_text(encoding='utf-8').replace('*/15 * * * *', '*/30 * * * *') + '\nDisabled on host.\n'
+        wake.write_text(edited, encoding='utf-8')
+        third = installer.install_project_loops(project, ROOT / 'loops')
+        self.assertEqual(third, {'created': [], 'unchanged': [], 'kept': ['loops/fleet-wake.md']})
+        self.assertEqual(wake.read_text(encoding='utf-8'), edited)
+        fallback = installer.install_project_loops(project, None)
+        self.assertEqual(fallback, {'created': [], 'unchanged': [], 'kept': ['loops/fleet-wake.md']})
+        self.assertEqual(wake.read_text(encoding='utf-8'), edited)
+
+        link_project = self.root / 'link-project'
+        (link_project / 'loops').mkdir(parents=True, mode=0o700)
+        os.symlink(wake, link_project / 'loops/fleet-wake.md')
+        with self.assertRaises(installer.Refused):
+            installer.install_project_loops(link_project, ROOT / 'loops')
 
 
 def run_parallel():

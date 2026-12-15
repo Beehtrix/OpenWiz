@@ -430,15 +430,19 @@ def port_number(value):
 
 
 def serve(args):
-    directory = state_dir_from(args.state_dir)
-    token, _created = load_token(directory)
     argv = []
+    if args.agent_arg and not args.agent_command:
+        raise SystemExit("openwiz-chrome: --agent-arg requires --agent-command")
     if args.agent_command:
         argv = [args.agent_command, *args.agent_arg]
         if any("\0" in part for part in argv):
             raise SystemExit("openwiz-chrome: the command agent is not usable")
         if not Path(args.agent_command).is_file():
             raise SystemExit("openwiz-chrome: the command agent is not a file")
+        if not os.access(args.agent_command, os.X_OK):
+            raise SystemExit("openwiz-chrome: the command agent is not executable")
+    directory = state_dir_from(args.state_dir)
+    token, _created = load_token(directory)
     try:
         httpd = build_server("127.0.0.1", args.port, token, argv, args.agent_timeout, DEMO)
     except OSError:

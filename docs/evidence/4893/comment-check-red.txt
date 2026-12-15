@@ -1,0 +1,42 @@
+Red at 4ec1f4f: python3 -I tools/comment-check/check.py diff --base $(git merge-base HEAD origin/main) exited 1.
+
+comment-check: 39 disallowed comment(s) in added lines
+crates/cli/src/context/apply.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/apply.rs:7: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/apply.rs:12: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/estimate.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/estimate.rs:5: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/estimate.rs:8: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/estimate.rs:16: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/loads.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/loads.rs:9: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:49: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:54: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:56: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:59: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:61: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:183: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/mod.rs:245: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/project.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/project.rs:6: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/recommend.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/recommend.rs:7: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:22: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:40: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:115: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:127: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:166: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:189: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:191: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:219: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:232: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/report.rs:291: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/text.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/triggers.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+crates/cli/src/context/triggers.rs:9: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+tests/cli-agent/context.rs:1: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+tests/cli-agent/context.rs:28: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+tests/cli-agent/context.rs:136: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+tests/cli-agent/context.rs:205: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check

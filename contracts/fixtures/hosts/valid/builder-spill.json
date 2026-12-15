@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "builder_spill",
+  "about": "The builder home has no cap variable, so the launcher counts its own running starts there: 2 of 2 is full, and the builder starts on the overflow.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {"local": 2},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": 2, "env": {}}, {"driver": "boat", "max_agents": null, "env": {}}], "start": "boat", "warning": null}
+}

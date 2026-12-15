@@ -1,0 +1,23 @@
+{
+  "schema": "openwiz.context-window.v1",
+  "kind": "apply",
+  "id": "ctx-15ad451728095739",
+  "outcome": "applied",
+  "agent": "claude-code",
+  "setting": {
+    "file": ".claude/settings.local.json",
+    "key": "skillOverrides"
+  },
+  "changes": [
+    {
+      "skill": "deploy-staging",
+      "from": "absent",
+      "to": "off"
+    },
+    {
+      "skill": "release-notes",
+      "from": "absent",
+      "to": "off"
+    }
+  ]
+}

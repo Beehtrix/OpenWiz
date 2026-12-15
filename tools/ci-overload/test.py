@@ -10,7 +10,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest import mock
 
@@ -439,6 +438,8 @@ class Scheduled(unittest.TestCase):
         for name in ('skills/launch-fleet/scripts/loop.sh',
                      'skills/launch-fleet/scripts/fleet.sh',
                      'skills/launch-fleet/scripts/records.py',
+                     'skills/launch-fleet/scripts/budget.py',
+                     'skills/launch-fleet/scripts/github-app/agent-token.py',
                      'skills/to-tickets/revision.sh', 'skills/to-tickets/check-links.sh',
                      'tools/ci-overload/alarm.py'):
             target = self.install / name.replace('tools/ci-overload/', 'skills/launch-fleet/scripts/carried/')

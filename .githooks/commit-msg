@@ -1,0 +1,154 @@
+#!/bin/sh
+set -eu
+msg_file="${1:-}"
+say() { printf 'commit-msg: %s\n' "$*" >&2; }
+
+if [ -z "$msg_file" ] || [ ! -r "$msg_file" ]; then
+  say "missing commit message file: commit stopped"
+  exit 1
+fi
+
+exec python3 -I - "$msg_file" <<'PY'
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+FAMILY_TRAILER = re.compile(r'^(?:Built-by|Fixed-by):[ \t]+(\S.*)$', re.I)
+MODEL_FAMILY = re.compile(
+    r'\b(?:claude|anthropic|opus|sonnet|fable|haiku|codex|openai|gpt|sol'
+    r'|gemini|google|neon|antigravity|grok|xai|deepseek|qwen|kimi|glm|llama|mistral)\b',
+    re.I,
+)
+IDENT = re.compile(r'^(.*?) <([^<>]*)> [0-9]+ [+-][0-9]{4}$')
+
+
+def fail(msg):
+    sys.stderr.write(f'commit-msg: {msg}\n')
+    sys.exit(1)
+
+
+def is_private_closedwiz(url):
+    if not url:
+        return False
+    if '://' in url:
+        parsed = urlsplit(url)
+        host, path = parsed.hostname, parsed.path
+    else:
+        match = re.fullmatch(r'(?:[^/@:]+@)?([^/:]+):(.+)', url)
+        host, path = match.groups() if match else (None, '')
+    path = path.strip('/').removesuffix('.git').lower()
+    return bool(host and host.lower() == 'github.com' and path == 'jparker2006/closedwiz')
+
+
+def is_openwiz_bot(name, email):
+    n = name.strip().lower()
+    e = email.strip().lower()
+    return (
+        n == 'openwiz[bot]'
+        or e == '356443998+openwiz[bot]@users.noreply.github.com'
+        or e == 'openwiz[bot]@users.noreply.github.com'
+        or e.endswith('+openwiz[bot]@users.noreply.github.com')
+    )
+
+
+def run_git(*args):
+    return subprocess.run(['git', *args], capture_output=True, text=True)
+
+
+def strip_git_comments(text):
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if re.fullmatch(r'# -+ >8 -+', line):
+            lines = lines[:i]
+            break
+    while lines and (not lines[-1].strip() or re.match(r'^#(?:[ \t].*)?$', lines[-1])):
+        lines.pop()
+    return '\n'.join(lines)
+
+
+def trailer_values(text):
+    cleaned = strip_git_comments(text)
+    paragraphs = [p for p in re.split(r'\r?\n[ \t]*\r?\n', cleaned.strip()) if p.strip()]
+    lines = paragraphs[-1].splitlines() if len(paragraphs) >= 2 else []
+    return cleaned, [m[1].strip() for line in lines for m in [FAMILY_TRAILER.fullmatch(line.strip())] if m]
+
+
+def valid_model(value):
+    if not value or any(ch in value for ch in ('\r', '\n', '\0')):
+        return None
+    cleaned = value.strip()
+    return cleaned if cleaned and MODEL_FAMILY.search(cleaned) else None
+
+
+origin = run_git('remote', 'get-url', 'origin')
+if origin.returncode == 0 and is_private_closedwiz(origin.stdout.strip()):
+    sys.exit(0)
+
+if run_git('rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode == 0:
+    sys.exit(0)
+
+bot = False
+for var in ('GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'):
+    res = run_git('var', var)
+    if res.returncode != 0:
+        fail(f'could not read {var}: commit stopped')
+    match = IDENT.fullmatch(res.stdout.strip())
+    if not match:
+        fail(f'unparseable {var}: commit stopped')
+    if is_openwiz_bot(match[1], match[2]):
+        bot = True
+
+if not bot:
+    sys.exit(0)
+
+env_raw = os.environ.get('WIZ_BUILT_BY', '')
+env_model = valid_model(env_raw)
+
+resolved = env_model
+if not resolved and not env_raw.strip():
+    cfg = run_git('config', '--get', 'openwiz.builtBy')
+    if cfg.returncode == 0:
+        resolved = valid_model(cfg.stdout.removesuffix('\n'))
+
+msg_path = Path(sys.argv[1])
+try:
+    text = msg_path.read_text(encoding='utf-8')
+except (OSError, UnicodeError) as exc:
+    fail(f'could not read commit message ({exc}): commit stopped')
+
+cleaned, values = trailer_values(text)
+if not cleaned.strip():
+    fail('empty commit message: commit stopped')
+
+if not values and resolved:
+    stamped = run_git(
+        'interpret-trailers', '--in-place', '--if-exists', 'doNothing',
+        '--trailer', f'Built-by: {resolved}', str(msg_path),
+    )
+    if stamped.returncode != 0:
+        fail('could not stamp Built-by trailer: commit stopped')
+    try:
+        text = msg_path.read_text(encoding='utf-8')
+    except (OSError, UnicodeError) as exc:
+        fail(f'could not re-read commit message ({exc}): commit stopped')
+    _, values = trailer_values(text)
+
+if not values:
+    if env_raw.strip():
+        fail('WIZ_BUILT_BY names no recognized model family: commit stopped')
+    fail(
+        'openwiz[bot] non-merge commit is missing a Built-by: or Fixed-by: model-family trailer; '
+        'set WIZ_BUILT_BY or git config openwiz.builtBy <model>, or add a Built-by: trailer'
+    )
+
+if not any(MODEL_FAMILY.search(v) for v in values):
+    fail('Built-by:/Fixed-by: trailer names no recognized model family: commit stopped')
+
+if env_model:
+    local_cfg = run_git('config', '--local', '--get', 'openwiz.builtBy')
+    if local_cfg.returncode != 0 or local_cfg.stdout.removesuffix('\n') != env_model:
+        run_git('config', '--local', 'openwiz.builtBy', env_model)
+PY

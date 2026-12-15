@@ -1,6 +1,7 @@
 PASS enable command
 PASS turn-off instruction
 PASS cleanup examples
+PASS cleanup-only call
 PASS kit examples
 PASS step arguments, order and exits
 exit 0

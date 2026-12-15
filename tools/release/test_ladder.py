@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,54 @@ class LadderTests(unittest.TestCase):
         self.env = dict(os.environ, PATH=f"{self.root}{os.pathsep}{os.environ['PATH']}",
                         LADDER_CALLS=str(self.calls), LADDER_ROUTES=str(self.routes))
         self.routes.write_text("{}", encoding="utf-8")
+
+    def test_grant_checks_the_owner_record_and_preserves_inputs_on_retry(self):
+        body = {
+            "version": "0.1.3", "run": "a" * 64, "head": "b" * 40,
+            "heads": [{"pr": 7, "head": "c" * 40}],
+            "merge": True, "tag": True, "ci": True, "approval": True,
+            "clean_machine": True, "changelog": True,
+        }
+        pointer = "https://github.com/jparker2006/ClosedWiz/issues/9000#issuecomment-9301"
+        binding = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        record = {"id": 9301, "issue_url": "https://api.github.com/repos/jparker2006/ClosedWiz/issues/9000",
+                  "body": f"Private record: Jake, 2026-01-05\nRelease patch grant: {binding}\n",
+                  "user": {"login": "jparker2006"}, "created_at": CUTOFF, "updated_at": CUTOFF}
+        decision = "api repos/jparker2006/ClosedWiz/issues/comments/9301"
+        history = "api --paginate --slurp repos/jparker2006/ClosedWiz/issues/9000/comments?per_page=100"
+        grant = self.root / "grant.json"
+
+        def run(payload=body, routes=None):
+            grant.write_text(json.dumps(dict(payload, pointer=pointer)))
+            self.routes.write_text(json.dumps({decision: record, history: [[record]]} if routes is None else routes))
+            return self.invoke("grant", "--file", str(grant), seed=True)
+
+        result = run()
+        self.assertEqual((result.returncode, result.stdout), (0, "grant: ok\n"), result.stderr)
+        for fields in (
+            {"version": "0.1.4"}, {"version": "0.2.0"}, {"head": "d" * 40}, {"run": "e" * 64},
+            {"heads": [{"pr": 8, "head": "c" * 40}]}, {"heads": body["heads"] * 2},
+            {"ci": False}, {"tag": 1},
+        ):
+            with self.subTest(fields=fields):
+                self.assert_refused(run(dict(body, **fields)), "grant")
+        incomplete = dict(body)
+        del incomplete["changelog"]
+        self.assert_refused(run(incomplete), "grant")
+        self.assert_refused(run(routes={decision: record}), "grant")
+        self.assert_refused(run(routes={decision: record, history: [{}]}), "grant")
+        self.assert_refused(run(routes={decision: record, history: [[record], [record]]}), "grant")
+        revoked = dict(record, id=9302, body="Release decision revoked: 9301", created_at=RECENT, updated_at=RECENT)
+        self.assert_refused(run(routes={decision: record, history: [[record, revoked]]}), "grant")
+        ambiguous = dict(record, body=record["body"] + "Release patch grant: invalid replacement\n")
+        self.assert_refused(run(routes={decision: ambiguous, history: [[ambiguous]]}), "grant")
+        edited = dict(record, updated_at=RECENT)
+        self.assert_refused(run(routes={decision: edited, history: [[edited]]}), "grant")
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual(json.loads(grant.read_text()), dict(body, pointer=pointer))
+        self.assertEqual(json.loads(self.file.read_text()), self.entries)
+        grant.unlink()
+        self.assert_refused(self.invoke("grant", "--file", str(grant), seed=True), "grant")
 
     def write_ladder(self):
         self.file.write_text(json.dumps(self.entries), encoding="utf-8")

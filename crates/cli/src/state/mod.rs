@@ -20,7 +20,57 @@ pub use starts::{StartFileStore, Starts};
 
 pub const STATE_DIR_ENV: &str = "OPENWIZ_STATE_DIR";
 
+fn regular_non_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file() && !meta.file_type().is_symlink())
+}
+
+pub fn packaged_state_dir_for_exe(exe: &Path) -> Option<PathBuf> {
+    let canonical = fs::canonicalize(exe).ok()?;
+    let build_dir = canonical.parent()?;
+    let commit = build_dir.file_name()?.to_str()?;
+    if commit.len() != 40
+        || !commit
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    let builds_dir = build_dir.parent()?;
+    if builds_dir.file_name() != Some(OsStr::new("builds")) {
+        return None;
+    }
+    let service_dir = builds_dir.parent()?;
+    if service_dir.file_name() != Some(OsStr::new("service")) {
+        return None;
+    }
+    let state_root = service_dir.parent()?;
+    if !state_root.is_absolute() || state_root.parent().is_none() {
+        return None;
+    }
+    if !regular_non_symlink(&build_dir.join("install-manifest.json"))
+        || !regular_non_symlink(&build_dir.join("runtime/openwiz-build.txt"))
+    {
+        return None;
+    }
+    if inside_repository(state_root).is_some() {
+        return None;
+    }
+    Some(state_root.to_path_buf())
+}
+
+pub fn packaged_state_dir() -> Option<PathBuf> {
+    packaged_state_dir_for_exe(&std::env::current_exe().ok()?)
+}
+
 pub fn default_state_dir(var: &dyn Fn(&str) -> Option<OsString>) -> Result<PathBuf, StoreError> {
+    let exe = std::env::current_exe().ok();
+    default_state_dir_for_exe(var, exe.as_deref())
+}
+
+pub fn default_state_dir_for_exe(
+    var: &dyn Fn(&str) -> Option<OsString>,
+    exe: Option<&Path>,
+) -> Result<PathBuf, StoreError> {
     let absolute = |name: &str| {
         var(name)
             .filter(|v| !v.is_empty())
@@ -35,6 +85,9 @@ pub fn default_state_dir(var: &dyn Fn(&str) -> Option<OsString>) -> Result<PathB
             )));
         }
         return Ok(dir);
+    }
+    if let Some(state_root) = exe.and_then(packaged_state_dir_for_exe) {
+        return Ok(state_root);
     }
     let home = absolute("HOME").ok_or_else(|| {
         StoreError(format!(

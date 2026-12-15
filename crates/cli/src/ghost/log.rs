@@ -18,6 +18,9 @@ pub fn state_dir(env: &dyn Fn(&str) -> Option<OsString>) -> Result<PathBuf, Stri
         }
         return Ok(dir);
     }
+    if let Some(dir) = packaged_state_dir().filter(|p| absolute_dir(p)) {
+        return Ok(dir);
+    }
     let home = env("HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -36,6 +39,45 @@ pub fn state_dir(env: &dyn Fn(&str) -> Option<OsString>) -> Result<PathBuf, Stri
 
 fn absolute_dir(path: &Path) -> bool {
     path.is_absolute() && !path.components().any(|c| matches!(c, Component::ParentDir))
+}
+
+fn packaged_state_dir() -> Option<PathBuf> {
+    let canonical = fs::canonicalize(std::env::current_exe().ok()?).ok()?;
+    let build_dir = canonical.parent()?;
+    let commit = build_dir.file_name()?.to_str()?;
+    if commit.len() != 40
+        || !commit
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    let builds_dir = build_dir.parent()?;
+    let service_dir = builds_dir.parent()?;
+    let state_root = service_dir.parent()?;
+    if builds_dir.file_name().and_then(|s| s.to_str()) != Some("builds")
+        || service_dir.file_name().and_then(|s| s.to_str()) != Some("service")
+        || !state_root.is_absolute()
+        || state_root.parent().is_none()
+    {
+        return None;
+    }
+    let regular = |path: &Path| {
+        fs::symlink_metadata(path)
+            .is_ok_and(|meta| meta.is_file() && !meta.file_type().is_symlink())
+    };
+    if !regular(&build_dir.join("install-manifest.json"))
+        || !regular(&build_dir.join("runtime/openwiz-build.txt"))
+    {
+        return None;
+    }
+    if state_root
+        .ancestors()
+        .any(|ancestor| ancestor.join(".git").exists())
+    {
+        return None;
+    }
+    Some(state_root.to_path_buf())
 }
 
 pub fn events_path(state: &Path) -> PathBuf {

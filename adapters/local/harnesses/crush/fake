@@ -10,10 +10,16 @@ It allows only the row's two lines, with CRUSH_CLIENT_SERVER=0, and exits 2 on a
   crush run --quiet --verbose --session <id> --model <model> -y [--reasoning-effort low|medium|high] -- <prompt>
 A key flag, or any argument the driver kit's credential check flags, is refused.
 --session and --continue together are refused.
+With FAKE_CRUSH_PROVIDERS (the configured providers, such as openrouter,anthropic) it finds --model as crush does,
+and exits 1 with crush's own line when no model or more than one matches.
 With FAKE_CLI_SIGNED_OUT=1 it prints the no-providers line and exits 1.'''
 LEVELS = ('low', 'medium', 'high')
 SESSION = r'[A-Za-z0-9._:-]{1,100}'
 SIGNED_OUT = "no providers configured - please run 'crush' to set up a provider interactively"
+
+# External: crush reads a first --model segment that names a configured provider as a provider filter,
+# https://github.com/charmbracelet/crush/blob/v0.102.0/internal/app/provider.go#L15-L26
+SONNET_46_IN_CATWALK_V3_2_9 = {'anthropic': ['claude-sonnet-4-6'], 'openrouter': ['anthropic/claude-sonnet-4.6']}
 
 
 KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', '..', '..', 'kernel', 'driver-kit',
@@ -74,6 +80,21 @@ def parse(argv):
     return prompt, model, session
 
 
+def find_model(asked):
+    configured = os.environ.get('FAKE_CRUSH_PROVIDERS')
+    if not configured:
+        return
+    providers = {p: SONNET_46_IN_CATWALK_V3_2_9[p] for p in configured.split(',')}
+    head, _, rest = asked.partition('/')
+    only, model = (head, rest) if rest and head in providers else ('', asked)
+    found = [p for p, ids in providers.items() for i in ids
+             if i.lower() == model.lower() and (not only or p.lower() == only.lower())]
+    if len(found) != 1:
+        why = 'not found' if not found else 'found in multiple providers'
+        print('   ERROR  \n  large model "%s" %s' % (model, why), file=sys.stderr)
+        sys.exit(1)
+
+
 def announce(sid):
     return 'level=INFO msg="Created session for non-interactive run" session_id=%s' % sid
 
@@ -82,4 +103,5 @@ if sys.argv[1:] == ['--help']:
     print(HELP)
     sys.exit(0)
 prompt, model, session = parse(sys.argv[1:])
+find_model(model)
 fake_cli.turn(prompt, model, session, announce, signed_out=SIGNED_OUT)

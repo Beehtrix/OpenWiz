@@ -24,7 +24,7 @@ def check_settings(example, expected):
 
 def check_cleanup(page):
     records = [json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", page, re.S)]
-    assert len(records) == 2, "expected populated and empty cleanup examples"
+    assert len(records) == 3, "expected populated, machine-only and empty cleanup examples"
     for record in records:
         assert isinstance(record, dict) and set(record) == {"runs", "machines"}, (
             "expected an object with both resource arrays"
@@ -34,7 +34,37 @@ def check_cleanup(page):
                 isinstance(item, str) and item for item in ids
             ), "expected arrays of nonempty IDs"
     assert all(records[0].values()), "the populated example must exercise both resource types"
-    assert not any(records[1].values()), "the empty example must require no cleanup"
+    assert not records[1]["runs"] and records[1]["machines"], (
+        "the machine-only example must have a machine ID with no run ID"
+    )
+    assert not any(records[2].values()), "the empty example must require no cleanup"
+
+
+def check_cleanup_call(page):
+    calls = re.findall(r"`(live_check\.py --cleanup [^`]+)`", page)
+    assert len(calls) == 1, "expected one cleanup-only invocation"
+    args = shlex.split(
+        calls[0].replace("<driver>", "synthetic-driver").replace("<work-folder>", "synthetic-work")
+    )
+    assert args == ["live_check.py", "--cleanup", "synthetic-driver", "synthetic-work"], (
+        "expected live_check.py --cleanup with <driver> and <work-folder>"
+    )
+    section = page.split("## Cleanup-only call", 1)
+    assert len(section) == 2, "expected a Cleanup-only call section"
+    body = section[1].split("\n## ", 1)[0]
+    lower = body.lower()
+    assert "runs" in body and "machines" in body and "before" in lower, (
+        "expected runs stopped before machines"
+    )
+    assert "already stopped" in lower and "success" in lower, (
+        "expected already stopped resources to count as success"
+    )
+    assert "untouched" in lower and "retries" in lower, (
+        "expected recorded IDs kept untouched for retries on failure"
+    )
+    assert "exit `2`" in body and "exit `0`" in body, (
+        "expected exit 0 on absent/empty and exit 2 on failure"
+    )
 
 
 def check_kit(page):
@@ -68,6 +98,7 @@ def main():
         ("enable command", check_settings, (commands[0], True)),
         ("turn-off instruction", check_settings, (commands[1], False)),
         ("cleanup examples", check_cleanup, (page,)),
+        ("cleanup-only call", check_cleanup_call, (page,)),
         ("kit examples", check_kit, (page,)),
         ("step arguments, order and exits", check_steps, (page,)),
     ]

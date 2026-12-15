@@ -1,0 +1,31 @@
+$ python3 -I kernel/driver-kit/test_kit.py AdapterTestHelpers   # before the hoist
+test_no_two_adapter_tests_carry_the_same_top_level_helper (__main__.AdapterTestHelpers.test_no_two_adapter_tests_carry_the_same_top_level_helper) ... FAIL
+
+======================================================================
+FAIL: test_no_two_adapter_tests_carry_the_same_top_level_helper (__main__.AdapterTestHelpers.test_no_two_adapter_tests_carry_the_same_top_level_helper)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "kernel/driver-kit/test_kit.py", line 1760, in test_no_two_adapter_tests_carry_the_same_top_level_helper
+    self.assertEqual(sorted(places for places in seen.values() if len(places) > 1), [])
+AssertionError: Lists differ: [['boat:alive', 'codespaces:alive', 'facto[209 chars]er']] != []
+
+First list contains 4 additional elements.
+First extra element 0:
+['boat:alive', 'codespaces:alive', 'factory:alive', 'local:alive', 'openclaw:alive', 'sprites:alive', 'template:alive']
+
++ []
+- [['boat:alive',
+-   'codespaces:alive',
+-   'factory:alive',
+-   'local:alive',
+-   'openclaw:alive',
+-   'sprites:alive',
+-   'template:alive'],
+-  ['capy:module', 'ona:module', 'tembo:module'],
+-  ['local:read', 'template:read'],
+-  ['ona:tracker', 'openhands:tracker', 'tembo:tracker']]
+
+----------------------------------------------------------------------
+Ran 1 test in 0.106s
+
+FAILED (failures=1)

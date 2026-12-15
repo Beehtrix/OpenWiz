@@ -1,0 +1,52 @@
+$ python3 -I kernel/driver-kit/test_kit.py Kit.test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares
+test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker (__main__.Kit.test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker) ... FAIL
+test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test (__main__.Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test) ... 
+  test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test (__main__.Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test) [fail] ... FAIL
+  test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test (__main__.Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test) [exit] ... FAIL
+test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares (__main__.Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares) ... FAIL
+
+======================================================================
+FAIL: test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker (__main__.Kit.test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/OpenWiz/kernel/driver-kit/test_kit.py", line 1701, in test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker
+    self.assertEqual(code, 0, text)
+AssertionError: 1 != 0 : Traceback (most recent call last):
+  File "/tmp/synthetic/test_planted.py", line 20, in <module>
+    sys.exit(kit_tests.run(sys.argv, {'Planted.test_cases': 3}))
+             ^^^^^^^^^^^^^
+AttributeError: module 'kit_tests' has no attribute 'run'
+
+
+======================================================================
+FAIL: test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test (__main__.Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test) [fail]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/OpenWiz/kernel/driver-kit/test_kit.py", line 1714, in test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test
+    self.assertIn(why, text)
+AssertionError: 'Planted.test_breaks ... FAIL' not found in 'Traceback (most recent call last):\n  File "/tmp/synthetic/test_planted.py", line 20, in <module>\n    sys.exit(kit_tests.run(sys.argv, {\'Planted.test_cases\': 3}))\n             ^^^^^^^^^^^^^\nAttributeError: module \'kit_tests\' has no attribute \'run\'\n'
+
+======================================================================
+FAIL: test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test (__main__.Kit.test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test) [exit]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/OpenWiz/kernel/driver-kit/test_kit.py", line 1714, in test_the_parallel_run_fails_when_a_worker_fails_or_leaves_without_finishing_its_test
+    self.assertIn(why, text)
+AssertionError: 'Planted.test_breaks ... FAIL: the worker left without finishing its one test' not found in 'Traceback (most recent call last):\n  File "/tmp/synthetic/test_planted.py", line 20, in <module>\n    sys.exit(kit_tests.run(sys.argv, {\'Planted.test_cases\': 3}))\n             ^^^^^^^^^^^^^\nAttributeError: module \'kit_tests\' has no attribute \'run\'\n'
+
+======================================================================
+FAIL: test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares (__main__.Kit.test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/OpenWiz/kernel/driver-kit/test_kit.py", line 1721, in test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares
+    self.assertEqual(p.returncode, 0, p.stderr)
+AssertionError: 2 != 0 : usage: test_kit.py [-h] [-v] [-q] [--locals] [--durations N] [-f] [-c] [-b]
+                   [-k TESTNAMEPATTERNS]
+                   [tests ...]
+test_kit.py: error: unrecognized arguments: --plan
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.899s
+
+FAILED (failures=4)

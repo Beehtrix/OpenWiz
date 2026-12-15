@@ -1,0 +1,17 @@
+{
+  "bad-hash.json": "binding field \"loop_sha256\" is invalid",
+  "bad-starter.json": "binding field \"starter\" is invalid",
+  "bad-version.json": "binding field \"schema\" is not openwiz.loop-binding.v1",
+  "duplicate-field.json": "binding repeats field \"starter\"",
+  "empty-loop-file.json": "binding field \"loop_file\" is invalid",
+  "empty.json": "binding is not one JSON object of string fields",
+  "escaped.json": null,
+  "missing-starter.json": "binding is missing field \"starter\"",
+  "not-object.json": "binding is not one JSON object of string fields",
+  "number-value.json": "binding field \"schema\" is invalid",
+  "other-id.json": "binding field \"id\" names another loop",
+  "trailing-data.json": "binding is not one JSON object of string fields",
+  "unknown-field.json": "binding has unknown field \"secret\"",
+  "valid-t3.json": null,
+  "valid.json": null
+}

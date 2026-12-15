@@ -1,0 +1,24 @@
+$ cargo test -p openwiz-tests --test cli-agent -- ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process --exact
+running 1 test
+test ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process ... FAILED
+
+failures:
+
+---- ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process stdout ----
+
+thread 'ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process' panicked at tests/cli-agent/ui.rs:164:5:
+an executable written or copied in the multithreaded test process can be inherited by a concurrent fork and fail with ETXTBSY; place it with place::place or place::place_script:
+tests/cli-agent/usage.rs:182: fs::copy(fixture_cli(), build.join("openwiz")).unwrap();
+tests/cli-agent/usage.rs:209: fs::set_permissions(path, fs::Permissions::from_mode(0o777)).unwrap();
+tests/cli-agent/usage.rs:211: fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+tests/cli-agent/usage.rs:748: fs::set_permissions(&hist_dir, fs::Permissions::from_mode(0o700)).unwrap();
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ui::executables_these_tests_run_are_placed_by_a_child_cp_not_in_process
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`
+exit 101

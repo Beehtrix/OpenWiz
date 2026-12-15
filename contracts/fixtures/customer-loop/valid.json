@@ -1,0 +1,588 @@
+{
+  "people": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "people",
+    "verified": [
+      {
+        "id": "person-ada",
+        "name": "Synthetic Ada",
+        "identities": [
+          {
+            "source": "imessage",
+            "handle": "+1 555 0100"
+          }
+        ],
+        "verified": {
+          "by": "owner",
+          "on": "2031-01-02T03:04:05Z",
+          "decision": "item-verify-1"
+        }
+      },
+      {
+        "id": "person-bo",
+        "name": "Synthetic Bo",
+        "identities": [
+          {
+            "source": "email",
+            "handle": "bo@example.com"
+          },
+          {
+            "source": "x",
+            "handle": "synthetic_bo"
+          }
+        ],
+        "verified": {
+          "by": "payment",
+          "on": "2031-01-03T00:00:00Z",
+          "provider": "stripe",
+          "match": "email"
+        }
+      }
+    ],
+    "team": [
+      {
+        "identities": [
+          {
+            "source": "linkedin",
+            "handle": "synthetic-teammate"
+          }
+        ],
+        "on": "2031-01-01T00:00:00Z"
+      }
+    ],
+    "excluded": [
+      {
+        "identities": [
+          {
+            "source": "imessage",
+            "handle": "+1 555 0101"
+          }
+        ],
+        "on": "2031-01-01T00:00:00Z"
+      }
+    ],
+    "declined": [
+      {
+        "identities": [
+          {
+            "source": "x",
+            "handle": "synthetic_stranger"
+          }
+        ],
+        "on": "2031-01-02T00:00:00Z"
+      }
+    ]
+  },
+  "read-positions": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "read-positions",
+    "connector": "imessage",
+    "positions": [
+      {
+        "conversation": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+        "last_message": "message-12"
+      }
+    ]
+  },
+  "customer-file": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "customer-file",
+    "person": "person-ada",
+    "waiting": true,
+    "items": [
+      {
+        "type": "bug",
+        "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+        "from": {
+          "source": "imessage",
+          "conversation": "chat-7",
+          "message_id": "message-12"
+        },
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-bug-1",
+          "state": {
+            "kind": "Ticketed",
+            "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+          }
+        },
+        "links": [
+          {
+            "rel": "issue",
+            "link": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+          }
+        ]
+      },
+      {
+        "type": "security",
+        "asked": "I could see someone else's invoices on my billing page this morning",
+        "from": {
+          "source": "imessage",
+          "conversation": "chat-7",
+          "message_id": "message-13"
+        },
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-sec-1",
+          "state": {
+            "kind": "Reply",
+            "draft": "Thank you for telling me. I am looking into this privately and will tell you when it is fixed.",
+            "approval": "pending",
+            "sent_by_engine": false
+          }
+        },
+        "links": [
+          {
+            "rel": "advisory"
+          }
+        ]
+      }
+    ]
+  },
+  "waiting-on-you": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "waiting-on-you",
+    "entries": [
+      {
+        "about": "draft",
+        "person": "person-ada",
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-draft-1",
+          "state": {
+            "kind": "Reply",
+            "draft": "Thanks for telling me. You can watch it here; it will close when the fix ships: https://github.com/synthetic-owner/synthetic-product/issues/9110",
+            "approval": "pending",
+            "sent_by_engine": false
+          }
+        }
+      },
+      {
+        "about": "verify",
+        "identity": {
+          "source": "x",
+          "handle": "synthetic_cy"
+        },
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-verify-2",
+          "state": {
+            "kind": "Decide",
+            "question": "Verify synthetic_cy on X?",
+            "recommendation": "They asked twice about the export button in a thread about the product."
+          }
+        }
+      },
+      {
+        "about": "privacy-refusal",
+        "person": "person-bo",
+        "item": "item-bug-2",
+        "gate": {
+          "rule": "person-literal",
+          "field": "body",
+          "line": 3
+        },
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-gate-1",
+          "state": {
+            "kind": "Decide",
+            "question": "The privacy check refused an issue draft (rule person-literal, body line 3). Rewrite it?",
+            "recommendation": "Rewrite line 3 of the body without the detail it names."
+          }
+        }
+      },
+      {
+        "about": "first-issue",
+        "person": "person-ada",
+        "item": "item-bug-1",
+        "draft": {
+          "title": "The export button on the settings page does nothing",
+          "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+          "labels": [
+            "from-a-user"
+          ]
+        },
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-first-1",
+          "state": {
+            "kind": "Decide",
+            "question": "File the first public issue with exactly this title and body?",
+            "recommendation": "Yes: it names nobody and copies no sentence from the message."
+          }
+        }
+      }
+    ]
+  },
+  "private-target": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "private-target",
+    "repository": "synthetic-owner/synthetic-customers",
+    "visibility": "private",
+    "owner": {
+      "login": "synthetic-owner",
+      "type": "User"
+    },
+    "owner_matches": true,
+    "default_branch": "main",
+    "write": "commit-to-default-branch"
+  },
+  "bug-item": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "bug-item",
+    "item": "item-bug-1",
+    "person": "person-ada",
+    "project": "synthetic-owner/synthetic-product",
+    "asked": "hey the export button does nothing when I tap it on settings, tried twice",
+    "security": "no",
+    "draft": {
+      "title": "The export button on the settings page does nothing",
+      "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+      "labels": [
+        "from-a-user"
+      ]
+    },
+    "hold": {
+      "first": true,
+      "owner_yes": null
+    },
+    "verified_literals": [
+      {
+        "person": "person-ada",
+        "literals": [
+          "Synthetic Ada",
+          "+1 555 0100"
+        ]
+      },
+      {
+        "person": "person-bo",
+        "literals": [
+          "Synthetic Bo",
+          "bo@example.com",
+          "synthetic_bo"
+        ]
+      }
+    ],
+    "people_file": {
+      "repository": "synthetic-owner/synthetic-customers",
+      "path": "people.json",
+      "blob": "4c3f0dc7527e14362dcab83cb9b19e1f44083866",
+      "verified": 2
+    }
+  },
+  "privacy-gate-passed": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "privacy-gate",
+    "item": "item-bug-1",
+    "literals": {
+      "owner_list": true,
+      "people": 2
+    },
+    "result": {
+      "outcome": "passed"
+    }
+  },
+  "privacy-gate-refused": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "privacy-gate",
+    "item": "item-bug-2",
+    "literals": {
+      "owner_list": true,
+      "people": 2
+    },
+    "result": {
+      "outcome": "refused",
+      "refusal": {
+        "rule": "person-literal",
+        "field": "body",
+        "line": 3
+      }
+    }
+  },
+  "privacy-gate-unavailable": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "privacy-gate",
+    "item": "item-bug-6",
+    "literals": null,
+    "result": {
+      "outcome": "refused",
+      "refusal": {
+        "rule": "literals-unavailable"
+      }
+    }
+  },
+  "security-route": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "security-route",
+    "item": "item-sec-1",
+    "project": "synthetic-owner/synthetic-product",
+    "route": "advisory",
+    "report": {
+      "summary": "One account can see another account's invoices on the billing page",
+      "description": "A signed-in account was shown invoices that belong to a different account on the billing page.\n\nExpected: each account sees only its own invoices."
+    }
+  },
+  "filed-as-app": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-1",
+    "identity": {
+      "as": "app",
+      "login": "openwiz[bot]"
+    },
+    "outcome": "filed",
+    "route": "issue",
+    "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+    "label_created": true
+  },
+  "filed-as-owner": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-3",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "filed",
+    "route": "issue",
+    "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9112",
+    "label_created": false
+  },
+  "filed-advisory": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-sec-1",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "filed",
+    "route": "advisory"
+  },
+  "linked": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-4",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "linked",
+    "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110"
+  },
+  "held": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-1",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "held",
+    "decide": "item-first-1"
+  },
+  "refused": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-2",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "refused",
+    "gate": {
+      "rule": "person-literal",
+      "field": "body",
+      "line": 3
+    }
+  },
+  "uncertain": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "filing-result",
+    "item": "item-bug-5",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "outcome": "uncertain",
+    "route": "issue",
+    "reconcile": "read"
+  },
+  "release-closing": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "release-closing",
+    "version": "9.5.0",
+    "published": true,
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "closed": [
+      {
+        "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+        "fix": "synthetic-owner/synthetic-product#9301",
+        "comment": "Fixed in 9.5.0.",
+        "public": "posted"
+      }
+    ],
+    "drafts": [
+      {
+        "person": "person-ada",
+        "item": "item-bug-1",
+        "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-bug-1-shipped-9.5.0",
+          "state": {
+            "kind": "Reply",
+            "draft": "The fix for the export button shipped in 9.5.0. Update when you can, and thanks again for telling me.",
+            "approval": "pending",
+            "sent_by_engine": false
+          }
+        }
+      }
+    ],
+    "done": [
+      {
+        "person": "person-ada",
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-bug-1",
+          "state": {
+            "kind": "Done",
+            "proof": {
+              "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "pass-request": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "pass-request",
+    "repository": "synthetic-owner/synthetic-customers",
+    "project": "synthetic-owner/synthetic-product",
+    "connectors": [
+      "imessage"
+    ],
+    "sweep": {
+      "days": 14
+    },
+    "stripe": {
+      "store": "macos-keychain",
+      "entry": "openwiz-customer-loop-stripe"
+    }
+  },
+  "pass-report": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "pass-report",
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "target": "written",
+    "read": 3,
+    "proposed": 1,
+    "verified": 1,
+    "filed": 1,
+    "linked": 0,
+    "advisories": 1,
+    "held": 0,
+    "refused": 0,
+    "uncertain": 0,
+    "drafts": 2,
+    "sent": 0
+  },
+  "connector-request": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "connector-request",
+    "connector": "imessage",
+    "verified": [
+      {
+        "source": "imessage",
+        "handle": "+1 555 0100"
+      }
+    ],
+    "positions": [
+      {
+        "conversation": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+        "last_message": "message-12"
+      }
+    ]
+  },
+  "connector-run": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "connector-run",
+    "connector": "imessage",
+    "outcome": "read",
+    "records": 2,
+    "positions": [
+      {
+        "conversation": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4",
+        "last_message": "message-14"
+      }
+    ]
+  },
+  "release-closing-retry": {
+    "schema": "openwiz.customer-loop.v1",
+    "kind": "release-closing",
+    "version": "9.5.0",
+    "published": true,
+    "identity": {
+      "as": "owner",
+      "login": "synthetic-owner"
+    },
+    "closed": [
+      {
+        "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+        "fix": "synthetic-owner/synthetic-product#9301",
+        "comment": "Fixed in 9.5.0.",
+        "public": "found"
+      }
+    ],
+    "drafts": [
+      {
+        "person": "person-ada",
+        "item": "item-bug-1",
+        "issue": "https://github.com/synthetic-owner/synthetic-product/issues/9110",
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-bug-1-shipped-9.5.0",
+          "state": {
+            "kind": "Reply",
+            "draft": "The fix for the export button shipped in 9.5.0. Update when you can, and thanks again for telling me.",
+            "approval": "pending",
+            "sent_by_engine": false
+          }
+        }
+      }
+    ],
+    "done": [
+      {
+        "person": "person-ada",
+        "ledger": {
+          "schema": "openwiz.context-engine.v1",
+          "kind": "ledger-item",
+          "id": "item-bug-1",
+          "state": {
+            "kind": "Done",
+            "proof": {
+              "link": "https://github.com/synthetic-owner/synthetic-product/releases/tag/v9.5.0"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

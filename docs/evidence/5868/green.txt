@@ -1,0 +1,50 @@
+Green run for ticket 5868 (synthetic fixtures only; a fake gh answers the one GraphQL request).
+
+1. python3 -I tools/install/proof/test_proof.py
+Ran 28 tests in 9.973s
+
+OK
+
+2. One example through the entry point: one merged pull request whose approval and builder note
+   are authored by {"__typename": "Bot", "login": "fleet-app"}; the fleet settings name `fleet-app[bot]`.
+   Command: python3 -I -B tools/install/proof/proof.py --repo example-owner/site --state-dir <state>
+
+Before (the tool at the base commit):
+OpenWiz proof v1: example-owner/site
+install: 2026-12-14
+first start: unknown
+first review: unknown
+first merge: unknown
+fleet merges: 0
+read: complete (1 merged pull requests read)
+strength: none
+check it: gh pr list --repo example-owner/site --state merged
+
+OpenWiz proof v1 (redacted)
+fleet merges: 0
+read: complete
+strength: none
+days from install to first merge: unknown
+days from first start to first merge: unknown
+exit 0
+
+After (the tool at this branch):
+OpenWiz proof v1: example-owner/site
+install: 2026-12-14
+first start: 2030-01-03T09:00:00Z (ticket #51)
+first review: 2030-01-03T11:00:00Z (#101)
+first merge: 2030-01-03T12:00:00Z (#101)
+fleet merges: 1
+read: complete (1 merged pull requests read)
+strength: started
+check it: gh pr view 101 --repo example-owner/site
+
+OpenWiz proof v1 (redacted)
+fleet merges: 1
+read: complete
+strength: started
+days from install to first merge: 1116
+days from first start to first merge: 0
+exit 0
+
+Requests the fake gh received in the two runs: 2

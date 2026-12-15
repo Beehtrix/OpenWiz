@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 import json, os, shlex, shutil, subprocess, sys, tempfile
 
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 LOCAL = os.path.abspath(os.path.join(HERE, '..', '..'))
+sys.path.insert(0, LOCAL)
+import test_harnesses as runner
+
 ROOT = os.path.abspath(os.path.join(LOCAL, '..', '..'))
 FAKE = os.path.join(HERE, 'fake')
 LIB = os.path.join(LOCAL, 'fixtures')
@@ -36,6 +40,9 @@ REFUSED = {
     'missing run': ['--quiet', '--verbose', '--model', 'synthetic-1', '-y', '--', PROMPT],
 }
 SIGNED_OUT = "no providers configured - please run 'crush' to set up a provider interactively"
+NOT_INSTALLED = 'install crush on this machine and sign in to it yourself, then start again'
+OPENROUTER_SONNET = 'openrouter/anthropic/claude-sonnet-4.6'
+OPENROUTER_AND_ANTHROPIC_CONFIGURED = {'FAKE_CRUSH_PROVIDERS': 'openrouter,anthropic'}
 
 
 def run(argv, **extra):
@@ -43,6 +50,20 @@ def run(argv, **extra):
     env.pop('FAKE_CLI_SIGNED_OUT', None)
     env.update(extra)
     return subprocess.run([sys.executable, '-I', FAKE, *argv], capture_output=True, text=True, env=env)
+
+
+def d3(code, out):
+    return code == 1 and runner.kit.invalid(out, runner.ERROR) is None
+
+
+def processes_under(folder):
+    out = subprocess.run(['ps', '-A', '-o', 'pid=', '-o', 'args='], capture_output=True, text=True).stdout
+    return [line for line in out.splitlines() if folder in line and 'ps -A' not in line]
+
+
+def machine(program='crush'):
+    return runner.ThrowawayMachine(os.path.dirname(HERE), 'crush', program, FAKE if program else None, 'yolo',
+                                   ['CRUSH_CLIENT_SERVER'])
 
 
 failed = 0
@@ -138,6 +159,73 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         subprocess.run([staged_driver, 'stop'], input=json.dumps({'run': out['run']}), env=staged_env,
                        capture_output=True, text=True, timeout=60)
+
+def check(what, ok):
+    global failed
+    if not ok:
+        failed += 1
+        print('fail %s' % what)
+
+
+# SAFETY: this PATH holds no crush at all, neither the fake nor a stub, so nothing named crush can run.
+with machine(None) as env, tempfile.TemporaryDirectory() as bare:
+    os.symlink(sys.executable, os.path.join(bare, 'python3'))
+    before = env.runs()
+    code, out = env.start(PATH=bare)
+    check('not installed is a D3 error whose next says to install and sign in, and starts nothing',
+          d3(code, out) and out.get('next') == NOT_INSTALLED and 'not installed' in out.get('error', '')
+          and env.runs() == before and env.records() == [])
+
+with machine() as env:
+    code, out = env.start(FAKE_CLI_SIGNED_OUT='1')
+    log = out.get('next', '').partition('; ')[2].partition(' has the turn')[0]
+    try:
+        with open(log) as f:
+            said = f.read()
+    except OSError:
+        said = ''
+    check('not signed in is a D3 error whose next says to sign in with crush login',
+          d3(code, out) and 'the harness is not signed in' in out.get('error', '')
+          and out['next'].startswith('sign in yourself with `crush login` on this machine, then start again')
+          and SIGNED_OUT in said and env.records() == [] and processes_under(env.folder) == [])
+
+with machine() as env:
+    code, out = env.start(CRUSH_CLIENT_SERVER='1')
+    started = code == 0 and 'run' in out
+    first = runner.until(lambda: len(env.records()) == 1) and env.records()[0]
+    alive = runner.until(lambda: processes_under(env.folder) != [])
+    woke = env.driver('wake', out) if started else (1, {})
+    second = runner.until(lambda: len(env.records()) == 2) and env.records()[1]
+    code_stop, stopped = env.driver('stop', out) if started else (1, {})
+    gone = runner.until(lambda: processes_under(env.folder) == [])
+    check('a turn gets CRUSH_CLIENT_SERVER=0 over the user\'s own setting',
+          started and bool(first) and first['env'] == {'CRUSH_CLIENT_SERVER': '0'})
+    check('the wake gets the session id crush logged at start',
+          started and bool(first) and woke[0] == 0 and bool(second) and second['turn'] == 'woken'
+          and second['session'] == first['session'] and second['argv'][3:5] == ['--session', first['session']])
+    check('stop leaves no process of the run', started and alive and code_stop == 0
+          and stopped == {'run': out['run'], 'stopped': True} and gone)
+
+with machine() as env:
+    start = {'repository': 'example/site', 'ticket': 7, 'skill': 'build-ticket', 'harness': 'crush',
+             'model': OPENROUTER_SONNET}
+    code, out = env.driver('start', start, **OPENROUTER_AND_ANTHROPIC_CONFIGURED)
+    started = code == 0 and 'run' in out
+    first = runner.until(lambda: len(env.records()) == 1) and env.records()[0]
+    woke = env.driver('wake', out, **OPENROUTER_AND_ANTHROPIC_CONFIGURED) if started else (1, {})
+    second = runner.until(lambda: len(env.records()) == 2) and env.records()[1]
+    if started:
+        env.driver('stop', out)
+    check('with OpenRouter and Anthropic configured, %s reaches crush --model unchanged and runs, on start and wake'
+          % OPENROUTER_SONNET,
+          started and bool(first) and woke[0] == 0 and bool(second)
+          and first['argv'][3:5] == ['--model', OPENROUTER_SONNET]
+          and second['argv'][5:7] == ['--model', OPENROUTER_SONNET])
+with tempfile.TemporaryDirectory() as tmp:
+    short = run([*START[:3], '--model', 'anthropic/claude-sonnet-4.6', *START[5:]], FAKE_CLI_RECORD_ONLY='1',
+                FAKE_CLI_RECORD=os.path.join(tmp, 'short'), **OPENROUTER_AND_ANTHROPIC_CONFIGURED)
+check('with both configured, anthropic/claude-sonnet-4.6 finds no model, as in crush',
+      short.returncode == 1 and 'large model "claude-sonnet-4.6" not found' in short.stderr)
 
 print('test_row.py: %d refusals checked, %d failed' % (len(REFUSED), failed))
 sys.exit(1 if failed else 0)

@@ -96,8 +96,13 @@ fn dispatch_args(args: &[OsString], stdout: &mut dyn Write, stderr: &mut dyn Wri
             stdout,
             stderr,
         ),
+        Some("context") => match utf8(&args[1..], "nothing was read", stderr) {
+            Some(args) => openwiz_cli::context::run(&args, stdout, stderr),
+            None => EXIT_USAGE,
+        },
         Some("fleets") => openwiz_cli::fleets::run(&args[1..], stdout, stderr),
         Some("fleet") => openwiz_cli::fleet::run(&args[1..], stdout, stderr),
+        Some("receipt") => openwiz_cli::receipt::run(&args[1..], stdout, stderr),
         Some("loop") if openwiz_cli::loop_files::handles(args.get(1).and_then(|a| a.to_str())) => {
             openwiz_cli::loop_files::run(&args[1..], stdout, stderr)
         }

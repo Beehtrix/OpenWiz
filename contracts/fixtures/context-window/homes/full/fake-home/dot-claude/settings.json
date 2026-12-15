@@ -1,0 +1,8 @@
+{
+  "skillOverrides": {
+    "old-notes": "off"
+  },
+  "enabledPlugins": {
+    "diagrams@synthetic-market": true
+  }
+}

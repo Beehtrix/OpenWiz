@@ -8,9 +8,10 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check import (ALIAS, MODES, Refused, alias, changelog_entry, command, git_env, public_path, require,
+from check import (ALIAS, MODES, Refused, alias, blobs, changelog_entry, command, git_env, public_path, require,
                    sha, shape, unique)
 
+import ladder
 from repository import repository, remote_url
 
 DESCRIPTION = """Publish an exact checked export, only on the maintainer's `publish VERSION`.
@@ -38,17 +39,13 @@ CHECKS = ["plan", "open-development-privacy", "stage", "privacy", "historical-te
           "regression-proofs", "fresh-clone"]
 
 
-def git(repo, *args):
+def git(repo, *args, data=None):
     env = git_env()
     env.update(GH_HOST="github.com", GH_PROMPT_DISABLED="1")
     return command(["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
                     "-c", "core.fsmonitor=false", "-c", "credential.helper=",
                     "-c", "credential.https://github.com.helper=!gh auth git-credential",
-                    "-C", repo, *args], repo, env, timeout=120)
-
-
-def blob(repo, head, path):
-    return git(repo, "show", head+":"+path)
+                    "-C", repo, *args], repo, env, timeout=120, data=data)
 
 
 def tree(repo, head):
@@ -123,10 +120,11 @@ def verify_files(repo, head, data):
             "tree differs from report")
     entries = tree(repo, head)
     require(set(entries) == {f["path"] for f in data["files"]}, "file list differs from report")
+    raw = blobs(repo, head, [item["path"] for item in data["files"]], git_cmd=git)
     contents = {}
     for item in data["files"]:
         path = item["path"]
-        value = blob(repo, head, path)
+        value = raw[path]
         require(sha(value) == item["sha256"], "file hash differs from report")
         require(entries[path][0] == item["mode"], "file mode differs from report")
         if item["mode"] == "120000":
@@ -193,8 +191,14 @@ def publish(args):
             "backfill needs a historical report, and a historical report needs --backfill")
     repo = args.repo.resolve(strict=True)
     github = repository(repo)
-    remote = remote_url(github)
     head = data["export_head"]
+    if ladder.is_patch(args.version):
+        from candidate import canonical
+
+        require(args.grant is not None, "patch grant required")
+        require(github.lower() == "openwizdev/openwiz", "patch grant is for OpenWiz")
+        ladder.verify_grant(args.grant, version=args.version, head=head, run=canonical(data))
+    remote = remote_url(github)
     require(git(repo, "rev-parse", "HEAD").decode().strip() == head, "export head differs from report")
     require(not git(repo, "status", "--porcelain", "--untracked-files=all"), "export must be clean")
     contents = verify_files(repo, head, data)
@@ -261,6 +265,7 @@ def main():
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--approval")
+    parser.add_argument("--grant", type=Path, help="owner record binding this exact 0.1.x patch run")
     parser.add_argument("--backfill", action="store_true",
                         help="tag and release the exact checked historical public commit; never push main")
     args = parser.parse_args()

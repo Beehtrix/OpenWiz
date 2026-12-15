@@ -1,0 +1,28 @@
+$ cargo test -p openwiz-tests --test cli-agent loop_fire   (red, review R1 and R2 at 9193cef: each variant fails at the test's own assertion)
+running 10 tests
+test loop_fire::a_failed_starter_records_no_ok_line ... ok
+test loop_fire::a_harness_starter_gets_the_prompt_on_stdin_and_only_granted_names ... ok
+test loop_fire::a_missing_or_changed_binding_refuses_and_a_retry_keeps_the_log ... ok
+test loop_fire::a_quiet_check_starts_no_agent_and_appends_a_quiet_line ... ok
+test loop_fire::a_repeated_harness_row_is_refused_before_the_check_runs ... ok
+test loop_fire::a_loop_file_outside_the_project_is_refused_before_its_check_runs ... FAILED
+test loop_fire::no_check_starts_one_agent ... ok
+test loop_fire::a_starter_that_cannot_be_spawned_reports_no_agent ... FAILED
+test loop_fire::output_starts_one_t3_agent_with_the_output_as_data ... ok
+test loop_fire::refusals_and_failures_start_nothing_and_record_no_success ... ok
+failures:
+---- loop_fire::a_loop_file_outside_the_project_is_refused_before_its_check_runs stdout ----
+thread 'loop_fire::a_loop_file_outside_the_project_is_refused_before_its_check_runs' (14934) panicked at tests/cli-agent/loop_fire.rs:362:5:
+assertion `left == right` failed: (case, exit, field, check or agent ran)
+  left: [("absolute", 0, None, true), ("dotdot", 0, None, true), ("linked dir", 0, None, true), ("linked file", 0, None, true)]
+ right: [("absolute", 5, Some("binding.loop_file"), false), ("dotdot", 5, Some("binding.loop_file"), false), ("linked dir", 5, Some("binding.loop_file"), false), ("linked file", 5, Some("binding.loop_file"), false)]
+---- loop_fire::a_starter_that_cannot_be_spawned_reports_no_agent stdout ----
+thread 'loop_fire::a_starter_that_cannot_be_spawned_reports_no_agent' (14984) panicked at tests/cli-agent/loop_fire.rs:392:5:
+assertion `left == right` failed: (starter, exit, refusal, agents_started, ok log)
+  left: [("t3", 5, Some("fire-starter-failed"), Some(1), ""), ("harness:syn", 5, Some("fire-starter-failed"), Some(1), "")]
+ right: [("t3", 5, Some("fire-starter-failed"), Some(0), ""), ("harness:syn", 5, Some("fire-starter-failed"), Some(0), "")]
+failures:
+    loop_fire::a_loop_file_outside_the_project_is_refused_before_its_check_runs
+    loop_fire::a_starter_that_cannot_be_spawned_reports_no_agent
+test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 184 filtered out; finished in 1.20s
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

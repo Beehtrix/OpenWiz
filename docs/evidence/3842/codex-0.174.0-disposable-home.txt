@@ -1,0 +1,9 @@
+codex: codex-cli 0.174.0
+{"schema": "openwiz.usage.v1", "lanes": [{"lane": "local:codex:main", "label": "main", "driver": "local", "source": "codex app-server", "status": "unavailable", "windows": [], "checked_at": "<t>", "reason": "probe-failed", "message": "probe failed"}]}
+exit=0
+api-key home unchanged: yes
+{"schema": "openwiz.usage.v1", "lanes": [{"lane": "local:codex:main", "label": "main", "driver": "local", "source": "codex app-server", "status": "signed-out", "windows": [], "checked_at": "<t>"}]}
+exit=0
+signed-out home unchanged: yes
+files in home after: 0
+leftover probe dirs: 0

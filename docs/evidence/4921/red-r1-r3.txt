@@ -1,0 +1,89 @@
+=== R1 (tests/loops/l6_cli.rs) ===
+   Compiling openwiz-tests v0.0.1-dev (/code/OpenWiz/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.60s
+     Running loops/main.rs (target/debug/deps/loops-b4e1f897bdaffb0b)
+
+running 1 test
+test l6_cli::ul1_fleet_wake_loop_file_is_valid_and_editable ... FAILED
+
+failures:
+
+---- l6_cli::ul1_fleet_wake_loop_file_is_valid_and_editable stdout ----
+
+thread 'l6_cli::ul1_fleet_wake_loop_file_is_valid_and_editable' (447123) panicked at tests/loops/l6_cli.rs:133:5:
+---
+id: "fleet-wake"
+name: "Fleet wake-up"
+trigger: {"cron": "*/15 * * * *", "timezone": "UTC"}
+thread: "new"
+secrets: []
+priority: 2
+---
+Check this project's active fleet and advance any ready work, reviews, or merges
+according to its fleet settings. Edit this file to change the cadence, prompt,
+or target host, or turn it off with `openwiz loop off fleet-wake`.
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    l6_cli::ul1_fleet_wake_loop_file_is_valid_and_editable
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p openwiz-tests --test loops`
+EXIT=101
+
+=== R1 (tools/install/test_install.py) ===
+F
+======================================================================
+FAIL: test_project_loops_install_creates_fleet_wake_and_keeps_edited_files_on_reinstall (__main__.LinuxArm.test_project_loops_install_creates_fleet_wake_and_keeps_edited_files_on_reinstall)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/code/OpenWiz/tools/install/test_install.py", line 540, in test_project_loops_install_creates_fleet_wake_and_keeps_edited_files_on_reinstall
+    self.assertNotIn(b'openwiz loop off', installer.DEFAULT_FLEET_WAKE)
+AssertionError: b'openwiz loop off' unexpectedly found in b'---\nid: "fleet-wake"\nname: "Fleet wake-up"\ntrigger: {"cron": "*/15 * * * *", "timezone": "UTC"}\nthread: "new"\nsecrets: []\npriority: 2\n---\nCheck this project\'s active fleet and advance any ready work, reviews, or merges\naccording to its fleet settings. Edit this file to change the cadence, prompt,\nor target host, or turn it off with `openwiz loop off fleet-wake`.\n'
+
+----------------------------------------------------------------------
+Ran 1 test in 0.008s
+
+FAILED (failures=1)
+EXIT=1
+
+=== R2 & R3 (tests/cli-agent/loop_new.rs) ===
+   Compiling openwiz-tests v0.0.1-dev (/code/OpenWiz/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.67s
+     Running cli-agent/main.rs (target/debug/deps/cli_agent-b0379f9b418d57dc)
+
+running 5 tests
+test loop_new::loop_new_github_actions_writes_inside_repo_dir_from_other_cwd ... FAILED
+test loop_new::loop_new_apply_failure_surfaces_error_rolls_back_file_and_allows_retry ... FAILED
+test loop_new::loop_new_failure_paths_preserve_files_and_allow_safe_retry ... ok
+test loop_new::loop_new_plans_without_writing_and_applies_only_with_yes ... ok
+test loop_new::fleet_wake_loop_file_validates_and_edited_cadence_updates_fake_host_schedule ... ok
+
+failures:
+
+---- loop_new::loop_new_github_actions_writes_inside_repo_dir_from_other_cwd stdout ----
+
+thread 'loop_new::loop_new_github_actions_writes_inside_repo_dir_from_other_cwd' (447396) panicked at tests/cli-agent/loop_new.rs:432:5:
+assertion `left == right` failed: stdout=morning-summary.md: written (id morning-summary)
+ stderr=
+  left: Some(1)
+ right: Some(0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- loop_new::loop_new_apply_failure_surfaces_error_rolls_back_file_and_allows_retry stdout ----
+
+thread 'loop_new::loop_new_apply_failure_surfaces_error_rolls_back_file_and_allows_retry' (447394) panicked at tests/cli-agent/loop_new.rs:587:5:
+expected apply error on stderr, got: ""
+
+
+failures:
+    loop_new::loop_new_apply_failure_surfaces_error_rolls_back_file_and_allows_retry
+    loop_new::loop_new_github_actions_writes_inside_repo_dir_from_other_cwd
+
+test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 179 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`
+EXIT=101

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -187,6 +190,110 @@ class PlantedBreaks(unittest.TestCase):
                      "{'type': 'input', 'id': 'os-version', 'required': False}, "
                      "{'type': 'input', 'id': 'setup', 'required': False}, "
                      "{'type': 'checkboxes', 'id': 'public-words', 'required': True}]")
+
+    def test_a_failed_customer_fixture_read_can_be_retried_without_changing_data(self):
+        original_read = Path.read_text
+
+        def verify(root):
+            fixtures = root / check.FIXTURES
+            fixture = fixtures / 'triage-from-a-user-to-a-fleet.json'
+            before = {path: path.read_bytes() for path in fixtures.glob('*.json')}
+
+            def unavailable(path, *args, **kwargs):
+                if path == fixture:
+                    raise PermissionError('synthetic fixture read failed')
+                return original_read(path, *args, **kwargs)
+
+            failure = StringIO()
+            with patch.object(Path, 'read_text', unavailable), redirect_stdout(failure):
+                self.assertEqual(check.main(['check.py', str(root)]), 2)
+            self.assertIn('synthetic fixture read failed', failure.getvalue())
+            self.assertNotIn('check: ok', failure.getvalue())
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+            self.assertEqual(check.check(root), [])
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+
+        self.assertEqual(planted(verify), [])
+
+    def test_a_from_a_user_issue_is_a_report_only_from_a_record_author(self):
+        self.refused(case('from-a-user-report', lambda d: d['input']['issue'].update(author='synthetic-user')),
+                     'from-a-user-report.json: is_report is False, the case expects True', 'fixtures: no from a user case')
+        self.refused(case('from-a-user-forged', lambda d: d['input']['record_authors'].append('synthetic-user')),
+                     'from-a-user-forged.json: is_report is True, the case expects False',
+                     'fixtures: no from a user forged case')
+
+    def test_the_from_a_user_label_must_match_exactly(self):
+        self.refused(case('from-a-user-report', lambda d: d['input']['issue'].update(labels=['From-a-user'])),
+                     'from-a-user-report.json: is_report is False, the case expects True', 'fixtures: no from a user case')
+
+    def test_a_from_a_user_report_keeps_its_label_and_never_takes_feedback(self):
+        self.refused(case('triage-from-a-user-to-a-fleet', lambda d: d['expect'].update(report_labels=['feedback'])),
+                     "triage-from-a-user-to-a-fleet.json: the report must be labelled exactly ['from-a-user']")
+        self.refused(case('triage-from-a-user-held', lambda d: d['expect'].update(report_labels=['from-a-user'])),
+                     "triage-from-a-user-held.json: the report must be labelled exactly ['from-a-user', 'needs-triage']")
+
+    def test_a_from_a_user_brief_names_the_report_on_the_non_closing_line_only(self):
+        def drop(d):
+            d['expect']['brief']['body'] = d['expect']['brief']['body'].replace(
+                'Open until release: openwizdev/OpenWiz#9110\n\n', '')
+        self.refused(case('triage-from-a-user-to-a-fleet', drop),
+                     'triage-from-a-user-to-a-fleet.json: the brief must carry the non-closing report line once')
+
+        def close(d):
+            d['expect']['brief']['body'] = 'Closes openwizdev/OpenWiz#9110\n' + d['expect']['brief']['body']
+        self.refused(case('triage-from-a-user-to-a-fleet', close),
+                     'triage-from-a-user-to-a-fleet.json: the brief must never close a from-a-user report')
+
+    def test_the_non_closing_line_is_only_for_from_a_user_reports(self):
+        def add(d):
+            d['expect']['brief']['body'] = d['expect']['brief']['body'].replace(
+                '\n\nReport: #9101', '\n\nOpen until release: openwizdev/OpenWiz#9101\n\nReport: #9101')
+        self.refused(case('triage-to-a-fleet', add),
+                     'triage-to-a-fleet.json: only a from-a-user brief carries the non-closing report line')
+
+    def test_the_release_closes_a_fixed_from_a_user_report_once(self):
+        fixed = "[[9110, 'Fixed in 9.5.0.']]"
+        nothing = (f'released.json: comments must be [], the case expects {fixed}',
+                   'released.json: closes must be [], the case expects [9110]',
+                   'released.json: follow_up must be [], the case expects [9110]', 'fixtures: no released case')
+        self.refused(case('released', lambda d: d['input']['release'].update(published=False)), *nothing)
+
+        def commented(d):
+            d['input']['issues']['9110']['comments'].append({'author': 'synthetic-maintainer', 'body': 'Fixed in 9.5.0.'})
+        self.refused(case('released', commented), f'released.json: comments must be [], the case expects {fixed}',
+                     'fixtures: no released case')
+        self.refused(case('released', lambda d: d['input']['issues']['9111'].update(milestone='9.6.0')), *nothing)
+
+    def test_a_fix_that_missed_the_release_cut_closes_nothing(self):
+        fixed = "[[9110, 'Fixed in 9.5.0.']]"
+        self.refused(case('released', lambda d: d['input']['release'].update(contains=[])),
+                     f'released.json: comments must be [], the case expects {fixed}',
+                     'released.json: closes must be [], the case expects [9110]',
+                     'released.json: follow_up must be [], the case expects [9110]', 'fixtures: no released case')
+        self.refused(case('released-after-cut', lambda d: d['input']['release'].update(contains=['openwizdev/OpenWiz#9301'])),
+                     f'released-after-cut.json: comments must be {fixed}, the case expects []',
+                     'released-after-cut.json: closes must be [9110], the case expects []',
+                     'released-after-cut.json: follow_up must be [9110], the case expects []',
+                     'fixtures: no missed the cut case')
+
+    def test_the_private_follow_up_does_not_wait_on_the_open_issue(self):
+        self.refused(case('released-closed-earlier', lambda d: d['expect'].update(follow_up=[])),
+                     'released-closed-earlier.json: follow_up must be [9110], the case expects []')
+        self.refused(case('released-closed-earlier', lambda d: d['input']['issues']['9110']['comments'].clear()),
+                     "released-closed-earlier.json: comments must be [[9110, 'Fixed in 9.5.0.']], the case expects []",
+                     'fixtures: no follow up after close case')
+
+    def test_a_merge_never_closes_a_from_a_user_report(self):
+        self.refused(case('released', lambda d: d['input']['pull_requests'][0]['closes'].append(
+            'Closes openwizdev/OpenWiz#9110')),
+            'released.json: a pull request closes from-a-user report #9110 before its release')
+
+    def test_a_not_yet_published_version_posts_nothing(self):
+        self.refused(case('released-unpublished', lambda d: d['input']['release'].update(published=True)),
+                     "released-unpublished.json: comments must be [[9110, 'Fixed in 9.5.0.']], the case expects []",
+                     'released-unpublished.json: closes must be [9110], the case expects []',
+                     'released-unpublished.json: follow_up must be [9110], the case expects []',
+                     'fixtures: no release posts nothing case')
 
     def _replace_facts_line(self, new_line):
         def edit(d):

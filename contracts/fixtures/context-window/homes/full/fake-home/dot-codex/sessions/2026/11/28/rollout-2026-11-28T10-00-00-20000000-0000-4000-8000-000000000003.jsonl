@@ -1,0 +1,5 @@
+{"timestamp":"@DAYS_AGO_2@","type":"session_meta","payload":{"id":"20000000-0000-4000-8000-000000000003","timestamp":"@DAYS_AGO_2@","cwd":"@HOME@/work/synthetic-app","originator":"synthetic","cli_version":"0.0.0"}}
+{"timestamp":"@DAYS_AGO_2@","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"PLANTED-MARKER-CW1-7f3a in the user's message"}]}}
+{"timestamp":"@DAYS_AGO_2@","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"PLANTED-MARKER-CW1-7f3a in the agent's message"}]}}
+{"timestamp":"@DAYS_AGO_2@","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\": [\"sed\", \"-n\", \"1,200p\", \"PLANTED-MARKER-CW1-7f3a-in-a-tool-argument.txt\"]}","call_id":"call_synthetic_04"}}
+{"timestamp":"@DAYS_AGO_2@","type":"response_item","payload":{"type":"function_call_output","call_id":"call_synthetic_04","output":"PLANTED-MARKER-CW1-7f3a in a tool output"}}

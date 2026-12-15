@@ -24,7 +24,7 @@ Every row uses `registry+https://github.com/rust-lang/crates.io-index`.
 | `serde` | `1.0.229` | MIT OR Apache-2.0 | direct | `openwiz-core`, `openwiz-adapter-cloudroom`, `openwiz-cli`, `openwiz-tests`, `serde_json` | `4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba` |
 | `serde_core` | `1.0.229` | MIT OR Apache-2.0 | transitive | `serde`, `serde_json` | `67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48` |
 | `serde_derive` | `1.0.229` | MIT OR Apache-2.0 | transitive | `serde`, `serde_core` | `e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348` |
-| `serde_json` | `1.0.154` | MIT OR Apache-2.0 | direct | `openwiz-adapter-cloudroom`, `openwiz-cli`, `openwiz-tests` | `e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6` |
+| `serde_json` | `1.0.154` | MIT OR Apache-2.0 | direct | `openwiz-core`, `openwiz-adapter-cloudroom`, `openwiz-adapter-github`, `openwiz-cli`, `openwiz-tests` | `e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6` |
 | `syn` | `3.0.9` | MIT OR Apache-2.0 | transitive | `serde_derive` | `d78c8dee4c7bf0e14673097256fed6142ce9d3b85a408189d07482442145823b` |
 | `unicode-ident` | `1.0.27` | (MIT OR Apache-2.0) AND Unicode-3.0 | transitive | `proc-macro2`, `syn` | `a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563` |
 | `windows-link` | `0.2.1` | MIT OR Apache-2.0 | transitive | `windows-sys` | `f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5` |

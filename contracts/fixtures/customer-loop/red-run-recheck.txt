@@ -1,0 +1,86 @@
+Red run (#4894 re-check R2, R3), before the schema and contract changes.
+Command: python3 -I contracts/fixtures/customer-loop/test_fixtures.py
+
+test_a_release_retry_finishes_the_private_follow_up_once (__main__.Fixtures.test_a_release_retry_finishes_the_private_follow_up_once) ... ok
+test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) ... 
+  test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) (fixture='people-file-missing') ... FAIL
+  test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) (fixture='shipped-draft-item') ... FAIL
+test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) ... 
+  test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='bug-item') ... FAIL
+  test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='release-closing') ... FAIL
+  test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='release-closing-retry') ... FAIL
+test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) ... FAIL
+test_no_fixture_or_example_holds_a_real_identifier (__main__.Fixtures.test_no_fixture_or_example_holds_a_real_identifier) ... ok
+test_reused_shapes_validate_against_the_context_engines_own_schema (__main__.Fixtures.test_reused_shapes_validate_against_the_context_engines_own_schema) ... ok
+test_the_filer_can_check_the_hand_off_covers_every_verified_person (__main__.Fixtures.test_the_filer_can_check_the_hand_off_covers_every_verified_person) ... FAIL
+
+======================================================================
+FAIL: test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) (fixture='people-file-missing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 144, in test_each_broken_record_is_refused_for_its_documented_rule
+    self.assertFalse(self.valid(record))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) (fixture='shipped-draft-item')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 144, in test_each_broken_record_is_refused_for_its_documented_rule
+    self.assertFalse(self.valid(record))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='bug-item')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 102, in test_every_valid_record_and_contract_example_is_accepted
+    self.assertTrue(self.valid(record))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='release-closing')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 102, in test_every_valid_record_and_contract_example_is_accepted
+    self.assertTrue(self.valid(record))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) (fixture='release-closing-retry')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 102, in test_every_valid_record_and_contract_example_is_accepted
+    self.assertTrue(self.valid(record))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 105, in test_every_valid_record_and_contract_example_is_accepted
+    self.assertCountEqual(examples, list(self.good.values()) + list(self.reused.values()))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Element counts were not equal:
+
+Diff is 6069 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_filer_can_check_the_hand_off_covers_every_verified_person (__main__.Fixtures.test_the_filer_can_check_the_hand_off_covers_every_verified_person)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 155, in test_the_filer_can_check_the_hand_off_covers_every_verified_person
+    self.assertTrue(self.valid(partial))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.047s
+
+FAILED (failures=7)
+exit 1

@@ -144,6 +144,128 @@ class Check(unittest.TestCase):
     def test_an_unreadable_pull_request_is_an_error_not_a_pass(self):
         self.verdict('unreadable')
 
+    def test_standalone_approval_owned_paths_widening_admits_scoped_paths_only(self):
+        s = json.loads((FIXTURES / 'grants.json').read_text())
+        s['pr']['files'][0]['nodes'] = [{'path': p} for p in (
+            'tools/widget/check.py',
+            'contracts/settings.v1.schema.json',
+            'crates/cli/src/models.rs',
+            'scripts/same.py',
+            'scripts/backticked.py',
+            'notes/bot-grant.md',
+            'outside/excluded.rs',
+            'outside/paren.rs',
+            'scripts/other_plain.py',
+            'scripts/other_tick.py',
+            'scripts/mixed.py',
+            'outside/stranger.rs',
+            'outside/unheaded.rs',
+            'outside/quoted.rs',
+        )]
+        s['pr']['comments']['nodes'] = []
+        s['issues']['7']['comments']['nodes'] = [
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** #7 may widen '
+                    '`contracts/settings.v1.schema.json`; `outside/excluded.rs` is not edited.\n\n'
+                    'Owned paths: as in the ticket body, plus `contracts/settings.v1.schema.json` '
+                    '(shared: top level and `$defs/earlier`, not `outside/paren.rs`), '
+                    'with `crates/cli/src/models.rs` widened to the `--context` option\n'
+                    'Relies on: as in the ticket body'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** same-repo unbackticked.\n\n'
+                    'Owned paths: as in the ticket body, plus `scripts/same.py` in example/project '
+                    '(shared: only the three `DOC_HASHES` entries)'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** same-repo backticked.\n\n'
+                    'Owned paths: as in the ticket body, plus `scripts/backticked.py` in `example/project`'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** other-repo unbackticked.\n\n'
+                    'Owned paths: as in the ticket body, plus `scripts/other_plain.py` in example/other (shared)'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** other-repo backticked.\n\n'
+                    'Owned paths: as in the ticket body, plus `scripts/other_tick.py` in `example/other`'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** mixed repos fail closed.\n\n'
+                    'Owned paths: as in the ticket body, plus `scripts/mixed.py` in example/project '
+                    'and `scripts/other.py` in example/other'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'stranger-two'},
+                'body': (
+                    '**Approved on its own by Owner, 2026-11-30:** untrusted author.\n\n'
+                    'Owned paths: as in the ticket body, plus `outside/stranger.rs`'
+                ),
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': 'Discussion note without approval header.\n\nOwned paths: plus `outside/unheaded.rs`',
+            },
+            {
+                'author': {'__typename': 'User', 'login': 'owner-one'},
+                'body': (
+                    'Quoting a prior note:\n'
+                    '**Approved on its own by Owner, 2026-11-30:** quoted.\n'
+                    'Owned paths: plus `outside/quoted.rs`'
+                ),
+            },
+            {
+                'author': {'__typename': 'Bot', 'login': 'fleet-app'},
+                'body': '**F4 supporting edit granted:** `notes/bot-grant.md`.',
+            },
+        ]
+        s['exit'] = 1
+        s['out'] = [
+            'owned: tools/widget/check.py',
+            'granted: contracts/settings.v1.schema.json',
+            'granted: crates/cli/src/models.rs',
+            'granted: scripts/same.py',
+            'granted: scripts/backticked.py',
+            'granted: notes/bot-grant.md',
+            'OUT: outside/excluded.rs (ticket #7)',
+            'OUT: outside/paren.rs (ticket #7)',
+            'OUT: scripts/other_plain.py (ticket #7)',
+            'OUT: scripts/other_tick.py (ticket #7)',
+            'OUT: scripts/mixed.py (ticket #7)',
+            'OUT: outside/stranger.rs (ticket #7)',
+            'OUT: outside/unheaded.rs (ticket #7)',
+            'OUT: outside/quoted.rs (ticket #7)',
+            'owned-paths: 8 file(s) outside',
+        ]
+        s['absent'] = [
+            'granted: outside/excluded.rs',
+            'granted: outside/paren.rs',
+            'granted: scripts/other_plain.py',
+            'granted: scripts/other_tick.py',
+            'granted: scripts/mixed.py',
+            'granted: outside/stranger.rs',
+            'granted: outside/unheaded.rs',
+            'granted: outside/quoted.rs',
+        ]
+        self.verdict('standalone-approval', s)
+
 
 if __name__ == '__main__':
     unittest.main()

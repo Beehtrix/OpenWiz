@@ -15,4 +15,155 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     say "privacy check refused $remote_ref: push stopped"
     exit 1
   fi
+  if ! python3 -I - "$privacy_url" "$top" "$commit" "$remote_sha" <<'PY'
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+FAMILY_TRAILER = re.compile(r'^(?:Built-by|Fixed-by):[ \t]+(\S.*)$', re.I)
+MODEL_FAMILY = re.compile(
+    r'\b(?:claude|anthropic|opus|sonnet|fable|haiku|codex|openai|gpt|sol'
+    r'|gemini|google|neon|antigravity|grok|xai|deepseek|qwen|kimi|glm|llama|mistral)\b',
+    re.I,
+)
+
+
+def canonical_destination(url):
+    if not url:
+        return None
+    if '://' in url:
+        parsed = urlsplit(url)
+        host, path = parsed.hostname, parsed.path
+    else:
+        match = re.fullmatch(r'(?:[^/@:]+@)?([^/:]+):(.+)', url)
+        host, path = match.groups() if match else (None, '')
+    if host and host.lower() == 'github.com':
+        return ('github.com', path.strip('/').removesuffix('.git').lower())
+    return ('raw', url.rstrip('/'))
+
+
+def is_private_closedwiz(url):
+    return canonical_destination(url) == ('github.com', 'jparker2006/closedwiz')
+
+
+def destination_remotes(repo, url):
+    target = canonical_destination(url)
+    if not target:
+        return []
+    listed = subprocess.run(
+        ['git', '-C', repo, 'remote'],
+        capture_output=True, text=True, timeout=30,
+    )
+    if listed.returncode != 0:
+        return None
+    matched = []
+    for name in listed.stdout.splitlines():
+        name = name.strip()
+        if not name:
+            continue
+        urls = subprocess.run(
+            ['git', '-C', repo, 'remote', 'get-url', '--push', '--all', name],
+            capture_output=True, text=True, timeout=30,
+        )
+        if urls.returncode != 0:
+            continue
+        if any(canonical_destination(u.strip()) == target for u in urls.stdout.splitlines() if u.strip()):
+            matched.append(name)
+    return matched
+
+
+def is_openwiz_bot(name, email):
+    n = name.strip().lower()
+    e = email.strip().lower()
+    return (
+        n == 'openwiz[bot]'
+        or e == '356443998+openwiz[bot]@users.noreply.github.com'
+        or e == 'openwiz[bot]@users.noreply.github.com'
+        or e.endswith('+openwiz[bot]@users.noreply.github.com')
+    )
+
+
+def family_trailer_violation(message):
+    paragraphs = [p for p in re.split(r'\r?\n[ \t]*\r?\n', message.strip()) if p.strip()]
+    lines = paragraphs[-1].splitlines() if len(paragraphs) >= 2 else []
+    values = [m[1].strip() for line in lines for m in [FAMILY_TRAILER.fullmatch(line.strip())] if m]
+    if not values:
+        return 'is missing a Built-by: or Fixed-by: model-family trailer'
+    if not any(MODEL_FAMILY.search(v) for v in values):
+        return 'Built-by:/Fixed-by: trailer names no recognized model family'
+    return None
+
+
+url, repo, head, base = sys.argv[1:5]
+if is_private_closedwiz(url):
+    sys.exit(0)
+
+range_args = [head]
+if base.strip('0'):
+    has_base = subprocess.run(
+        ['git', '-C', repo, 'cat-file', '-e', f'{base}^{{commit}}'],
+        capture_output=True,
+    )
+    if has_base.returncode == 0:
+        range_args.append(f'^{base}')
+
+try:
+    remotes = destination_remotes(repo, url)
+except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
+    sys.stderr.write(f'pre-push: could not inspect destination remotes ({exc}): push stopped\n')
+    sys.exit(1)
+if remotes is None:
+    sys.stderr.write('pre-push: could not inspect destination remotes: push stopped\n')
+    sys.exit(1)
+if remotes:
+    range_args.append('--not')
+    for remote_name in remotes:
+        if any(ch in remote_name for ch in '*?['):
+            refs = subprocess.run(
+                ['git', '-C', repo, 'for-each-ref', '--format=%(refname)', f'refs/remotes/{remote_name}'],
+                capture_output=True, text=True, timeout=30,
+            )
+            if refs.returncode != 0:
+                sys.stderr.write('pre-push: could not inspect destination remote refs: push stopped\n')
+                sys.exit(1)
+            range_args.extend(r for r in refs.stdout.splitlines() if r)
+        else:
+            range_args.append(f'--remotes={remote_name}')
+
+try:
+    res = subprocess.run(
+        ['git', '-C', repo, '--no-replace-objects', 'log', '-z',
+         '--format=%H%x1f%P%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B', *range_args],
+        capture_output=True, text=True, timeout=120,
+    )
+except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
+    sys.stderr.write(f'pre-push: could not inspect outgoing commits ({exc}): push stopped\n')
+    sys.exit(1)
+
+if res.returncode != 0:
+    sys.stderr.write('pre-push: could not inspect outgoing commits: push stopped\n')
+    sys.exit(1)
+
+for record in res.stdout.split('\0'):
+    if not record:
+        continue
+    fields = record.split('\x1f', 6)
+    if len(fields) != 7:
+        sys.stderr.write('pre-push: malformed commit record: push stopped\n')
+        sys.exit(1)
+    sha, parents, an, ae, cn, ce, message = fields
+    if len(parents.split()) >= 2:
+        continue
+    if not (is_openwiz_bot(an, ae) or is_openwiz_bot(cn, ce)):
+        continue
+    violation = family_trailer_violation(message)
+    if violation:
+        sys.stderr.write(f'pre-push: commit {sha[:12]} {violation}\n')
+        sys.exit(1)
+PY
+  then
+    say "model-family trailer check refused $remote_ref: push stopped"
+    exit 1
+  fi
 done

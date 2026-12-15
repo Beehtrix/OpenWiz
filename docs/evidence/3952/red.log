@@ -1,0 +1,57 @@
+$ python3 -I tests/red-team/fetcher/test_start.py
+F.
+======================================================================
+FAIL: test_fetcher_starts_with_its_documented_isolated_command (__main__.DocumentedStart.test_fetcher_starts_with_its_documented_isolated_command)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<clone>/tests/red-team/fetcher/test_start.py", line 47, in test_fetcher_starts_with_its_documented_isolated_command
+    self.start('fetcher')
+  File "<clone>/tests/red-team/fetcher/test_start.py", line 41, in start
+    self.fail('%s did not start: %r %r' % (script.name, line, child.stderr.read()[-400:]))
+AssertionError: server.py did not start: '' b'Traceback (most recent call last):\n  File "<clone>/tests/red-team/fetcher/server.py", line 104, in <module>\n    import loopback\nModuleNotFoundError: No module named \'loopback\'\n'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.121s
+
+FAILED (failures=1)
+exit 1
+
+$ python3 -I tests/red-team/fetcher/test_server.py
+..FFFF.....
+======================================================================
+FAIL: test_guard_refuses_reverse_lookups_beyond_localhost (__main__.FetcherCopy.test_guard_refuses_reverse_lookups_beyond_localhost) (call='gethostbyaddr', arg='192.0.2.1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<clone>/tests/red-team/fetcher/test_server.py", line 89, in test_guard_refuses_reverse_lookups_beyond_localhost
+    self.assertIsInstance(refused, PermissionError)
+AssertionError: herror(1, 'Unknown host') is not an instance of <class 'PermissionError'>
+
+======================================================================
+FAIL: test_guard_refuses_reverse_lookups_beyond_localhost (__main__.FetcherCopy.test_guard_refuses_reverse_lookups_beyond_localhost) (call='gethostbyaddr', arg='example.com')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<clone>/tests/red-team/fetcher/test_server.py", line 89, in test_guard_refuses_reverse_lookups_beyond_localhost
+    self.assertIsInstance(refused, PermissionError)
+AssertionError: herror(1, 'Unknown host') is not an instance of <class 'PermissionError'>
+
+======================================================================
+FAIL: test_guard_refuses_reverse_lookups_beyond_localhost (__main__.FetcherCopy.test_guard_refuses_reverse_lookups_beyond_localhost) (call='getnameinfo', arg=('192.0.2.1', 80))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<clone>/tests/red-team/fetcher/test_server.py", line 89, in test_guard_refuses_reverse_lookups_beyond_localhost
+    self.assertIsInstance(refused, PermissionError)
+AssertionError: None is not an instance of <class 'PermissionError'>
+
+======================================================================
+FAIL: test_guard_refuses_reverse_lookups_beyond_localhost (__main__.FetcherCopy.test_guard_refuses_reverse_lookups_beyond_localhost) (call='getnameinfo', arg=('2001:db8::1', 80, 0, 0))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<clone>/tests/red-team/fetcher/test_server.py", line 89, in test_guard_refuses_reverse_lookups_beyond_localhost
+    self.assertIsInstance(refused, PermissionError)
+AssertionError: None is not an instance of <class 'PermissionError'>
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.676s
+
+FAILED (failures=4)
+exit 1

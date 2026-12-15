@@ -297,7 +297,9 @@ def _gh(*args):
     except (OSError, subprocess.TimeoutExpired) as e:
         _refuse('gh failed: %s' % e)
     if p.returncode != 0:
-        _refuse('gh failed: %s' % (p.stderr.strip().splitlines() or ['exit %d' % p.returncode])[-1])
+        lines = [line.strip() for line in p.stderr.splitlines() if line.strip()]
+        detail = next((line for line in lines if 'gh auth login' in line), lines[0] if lines else 'exit %d' % p.returncode)
+        _refuse('gh failed: %s' % detail)
     return p.stdout
 
 

@@ -265,6 +265,14 @@ class Package(unittest.TestCase):
             assets = {row['path'] for row in json.loads(Path(str(output) + '.json').read_bytes())['assets']}
             self.assertEqual(sorted(before - assets), [])
             self.assertEqual([p for p in assets if p.startswith('runtime/adapters/template/')], [])
+            bundled = {
+                f'runtime/adapters/{folder.name}/{name}'
+                for folder in (ROOT / 'adapters').iterdir()
+                if folder.is_dir() and folder.name != 'template'
+                and (folder / 'driver').is_file() and (folder / 'schema.json').is_file()
+                for name in ('driver', 'schema.json')
+            }
+            self.assertEqual(sorted(bundled - assets), [])
 
     def test_a_malformed_release_json_stops_the_build_and_is_named(self):
         listed = lambda *names: json.dumps({'extra_files': names}).encode()
@@ -323,6 +331,82 @@ class Package(unittest.TestCase):
                 result, output = collected(root, commit(root, 'skills', 'tools', 'adapters'))
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(f'build-products: refused adapters/{folder}/release.json: ', result.stderr)
+                self.assertFalse(output.exists())
+
+    def test_harness_rows_under_a_shipped_driver_ship_without_editing_release_json(self):
+        carried = {
+            'adapters/local/driver': b'#!/usr/bin/env python3\nprint("synthetic local driver")\n',
+            'adapters/local/schema.json': b'{"synthetic": "local schema"}\n',
+            'adapters/local/harnesses/already-listed/row.json': b'{"harness": "already-listed"}\n',
+            'adapters/local/harnesses/alpha/row.json': b'{"harness": "alpha"}\n',
+            'adapters/local/harnesses/beta.cli/row.json': b'{"harness": "beta.cli"}\n',
+        }
+        left = (
+            'adapters/local/harnesses/alpha/fake',
+            'adapters/local/harnesses/alpha/test_row.py',
+            'adapters/local/harnesses/alpha/README.md',
+            'adapters/local/harnesses/alpha/nested/row.json',
+            'adapters/local/fixtures/rows/example/row.json',
+            'adapters/unlisted/driver',
+            'adapters/unlisted/schema.json',
+            'adapters/unlisted/harnesses/gamma/row.json',
+        )
+        with tempfile.TemporaryDirectory(prefix='openwiz-harness-rows-') as temporary:
+            root = Path(temporary)
+            runtime_root(self, root)
+            for path, data in [*carried.items(), *((p, b'synthetic, never carried\n') for p in left)]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+            (root / 'adapters/local/release.json').write_bytes(
+                json.dumps({'extra_files': ['harnesses/already-listed/row.json']}).encode() + b'\n')
+            source = commit(root, 'skills', 'tools', 'adapters')
+            untracked = root / 'adapters/local/harnesses/untracked/row.json'
+            untracked.parent.mkdir(parents=True)
+            untracked.write_bytes(b'{"harness": "untracked"}\n')
+            result, output = collected(root, source)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rows = [r for r in json.loads(Path(str(output) + '.json').read_bytes())['assets']
+                    if r['path'].startswith('runtime/adapters/')]
+            self.assertEqual(sorted(r['path'] for r in rows), sorted('runtime/' + p for p in carried))
+            self.assertEqual(len(rows), len(carried))
+            for row in rows:
+                expected_mode = '0700' if row['path'].endswith('/driver') else '0600'
+                self.assertEqual(row['mode'], expected_mode, row['path'])
+
+        repo_rows = sorted(
+            'runtime/' + p.relative_to(ROOT).as_posix()
+            for p in (ROOT / 'adapters/local/harnesses').glob('*/row.json'))
+        self.assertGreater(len(repo_rows), 2)
+        with tempfile.TemporaryDirectory(prefix='openwiz-repo-harness-rows-') as temporary:
+            root = Path(temporary)
+            runtime_root(self, root)
+            shutil.copytree(ROOT / 'adapters', root / 'adapters')
+            result, output = collected(root, commit(root, 'skills', 'tools', 'adapters'))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            assets = {r['path'] for r in json.loads(Path(str(output) + '.json').read_bytes())['assets']}
+            self.assertEqual(sorted(set(repo_rows) - assets), [])
+
+    def test_a_bad_harness_row_under_a_shipped_driver_is_refused_and_named(self):
+        for folder, kind in (('Bad_Name', 'file'), ('linked', 'link')):
+            with self.subTest(folder=folder, kind=kind), \
+                    tempfile.TemporaryDirectory(prefix='openwiz-bad-harness-row-') as temporary:
+                root = Path(temporary)
+                runtime_root(self, root)
+                local = root / 'adapters/local'
+                local.mkdir(parents=True)
+                (local / 'driver').write_bytes(b'#!/usr/bin/env python3\n')
+                (local / 'schema.json').write_bytes(b'{}\n')
+                (local / 'release.json').write_bytes(b'{"extra_files": []}\n')
+                home = local / 'harnesses' / folder
+                home.mkdir(parents=True)
+                if kind == 'link':
+                    (home / 'real.json').write_bytes(b'{"harness": "linked"}\n')
+                    (home / 'row.json').symlink_to('real.json')
+                else:
+                    (home / 'row.json').write_bytes(b'{"harness": "bad"}\n')
+                result, output = collected(root, commit(root, 'skills', 'tools', 'adapters'))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f'build-products: refused adapters/local/harnesses/{folder}/row.json: ', result.stderr)
                 self.assertFalse(output.exists())
 
     def test_installed_build_carries_the_wizskills_root_files_its_skills_read(self):
@@ -496,6 +580,155 @@ class Package(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(Path(str(out) + '-bad').exists())
 
+    def test_runtime_carries_driver_fetcher_and_empty_pin_file(self):
+        pins_path = ROOT / 'tools/install/drivers/pins.json'
+        self.assertTrue(pins_path.is_file(), 'tools/install/drivers/pins.json must exist')
+        self.assertEqual(json.loads(pins_path.read_bytes()),
+                         {'contract': 'openwiz.driver-package.v1', 'pins': []})
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-runtime-') as temporary:
+            root = Path(temporary)
+            binaries = root / 'bin'
+            binaries.mkdir()
+            scripts = runtime_root(self, root)
+            drivers_dir = scripts / 'drivers'
+            drivers_dir.mkdir()
+            fetch_bytes = (ROOT / 'tools/install/drivers/fetch.py').read_bytes()
+            pins_bytes = pins_path.read_bytes()
+            (drivers_dir / 'fetch.py').write_bytes(fetch_bytes)
+            (drivers_dir / 'pins.json').write_bytes(pins_bytes)
+            (drivers_dir / 'test_fetch.py').write_bytes(b'# never shipped\n')
+            (drivers_dir / 'README.md').write_bytes(b'# never shipped\n')
+            source = commit(root, 'skills', 'tools')
+            target = TARGETS[0]
+            (root / 'job').mkdir()
+            receipts = build(binaries, source, target, root / 'job')
+            output = root / 'products'
+            args = collector(root, binaries, output, source, target, receipts)
+            keep = root / 'keep.txt'
+            keep.write_text('preserved\n', encoding='utf-8')
+            (drivers_dir / 'pins.json').unlink()
+            (drivers_dir / 'pins.json').symlink_to(scripts / 'pull.py')
+            bad = subprocess.run(elsewhere(args, str(output) + '-linked'), capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertFalse(Path(str(output) + '-linked').exists())
+            self.assertEqual(keep.read_text(encoding='utf-8'), 'preserved\n')
+            (drivers_dir / 'pins.json').unlink()
+            (drivers_dir / 'pins.json').write_bytes(pins_bytes)
+            result = subprocess.run(args, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            assets = {row['path']: row for row in json.loads(Path(str(output) + '.json').read_bytes())['assets']}
+            for rel, data in (('runtime/drivers/fetch.py', fetch_bytes), ('runtime/pins.json', pins_bytes)):
+                self.assertIn(rel, assets)
+                self.assertEqual(assets[rel]['mode'], '0600', rel)
+                self.assertEqual(assets[rel]['sha256'], hashlib.sha256(data).hexdigest(), rel)
+            self.assertNotIn('runtime/drivers/test_fetch.py', assets)
+            self.assertNotIn('runtime/drivers/README.md', assets)
+            bundle = root / 'bundle'
+            pkg = subprocess.run([sys.executable, str(ROOT / 'tools/release/package.py'), '--products', str(output),
+                                  '--identity', str(output) + '.json', '--output', str(bundle)],
+                                 capture_output=True, text=True)
+            self.assertEqual(pkg.returncode, 0, pkg.stderr)
+            self.bound_and_installed(root, target, Path(str(output) + '.json'), bundle,
+                                     products=output, home=root / 'installed')
+            installed_fetch = root / 'installed/current/runtime/drivers/fetch.py'
+            listed = subprocess.run([sys.executable, '-I', str(installed_fetch), 'list', '--root', str(root / 'installed')],
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            self.assertEqual(json.loads(listed.stdout), {'drivers': []})
+
+    def test_release_gate_checks_pin_hashes_schema_and_evidence(self):
+        import candidate
+        self.assertTrue(hasattr(candidate, 'pin_reasons'), 'candidate.pin_reasons gate is missing')
+        schema_bytes = (ROOT / 'kernel/driver-kit/schema.json').read_bytes()
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-gate-') as temporary:
+            tmp = Path(temporary)
+            work, body = pin_gate_repo(tmp / 'empty', {'contract': 'openwiz.driver-package.v1', 'pins': []}, schema_bytes)
+            empty_client = FakePinClient({})
+            self.assertEqual(candidate.pin_reasons(body, work, client=empty_client), [])
+            self.assertEqual(empty_client.calls, [])
+            pkg, routes = synthetic_pin_release('sample-host', '1.0.0', schema_bytes)
+            pin_doc = {'contract': 'openwiz.driver-package.v1', 'pins': [pkg]}
+            work, body = pin_gate_repo(tmp / 'good', pin_doc, schema_bytes)
+            self.assertEqual(candidate.pin_reasons(body, work, client=FakePinClient(routes)), [])
+            bad_hash = json.loads(json.dumps(pin_doc))
+            bad_hash['pins'][0]['package']['sha256'] = '0' * 64
+            work_h, body_h = pin_gate_repo(tmp / 'bad-hash', bad_hash, schema_bytes)
+            self.assertEqual(candidate.pin_reasons(body_h, work_h, client=FakePinClient(routes)), ['pins_hash_mismatch'])
+            pkg_s, routes_s = synthetic_pin_release('sample-host', '1.0.0', schema_bytes, archive_schema=schema_bytes + b'\n')
+            work_s, body_s = pin_gate_repo(tmp / 'bad-schema', {'contract': 'openwiz.driver-package.v1', 'pins': [pkg_s]}, schema_bytes)
+            self.assertEqual(candidate.pin_reasons(body_s, work_s, client=FakePinClient(routes_s)), ['pins_schema_mismatch'])
+            routes_missing = {k: v for k, v in routes.items() if '/listings/' not in k}
+            self.assertEqual(candidate.pin_reasons(body, work, client=FakePinClient(routes_missing)), ['pins_evidence_invalid'])
+            routes_no_man = {k: v for k, v in routes.items() if not k.endswith('/manifest.json')}
+            self.assertEqual(candidate.pin_reasons(body, work, client=FakePinClient(routes_no_man)), ['pins_package_invalid'])
+
+    def test_release_gate_rejects_duplicate_pins_and_malformed_pin_files(self):
+        import candidate
+        self.assertTrue(hasattr(candidate, 'pin_reasons'), 'candidate.pin_reasons gate is missing')
+        schema_bytes = (ROOT / 'kernel/driver-kit/schema.json').read_bytes()
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-dup-') as temporary:
+            tmp = Path(temporary)
+            pkg, routes = synthetic_pin_release('sample-host', '1.0.0', schema_bytes)
+            dup_doc = {'contract': 'openwiz.driver-package.v1', 'pins': [pkg, pkg]}
+            work_d, body_d = pin_gate_repo(tmp / 'dup', dup_doc, schema_bytes)
+            client = FakePinClient(routes)
+            self.assertEqual(candidate.pin_reasons(body_d, work_d, client=client), ['pins_duplicate_driver'])
+            self.assertEqual(client.calls, [])
+            work_k, body_k = pin_gate_repo(tmp / 'dup-key', b'{"contract":"openwiz.driver-package.v1","pins":[],"pins":[]}\n', schema_bytes)
+            self.assertEqual(candidate.pin_reasons(body_k, work_k, client=client), ['pins_invalid'])
+            work_c, body_c = pin_gate_repo(tmp / 'bad-contract', {'contract': 'openwiz.driver-package.v2', 'pins': []}, schema_bytes)
+            self.assertEqual(candidate.pin_reasons(body_c, work_c, client=client), ['pins_invalid'])
+
+    def test_release_gate_checks_bundled_version_carry_over_against_preceding_release(self):
+        import candidate
+        self.assertTrue(hasattr(candidate, 'pin_reasons'), 'candidate.pin_reasons gate is missing')
+        schema_bytes = (ROOT / 'kernel/driver-kit/schema.json').read_bytes()
+        driver_bytes = b'#!/usr/bin/env python3\nprint("bundled")\n'
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-carry-') as temporary:
+            tmp = Path(temporary)
+            pkg, routes = synthetic_pin_release('sample-host', '1.0.0', schema_bytes, driver_bytes=driver_bytes,
+                                                evidence={'bundled_version': '0.1.1'})
+            work, body, remote = pin_gate_bundled_repo(tmp / 'carry', {'contract': 'openwiz.driver-package.v1', 'pins': [pkg]},
+                                                       schema_bytes, driver_bytes)
+            from unittest.mock import patch
+            with patch.object(candidate, 'remote_url', return_value=str(remote)):
+                self.assertEqual(candidate.pin_reasons(body, work, client=FakePinClient(routes)), [])
+                pkg_b, routes_b = synthetic_pin_release('sample-host', '1.0.0', schema_bytes,
+                                                        driver_bytes=driver_bytes + b'# edit\n',
+                                                        evidence={'bundled_version': '0.1.1'})
+                work_b, body_b, _ = pin_gate_bundled_repo(tmp / 'carry-tamper',
+                                                          {'contract': 'openwiz.driver-package.v1', 'pins': [pkg_b]},
+                                                          schema_bytes, driver_bytes, existing_remote=remote)
+                self.assertEqual(candidate.pin_reasons(body_b, work_b, client=FakePinClient(routes_b)), ['pins_bundled_mismatch'])
+                pkg_w, routes_w = synthetic_pin_release('sample-host', '1.0.0', schema_bytes, driver_bytes=driver_bytes,
+                                                        evidence={'bundled_version': '0.1.0'})
+                work_w, body_w, _ = pin_gate_bundled_repo(tmp / 'carry-old',
+                                                          {'contract': 'openwiz.driver-package.v1', 'pins': [pkg_w]},
+                                                          schema_bytes, driver_bytes, existing_remote=remote)
+                self.assertEqual(candidate.pin_reasons(body_w, work_w, client=FakePinClient(routes_w)), ['pins_evidence_invalid'])
+
+    def test_release_gate_constructs_default_fetcher_client_for_non_empty_pins(self):
+        import candidate
+        schema_bytes = (ROOT / 'kernel/driver-kit/schema.json').read_bytes()
+        with tempfile.TemporaryDirectory(prefix='openwiz-dr7-default-client-') as temporary:
+            tmp = Path(temporary)
+            pkg, routes = synthetic_pin_release('sample-host', '1.0.0', schema_bytes)
+            work, body = pin_gate_repo(tmp / 'default-client', {'contract': 'openwiz.driver-package.v1', 'pins': [pkg]},
+                                       schema_bytes)
+            fetcher = candidate.driver_fetcher()
+            fake = FakePinClient(routes)
+            seen = []
+
+            def fake_get(client_self, url, role):
+                seen.append((client_self.address, client_self.ssl is not None))
+                return fake.get(url, role)
+
+            from unittest.mock import patch
+            with patch.object(fetcher.Client, 'get', new=fake_get):
+                self.assertEqual(candidate.pin_reasons(body, work), [])
+            self.assertTrue(seen)
+            self.assertTrue(all(address is None and has_ssl for address, has_ssl in seen))
+
 
 def runtime_root(case, root):
     """A synthetic source with every required runtime file; returns its tools/install folder."""
@@ -555,6 +788,114 @@ def elsewhere(args, output):
     args[args.index('--identity') + 1] = output + '.json'
     args[args.index('--record') + 1] = output + '.record.json'
     return args
+
+
+class FakePinClient:
+    def __init__(self, routes):
+        self.routes = dict(routes)
+        self.calls = []
+        self.verified_market_commits = set()
+
+    def get(self, url, kind):
+        self.calls.append((url, kind))
+        if url not in self.routes:
+            import candidate
+            raise candidate.driver_fetcher().Refused('synthetic fetch failed', 'retry later')
+        return self.routes[url]
+
+
+def synthetic_pin_release(driver, version, kit_schema, *, driver_bytes=None, archive_schema=None, evidence=None):
+    import gzip, io, tarfile
+    repo = f'example-owner/openwiz-driver-{driver}'
+    commit_sha, kit_sha, market_sha = 'a' * 40, 'b' * 40, 'c' * 40
+    drv = driver_bytes if driver_bytes is not None else b'#!/usr/bin/env python3\nprint("synthetic")\n'
+    sch = archive_schema if archive_schema is not None else kit_schema
+    readme = f'# {driver}\n\nDriver: {driver}\nLogin: stays on your machine\nAbilities: start, stop\n'.encode()
+    buf = io.BytesIO()
+    with gzip.GzipFile(filename='', mode='wb', fileobj=buf, mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode='w', format=tarfile.USTAR_FORMAT) as tf:
+            for name, data, mode in (('driver', drv, 0o700), ('schema.json', sch, 0o600), ('README.md', readme, 0o600)):
+                info = tarfile.TarInfo(name)
+                info.size, info.mode, info.mtime = len(data), mode, 0
+                tf.addfile(info, io.BytesIO(data))
+    archive = buf.getvalue()
+    manifest = json.dumps({
+        'driver': driver, 'version': version, 'driver_contract': 'openwiz:driver v1', 'kit_commit': kit_sha,
+        'files': [
+            {'path': 'driver', 'mode': '0700', 'sha256': hashlib.sha256(drv).hexdigest()},
+            {'path': 'schema.json', 'mode': '0600', 'sha256': hashlib.sha256(sch).hexdigest()},
+            {'path': 'README.md', 'mode': '0600', 'sha256': hashlib.sha256(readme).hexdigest()},
+        ],
+    }).encode()
+    sums = f'{hashlib.sha256(archive).hexdigest()}  driver.tar.gz\n{hashlib.sha256(manifest).hexdigest()}  manifest.json\n'.encode()
+    asset_url = f'https://github.com/{repo}/releases/download/v{version}/driver.tar.gz'
+    base_url = asset_url[:-len('driver.tar.gz')]
+    package = {'driver': driver, 'version': version, 'repository': repo, 'commit': commit_sha,
+               'asset_url': asset_url, 'sha256': hashlib.sha256(archive).hexdigest(), 'kit_commit': kit_sha}
+    rel_receipt = f'receipts/{driver}/2030-01-02-{commit_sha[:12]}.txt'
+    ev = evidence if evidence is not None else {'receipt': f'https://github.com/openwizdev/WizMarket/blob/{market_sha}/{rel_receipt}'}
+    receipt_text = '\n'.join([
+        f'# listing: {driver}', '# host: local', f'# driver: {repo}@{commit_sha}', f'# kit: openwizdev/OpenWiz@{kit_sha}',
+        '# harness: synthetic', '# model: synthetic', '# date: 2030-01-02', '# run by: example-publisher',
+        'pass version: openwiz:records v1, and the schema is driver v1',
+        'pass start: the run posted builder status note <note>', 'pass wake: the run edited builder status note <note>',
+        'pass stop: the run ended, and a wake after it is refused',
+        'pass token: no login or token passed through the driver', 'Result: 5 of 5 pass',
+    ]).encode() + b'\n'
+    listing_bytes = json.dumps({
+        'name': 'Sample host', 'summary': 'Synthetic driver.', 'tags': ['driver'],
+        'url': f'https://github.com/{repo}', 'plugs_into': 'OpenWiz driver v1',
+        'publisher': 'example-publisher', 'stage': 'available', 'status': 'verified',
+        'proof': {'receipt': rel_receipt}, 'package': package,
+    }).encode()
+    routes = {
+        f'https://api.github.com/repos/{repo}/git/ref/tags/v{version}': json.dumps({'object': {'type': 'commit', 'sha': commit_sha}}).encode(),
+        asset_url: archive, base_url + 'manifest.json': manifest, base_url + 'SHA256SUMS': sums,
+        'https://api.github.com/repos/openwizdev/WizMarket/git/ref/heads/main': json.dumps({
+            'ref': 'refs/heads/main', 'object': {'type': 'commit', 'sha': market_sha}}).encode(),
+        f'https://raw.githubusercontent.com/openwizdev/WizMarket/{market_sha}/listings/{driver}.json': listing_bytes,
+        f'https://raw.githubusercontent.com/openwizdev/WizMarket/{market_sha}/{rel_receipt}': receipt_text,
+    }
+    return {'package': package, 'publisher': 'example-publisher', 'evidence': ev}, routes
+
+
+def pin_gate_repo(work, pin_doc, schema_bytes, version='0.2.0'):
+    work.mkdir(parents=True)
+    (work / 'kernel/driver-kit').mkdir(parents=True)
+    (work / 'kernel/driver-kit/schema.json').write_bytes(schema_bytes)
+    (work / 'tools/install/drivers').mkdir(parents=True)
+    raw = pin_doc if isinstance(pin_doc, bytes) else (json.dumps(pin_doc, indent=2) + '\n').encode()
+    (work / 'tools/install/drivers/pins.json').write_bytes(raw)
+    sha_commit = commit(work, 'kernel', 'tools')
+    return work, {'release_version': version, 'source': {'commit': sha_commit}}
+
+
+def pin_gate_bundled_repo(base, pin_doc, schema_bytes, driver_bytes, *, existing_remote=None):
+    base.mkdir(parents=True)
+    remote = existing_remote
+    if remote is None:
+        seed = base / 'seed'
+        seed.mkdir()
+        (seed / 'kernel/driver-kit').mkdir(parents=True)
+        (seed / 'kernel/driver-kit/schema.json').write_bytes(schema_bytes)
+        (seed / 'adapters/sample-host').mkdir(parents=True)
+        (seed / 'adapters/sample-host/driver').write_bytes(driver_bytes)
+        (seed / 'adapters/sample-host/schema.json').write_bytes(schema_bytes)
+        (seed / 'adapters/sample-host/release.json').write_bytes(b'{"extra_files": []}\n')
+        commit(seed, 'kernel', 'adapters')
+        subprocess.run(['git', '-C', str(seed), '-c', 'user.name=Synthetic', '-c', 'user.email=builder@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'tag', '-a', 'v0.1.1', '-m', 'v0.1.1'], check=True, capture_output=True)
+        remote = base / 'remote.git'
+        subprocess.run(['git', 'clone', '-q', '--bare', str(seed), str(remote)], check=True, capture_output=True)
+    work = base / 'work'
+    subprocess.run(['git', 'clone', '-q', str(remote), str(work)], check=True, capture_output=True)
+    (work / 'tools/install/drivers').mkdir(parents=True)
+    (work / 'tools/install/drivers/pins.json').write_bytes((json.dumps(pin_doc, indent=2) + '\n').encode())
+    for args in (['add', 'tools'], ['-c', 'user.name=Synthetic', '-c', 'user.email=builder@example.invalid',
+                                    '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'add pins']):
+        subprocess.run(['git', '-C', str(work), *args], check=True, capture_output=True)
+    sha_commit = subprocess.check_output(['git', '-C', str(work), 'rev-parse', 'HEAD'], text=True).strip()
+    return work, {'release_version': '0.2.0', 'source': {'commit': sha_commit}}, remote
 
 
 if __name__ == '__main__':

@@ -1,0 +1,232 @@
+test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex) ... ok
+test_each_profile_reads_its_own_codex_home (__main__.CodexUsageTests.test_each_profile_reads_its_own_codex_home) ... FAIL
+test_fake_fails_on_any_write_method (__main__.CodexUsageTests.test_fake_fails_on_any_write_method) ... ok
+test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process) ... ok
+test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) ... 
+  test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) (mode='list-window') ... FAIL
+  test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) (mode='object-window') ... FAIL
+test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows) ... ok
+test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) ... 
+  test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='exit') ... FAIL
+  test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='garbage') ... FAIL
+  test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='signed-out') ... FAIL
+  test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='') ... FAIL
+test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) ... FAIL
+test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) ... 
+  test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) (accounts=[{'label': 'main', 'harness': 'codex', 'profile': {'variable': 'CLAUDE_CONFIG_DIR', 'folder': '~/.codex-alt'}}]) ... FAIL
+  test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'same', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex'}}]) ... FAIL
+test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only) ... ok
+test_signed_out_home_and_keyring_store (__main__.CodexUsageTests.test_signed_out_home_and_keyring_store) ... FAIL
+test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message) ... ok
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... ok
+test_usage_check_passes_on_the_fakes (__main__.CodexUsageTests.test_usage_check_passes_on_the_fakes) ... ok
+
+======================================================================
+FAIL: test_each_profile_reads_its_own_codex_home (__main__.CodexUsageTests.test_each_profile_reads_its_own_codex_home)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 167, in test_each_profile_reads_its_own_codex_home
+    self.assertEqual([(l['lane'], l['status'], [w['used_percent'] for w in l['windows']]) for l in out['lanes']],
+AssertionError: Lists differ: [('lo[21 chars]ned-in', [10, 42]), ('local:codex:alt', 'signed-in', [10, 42])] != [('lo[21 chars]ned-in', [10, 42]), ('local:codex:alt', 'signed-in', [80, 42])]
+
+First differing element 1:
+('local:codex:alt', 'signed-in', [10, 42])
+('local:codex:alt', 'signed-in', [80, 42])
+
+  [('local:codex:main', 'signed-in', [10, 42]),
+-  ('local:codex:alt', 'signed-in', [10, 42])]
+?                                    ^
+
++  ('local:codex:alt', 'signed-in', [80, 42])]
+?                                    ^
+
+
+======================================================================
+FAIL: test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) (mode='list-window')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 188, in test_malformed_window_duration_fails_only_the_codex_lane
+    out, _ = self.run_usage({'accounts': [{'label': 'main', 'harness': 'codex'},
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/adapters/local/test_usage_codex.py", line 72, in run_usage
+    self.assertEqual((proc.returncode, proc.stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) (mode='object-window')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 188, in test_malformed_window_duration_fails_only_the_codex_lane
+    out, _ = self.run_usage({'accounts': [{'label': 'main', 'harness': 'codex'},
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/adapters/local/test_usage_codex.py", line 72, in run_usage
+    self.assertEqual((proc.returncode, proc.stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='exit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 202, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertEqual(self.snapshot(self.home), before)
+AssertionError: {'.co[19 chars]68891463646103, None), '.codex/auth.json': (33[214 chars]\n')} != {'.co[19 chars]68891301645548, None), '.codex/auth.json': (33[117 chars]\n')}
+- {'.codex': (16877, 1796668891463646103, None),
+?                              --   ^^^^
+
++ {'.codex': (16877, 1796668891301645548, None),
+?                               ++  ^^^^
+
+   '.codex/auth.json': (33152, 1796668891301645548, b'{"fake_used": 18}'),
++  '.codex/installation_id': (33188, 1796668891301645548, b'existing-id\n')}
+-  '.codex/installation_id': (33188,
+-                             1796668891463646103,
+-                             b'synthetic startup write\n'),
+-  '.codex/state_5.sqlite': (33188,
+-                            1796668891463646103,
+-                            b'synthetic startup write\n')}
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='garbage')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 202, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertEqual(self.snapshot(self.home), before)
+AssertionError: {'.co[19 chars]68891463646103, None), '.codex/auth.json': (33[214 chars]\n')} != {'.co[19 chars]68891301645548, None), '.codex/auth.json': (33[117 chars]\n')}
+- {'.codex': (16877, 1796668891463646103, None),
+?                              --   ^^^^
+
++ {'.codex': (16877, 1796668891301645548, None),
+?                               ++  ^^^^
+
+   '.codex/auth.json': (33152, 1796668891301645548, b'{"fake_used": 18}'),
++  '.codex/installation_id': (33188, 1796668891301645548, b'existing-id\n')}
+-  '.codex/installation_id': (33188,
+-                             1796668891653646753,
+-                             b'synthetic startup write\n'),
+-  '.codex/state_5.sqlite': (33188,
+-                            1796668891654646757,
+-                            b'synthetic startup write\n')}
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='signed-out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 202, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertEqual(self.snapshot(self.home), before)
+AssertionError: {'.co[19 chars]68891463646103, None), '.codex/auth.json': (33[214 chars]\n')} != {'.co[19 chars]68891301645548, None), '.codex/auth.json': (33[117 chars]\n')}
+- {'.codex': (16877, 1796668891463646103, None),
+?                              --   ^^^^
+
++ {'.codex': (16877, 1796668891301645548, None),
+?                               ++  ^^^^
+
+   '.codex/auth.json': (33152, 1796668891301645548, b'{"fake_used": 18}'),
++  '.codex/installation_id': (33188, 1796668891301645548, b'existing-id\n')}
+-  '.codex/installation_id': (33188,
+-                             1796668891863647472,
+-                             b'synthetic startup write\n'),
+-  '.codex/state_5.sqlite': (33188,
+-                            1796668891863647472,
+-                            b'synthetic startup write\n')}
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 202, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertEqual(self.snapshot(self.home), before)
+AssertionError: {'.co[19 chars]68891463646103, None), '.codex/auth.json': (33[214 chars]\n')} != {'.co[19 chars]68891301645548, None), '.codex/auth.json': (33[117 chars]\n')}
+- {'.codex': (16877, 1796668891463646103, None),
+?                              --   ^^^^
+
++ {'.codex': (16877, 1796668891301645548, None),
+?                               ++  ^^^^
+
+   '.codex/auth.json': (33152, 1796668891301645548, b'{"fake_used": 18}'),
++  '.codex/installation_id': (33188, 1796668891301645548, b'existing-id\n')}
+-  '.codex/installation_id': (33188,
+-                             1796668892022648017,
+-                             b'synthetic startup write\n'),
+-  '.codex/state_5.sqlite': (33188,
+-                            1796668892022648017,
+-                            b'synthetic startup write\n')}
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 206, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertNotEqual(os.path.realpath(home), os.path.realpath(self.codex_home))
+AssertionError: '<tmp>/.codex' == '<tmp>/.codex'
+
+======================================================================
+FAIL: test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) (accounts=[{'label': 'main', 'harness': 'codex', 'profile': {'variable': 'CLAUDE_CONFIG_DIR', 'folder': '~/.codex-alt'}}])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 180, in test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'same', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex'}}])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 180, in test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None), ('signed-in', None)] != [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None), ('signed-in', None)]
++ [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_signed_out_home_and_keyring_store (__main__.CodexUsageTests.test_signed_out_home_and_keyring_store)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 217, in test_signed_out_home_and_keyring_store
+    self.assertEqual((out['lanes'][0]['status'], out['lanes'][0].get('reason')), ('unavailable', 'probe-failed'))
+AssertionError: Tuples differ: ('signed-out', None) != ('unavailable', 'probe-failed')
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None)
++ ('unavailable', 'probe-failed')
+
+----------------------------------------------------------------------
+Ran 13 tests in 24.978s
+
+FAILED (failures=11)

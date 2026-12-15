@@ -1,0 +1,190 @@
+FF.FFFFF........FFFFFFFF.FF
+======================================================================
+FAIL: test_a_merge_after_the_deadline_does_not_count (__main__.Deadline.test_a_merge_after_the_deadline_does_not_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 239, in test_a_merge_after_the_deadline_does_not_count
+    self.assertEqual(r.returncode, 1, r.stderr)
+AssertionError: 0 != 1 : 
+
+======================================================================
+FAIL: test_an_onboarding_longer_than_the_timeout_is_no_merge (__main__.Deadline.test_an_onboarding_longer_than_the_timeout_is_no_merge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 230, in test_an_onboarding_longer_than_the_timeout_is_no_merge
+    self.assertEqual(r.returncode, 1, r.stderr)
+AssertionError: 0 != 1 : 
+
+======================================================================
+FAIL: test_a_failed_agent_prints_its_exit_code_not_its_stderr (__main__.Fixed.test_a_failed_agent_prints_its_exit_code_not_its_stderr)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 177, in test_a_failed_agent_prints_its_exit_code_not_its_stderr
+    self.assertIn('Time to first merged PR: none (the agent exited 3)\n', r.stdout)
+AssertionError: 'Time to first merged PR: none (the agent exited 3)\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nTime to first merged PR: none (the agent exited 3: synthetic-private-marker/.token)\nChecker: PASS, 5/5 pages agree with GitHub\n  PASS You: agrees with GitHub\n  PASS Specs: agrees with GitHub\n  PASS Agents: agrees with GitHub\n  PASS Canvas: agrees with GitHub\n  PASS Models: agrees with GitHub\nRepository removed: deleted\nRow: | Real-user | none | no merge | 5/5 pages agree | 2026-11-28 |\n'
+
+======================================================================
+FAIL: test_a_failed_create_or_user_read_is_fixed_text (__main__.Fixed.test_a_failed_create_or_user_read_is_fixed_text) (argv=('gh', 'repo', 'create'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 213, in test_a_failed_create_or_user_read_is_fixed_text
+    self.assertIn('exit 4', r.stderr)
+AssertionError: 'exit 4' not found in 'journey: could not create the repository: synthetic-private-marker\n'
+
+======================================================================
+FAIL: test_a_failed_create_or_user_read_is_fixed_text (__main__.Fixed.test_a_failed_create_or_user_read_is_fixed_text) (argv=('gh', 'api', 'user'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 213, in test_a_failed_create_or_user_read_is_fixed_text
+    self.assertIn('exit 4', r.stderr)
+AssertionError: 'exit 4' not found in 'journey: could not read the signed-in GitHub user: synthetic-private-marker\n'
+
+======================================================================
+FAIL: test_github_stderr_is_not_echoed_on_a_refused_delete_or_archive (__main__.Fixed.test_github_stderr_is_not_echoed_on_a_refused_delete_or_archive)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 199, in test_github_stderr_is_not_echoed_on_a_refused_delete_or_archive
+    self.assertIn('Repository removed: NO, still public (delete exited 1; archive exited 1)\n', r.stdout)
+AssertionError: 'Repository removed: NO, still public (delete exited 1; archive exited 1)\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nTime to first merged PR: 85:05 (pull request #2, merged 2026-11-28T11:25:05Z)\nChecker: FAIL, 4/5 pages agree with GitHub\n  PASS You: agrees with GitHub\n  PASS Specs: agrees with GitHub\n  PASS Agents: agrees with GitHub\n  FAIL Canvas: shows No tickets yet, GitHub has 1\n  PASS Models: agrees with GitHub\nRepository removed: NO, still public (delete refused: synthetic-private-marker delete; archive refused: synthetic-private-marker archive)\nRow: | Real-user | 23:30 | 85:05 | 4/5 pages agree | 2026-11-28 |\n'
+
+======================================================================
+FAIL: test_page_details_and_unknown_page_names_are_not_echoed (__main__.Fixed.test_page_details_and_unknown_page_names_are_not_echoed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 189, in test_page_details_and_unknown_page_names_are_not_echoed
+    self.assertIn('  PASS You\n', r.stdout)
+AssertionError: '  PASS You\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nTime to first merged PR: 23:30 (pull request #3, merged 2026-11-28T10:23:30Z)\nChecker: PASS, 6/6 pages agree with GitHub\n  PASS You: synthetic-private-marker detail\n  PASS Specs: agrees with GitHub\n  PASS Agents: agrees with GitHub\n  PASS Canvas: agrees with GitHub\n  PASS Models: agrees with GitHub\n  PASS synthetic-private-marker page: agrees\nRepository removed: deleted\nRow: | Real-user | none | 23:30 | 6/6 pages agree | 2026-11-28 |\n'
+
+======================================================================
+FAIL: test_a_missing_program_is_a_failed_step_not_a_crash (__main__.Live.test_a_missing_program_is_a_failed_step_not_a_crash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 391, in test_a_missing_program_is_a_failed_step_not_a_crash
+    self.assertNotIn(MARK, err)
+AssertionError: 'synthetic-private-marker' unexpectedly found in '/synthetic-private-marker/openwiz-bench-no-such-program-x9: could not start: not found\n'
+
+======================================================================
+FAIL: test_a_stalled_agent_is_stopped_at_the_deadline_and_the_repository_removed (__main__.Live.test_a_stalled_agent_is_stopped_at_the_deadline_and_the_repository_removed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 404, in test_a_stalled_agent_is_stopped_at_the_deadline_and_the_repository_removed
+    r = subprocess.run([sys.executable, '-I', str(JOURNEY), '--owner', 'example',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2116, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+  File "/usr/lib/python3.12/subprocess.py", line 1253, in _check_timeout
+    raise TimeoutExpired(
+subprocess.TimeoutExpired: Command '['/usr/bin/python3', '-I', '<checkout>/bench/real-user/journey.py', '--owner', 'example', '--agent', "sh -c 'sleep 120 & sleep 120'", '--wizsite', '<tmp>/nowizsite', '--bench-file', '<tmp>/bench.md', '--timeout', '1', '--poll', '1']' timed out after 30 seconds
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 409, in test_a_stalled_agent_is_stopped_at_the_deadline_and_the_repository_removed
+    self.fail('the bench was still running 30 seconds after a 1-second deadline')
+AssertionError: the bench was still running 30 seconds after a 1-second deadline
+
+======================================================================
+FAIL: test_a_failed_clone_records_no_merge_and_still_checks (__main__.Measurement.test_a_failed_clone_records_no_merge_and_still_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 276, in test_a_failed_clone_records_no_merge_and_still_checks
+    self.assertIn('Time to first merged PR: none (could not clone the repository, exit 1)\n', r.stdout)
+AssertionError: 'Time to first merged PR: none (could not clone the repository, exit 1)\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nRepository removed: deleted\n'
+
+======================================================================
+FAIL: test_a_failed_merge_read_records_unknown_and_still_checks (__main__.Measurement.test_a_failed_merge_read_records_unknown_and_still_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 264, in test_a_failed_merge_read_records_unknown_and_still_checks
+    self.assertIn('Time to first merged PR: unknown (could not list pull requests, exit 1)\n', r.stdout)
+AssertionError: 'Time to first merged PR: unknown (could not list pull requests, exit 1)\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nRepository removed: deleted\n'
+
+======================================================================
+FAIL: test_a_failed_token_read_records_no_checker_result (__main__.Measurement.test_a_failed_token_read_records_no_checker_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 287, in test_a_failed_token_read_records_no_checker_result
+    self.assertIn('Checker: FAIL, no result (no GitHub token for the checker, exit 1)\n', r.stdout)
+AssertionError: 'Checker: FAIL, no result (no GitHub token for the checker, exit 1)\n' not found in 'Repository: example/openwiz-bench-20261128t100000z (public, throwaway)\nTime to first merged PR: 23:30 (pull request #3, merged 2026-11-28T10:23:30Z)\nRepository removed: deleted\n'
+
+======================================================================
+FAIL: test_a_dry_run_needs_its_own_bench_file (__main__.Replay.test_a_dry_run_needs_its_own_bench_file) (extra=())
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 319, in test_a_dry_run_needs_its_own_bench_file
+    self.assertEqual(r.returncode, 2, r.stdout)
+AssertionError: 0 != 2 : Repository: example/openwiz-bench-20261128t100000z (public, throwaway)
+Time to first merged PR: 23:30 (pull request #3, merged 2026-11-28T10:23:30Z)
+Checker: PASS, 5/5 pages agree with GitHub
+  PASS You: agrees with GitHub
+  PASS Specs: agrees with GitHub
+  PASS Agents: agrees with GitHub
+  PASS Canvas: agrees with GitHub
+  PASS Models: agrees with GitHub
+Repository removed: deleted
+Row: | Real-user | 23:30 | 23:30 | 5/5 pages agree | 2026-11-28 |
+
+
+======================================================================
+FAIL: test_a_dry_run_needs_its_own_bench_file (__main__.Replay.test_a_dry_run_needs_its_own_bench_file) (extra=('--bench-file', '<tmp>/docs/bench.md'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 319, in test_a_dry_run_needs_its_own_bench_file
+    self.assertEqual(r.returncode, 2, r.stdout)
+AssertionError: 0 != 2 : Repository: example/openwiz-bench-20261128t100000z (public, throwaway)
+Time to first merged PR: 23:30 (pull request #3, merged 2026-11-28T10:23:30Z)
+Checker: PASS, 5/5 pages agree with GitHub
+  PASS You: agrees with GitHub
+  PASS Specs: agrees with GitHub
+  PASS Agents: agrees with GitHub
+  PASS Canvas: agrees with GitHub
+  PASS Models: agrees with GitHub
+Repository removed: deleted
+Row: | Real-user | 23:30 | 23:30 | 5/5 pages agree | 2026-11-28 |
+
+
+======================================================================
+FAIL: test_a_dry_run_needs_its_own_bench_file (__main__.Replay.test_a_dry_run_needs_its_own_bench_file) (extra=('--bench-file', '<tmp>/docs/../docs/bench.md'))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 319, in test_a_dry_run_needs_its_own_bench_file
+    self.assertEqual(r.returncode, 2, r.stdout)
+AssertionError: 0 != 2 : Repository: example/openwiz-bench-20261128t100000z (public, throwaway)
+Time to first merged PR: 23:30 (pull request #3, merged 2026-11-28T10:23:30Z)
+Checker: PASS, 5/5 pages agree with GitHub
+  PASS You: agrees with GitHub
+  PASS Specs: agrees with GitHub
+  PASS Agents: agrees with GitHub
+  PASS Canvas: agrees with GitHub
+  PASS Models: agrees with GitHub
+Repository removed: deleted
+Row: | Real-user | 23:30 | 23:30 | 5/5 pages agree | 2026-11-28 |
+
+
+======================================================================
+FAIL: test_a_failed_replace_keeps_the_old_file_and_a_retry_writes_it (__main__.Write.test_a_failed_replace_keeps_the_old_file_and_a_retry_writes_it)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 351, in test_a_failed_replace_keeps_the_old_file_and_a_retry_writes_it
+    with self.assertRaises(OSError):
+AssertionError: OSError not raised
+
+======================================================================
+FAIL: test_an_unreadable_bench_file_fails_the_run_and_still_removes_the_repository (__main__.Write.test_an_unreadable_bench_file_fails_the_run_and_still_removes_the_repository)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/bench/real-user/test_journey.py", line 371, in test_an_unreadable_bench_file_fails_the_run_and_still_removes_the_repository
+    self.assertEqual(r.stderr, 'journey: could not write the row to the bench file\n')
+AssertionError: 'Traceback (most recent call last):\n  Fil[1238 chars]\'\n' != 'journey: could not write the row to the bench file\n'
+Diff is 1349 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 24 tests in 30.758s
+
+FAILED (failures=17)

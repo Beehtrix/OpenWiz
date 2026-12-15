@@ -6,6 +6,9 @@ import subprocess
 import tempfile
 import unittest
 sys.dont_write_bytecode = True
+_RELEASE_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_RELEASE_DIR]:
+    sys.path.insert(0, _RELEASE_DIR)
 from check import Refused
 from scans import historical_text
 

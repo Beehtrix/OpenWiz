@@ -9,7 +9,6 @@ import ssl
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 
 sys.dont_write_bytecode = True
@@ -570,6 +569,148 @@ class Installed(Base):
         out = self.refused(SYN, 'no key in either SYNHOST_API_KEY or the keychain entry openwiz-synhost',
                            OPENWIZ_HOSTKEY_TEST_ORIGIN=None, DEVIN_API_KEY=None)
         self.assertIn('openwiz-synhost', out['error'])
+
+
+class TestRegistry(Base):
+    def write_registry(self, content, name='key-host.json', mode=0o644):
+        path = os.path.join(self.folder, name)
+        with open(path, 'wb') as f:
+            f.write(content if isinstance(content, bytes) else content.encode('utf-8'))
+        os.chmod(path, mode)
+        return path
+
+    def test_a_test_registry_host_is_reached_only_through_the_loopback_override(self):
+        path = self.write_registry(json.dumps({'synhost': ENTRY}))
+        code, out = self.run_helper(SYN, OPENWIZ_HOSTKEY_TEST_REGISTRY=path, SYNHOST_API_KEY=PRODUCTION)
+        self.assertEqual((code, out), (0, {'status': 200, 'body': {}}))
+        [(line, headers, _)] = self.host.requests
+        self.assertEqual(line, 'POST /v1/runs HTTP/1.1')
+        self.assertEqual([v for k, v in headers if k.lower() == 'authorization'], ['Bearer ' + KEY])
+        self.assertFalse(os.path.exists(self.log), 'the keychain was read under the loopback override')
+        self.assertEqual(self.run_helper(GOOD, OPENWIZ_HOSTKEY_TEST_REGISTRY=path)[0], 0)
+
+    def test_test_registry_without_test_origin_fails_closed(self):
+        path = self.write_registry(json.dumps({'synhost': ENTRY}))
+        for value in (path, ''):
+            for request in (SYN, GOOD):
+                with self.subTest(value=value, host=request['host']):
+                    self.refused(request, 'OPENWIZ_HOSTKEY_TEST_ORIGIN is not set, and OPENWIZ_HOSTKEY_TEST_REGISTRY requires it',
+                                 OPENWIZ_HOSTKEY_TEST_ORIGIN=None, OPENWIZ_HOSTKEY_TEST_REGISTRY=value,
+                                 DEVIN_API_KEY=None, SYNHOST_API_KEY=PRODUCTION)
+                    self.assertFalse(os.path.exists(self.log), 'the keychain was read')
+        for bad_origin in ('https://api.synhost.example', 'http://localhost:8000', ''):
+            with self.subTest(origin=bad_origin):
+                self.refused(SYN, 'OPENWIZ_HOSTKEY_TEST_ORIGIN is not http://127.0.0.1:<port>',
+                             OPENWIZ_HOSTKEY_TEST_ORIGIN=bad_origin, OPENWIZ_HOSTKEY_TEST_REGISTRY=path,
+                             SYNHOST_API_KEY=PRODUCTION)
+                self.assertFalse(os.path.exists(self.log), 'the keychain was read')
+
+    def test_test_registry_never_reads_production_key_sources(self):
+        path = self.write_registry(json.dumps({'synhost': ENTRY}))
+        bare = self.fake(test_key=None)
+        self.refused(SYN, NO_TEST_KEY, OPENWIZ_HOSTKEY_TEST_ORIGIN=bare.origin,
+                     OPENWIZ_HOSTKEY_TEST_REGISTRY=path, SYNHOST_API_KEY=PRODUCTION)
+        self.assertEqual(bare.requests, [])
+        self.assertFalse(os.path.exists(self.log), 'the keychain was read under the loopback override')
+
+    def test_test_registry_off_its_shape_or_unreadable_is_refused(self):
+        good = self.write_registry(json.dumps({'synhost': ENTRY}), 'good.json')
+        link = os.path.join(self.folder, 'link.json')
+        os.symlink(good, link)
+        for bad_path in ('', os.path.join(self.folder, 'missing.json'), self.folder, link):
+            with self.subTest(path=bad_path):
+                out = self.refused(SYN, 'OPENWIZ_HOSTKEY_TEST_REGISTRY is not a valid key-host registry',
+                                   OPENWIZ_HOSTKEY_TEST_REGISTRY=bad_path)
+                if bad_path:
+                    self.assertNotIn(bad_path, json.dumps(out))
+        raw_cases = [
+            b'', b'not json', b'\xff', b'{}', b'[]', b'null',
+            b'{"synhost": {"origin": "https://api.synhost.example", "variable": "SYNHOST_API_KEY", '
+            b'"keychain": "openwiz-synhost"}, "synhost": {"origin": "https://api.other.example", '
+            b'"variable": "OTHER_API_KEY", "keychain": "openwiz-other"}}',
+            b'{"synhost": {"origin": "https://api.synhost.example", "origin": "https://api.synhost.example", '
+            b'"variable": "SYNHOST_API_KEY", "keychain": "openwiz-synhost"}}',
+            b'{"synhost": {"origin": "https://api.synhost.example", "variable": "SYNHOST_API_KEY", '
+            b'"keychain": "openwiz-synhost", "n": NaN}}',
+            b' ' * 70000 + json.dumps({'synhost': ENTRY}).encode('utf-8'),
+        ]
+        for idx, raw in enumerate(raw_cases):
+            with self.subTest(raw=idx):
+                path = self.write_registry(raw, 'raw-%d.json' % idx)
+                self.refused(SYN, 'OPENWIZ_HOSTKEY_TEST_REGISTRY is not a valid key-host registry',
+                             OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+        bad_objects = [
+            {'Synhost': ENTRY}, {'bad_host': ENTRY}, {'': ENTRY}, {'a' * 41: ENTRY}, {'synhost\n': ENTRY},
+            {'synhost': dict(ENTRY, origin='http://api.synhost.example')},
+            {'synhost': dict(ENTRY, origin='https://api.synhost.example:443')},
+            {'synhost': dict(ENTRY, origin='https://api.synhost.example/v1')},
+            {'synhost': dict(ENTRY, origin='https://localhost')},
+            {'synhost': dict(ENTRY, variable='lower')},
+            {'synhost': dict(ENTRY, keychain='Has Space')},
+            {'synhost': {'origin': ENTRY['origin'], 'variable': ENTRY['variable']}},
+            {'synhost': dict(ENTRY, header='authorization-bearer')},
+            {'synhost': dict(ENTRY, extra='x')},
+        ]
+        for idx, obj in enumerate(bad_objects):
+            with self.subTest(obj=obj):
+                path = self.write_registry(json.dumps(obj), 'bad-%d.json' % idx)
+                self.refused(SYN, 'OPENWIZ_HOSTKEY_TEST_REGISTRY is not a valid key-host registry',
+                             OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+
+    def test_test_registry_clashes_with_kernel_or_itself_are_refused(self):
+        other = {'origin': 'https://api.other.example', 'variable': 'OTHER_API_KEY', 'keychain': 'openwiz-other'}
+        cases = [
+            {'devin': other},
+            {'synhost': dict(ENTRY, variable='DEVIN_API_KEY')},
+            {'synhost': dict(ENTRY, keychain='openwiz-devin')},
+            {'synhost': ENTRY, 'other': dict(other, variable=ENTRY['variable'])},
+            {'synhost': ENTRY, 'other': dict(other, keychain=ENTRY['keychain'])},
+        ]
+        for idx, obj in enumerate(cases):
+            with self.subTest(obj=obj):
+                path = self.write_registry(json.dumps(obj), 'clash-%d.json' % idx)
+                self.refused(SYN, 'is already used by another host', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+
+    def test_test_registry_clash_with_installed_host_is_refused(self):
+        root = os.path.join(self.folder, 'root')
+        kitdir = os.path.join(root, 'kernel', 'driver-kit')
+        os.makedirs(kitdir)
+        for name in ('hostkey.py', 'hosts.json'):
+            shutil.copy(os.path.join(HERE, name), kitdir)
+        drivers = os.path.join(root, 'drivers')
+        os.mkdir(drivers, 0o700)
+        installed_entry = {'origin': 'https://api.inst.example', 'variable': 'INST_API_KEY',
+                           'keychain': 'openwiz-inst'}
+        for folder_name, record in (
+            ('insthost', {'approval': APPROVAL, 'key_host': installed_entry}),
+            ('brokenhost', {'approval': APPROVAL, 'key_host': {'origin': 'bad'}}),
+        ):
+            folder = os.path.join(drivers, folder_name)
+            os.mkdir(folder, 0o700)
+            for fname, data in (('approval.json', APPROVAL), ('key-host.json', record)):
+                p = os.path.join(folder, fname)
+                with open(p, 'w') as f:
+                    json.dump(data, f)
+                os.chmod(p, 0o600)
+        self.helper = os.path.join(kitdir, 'hostkey.py')
+        cases = [
+            {'insthost': ENTRY},
+            {'brokenhost': ENTRY},
+            {'synhost': dict(ENTRY, variable='INST_API_KEY')},
+            {'synhost': dict(ENTRY, keychain='openwiz-inst')},
+        ]
+        for idx, obj in enumerate(cases):
+            with self.subTest(obj=obj):
+                path = self.write_registry(json.dumps(obj), 'inst-clash-%d.json' % idx)
+                self.refused(SYN, 'is already used by another host', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+
+    def test_every_request_refusal_applies_to_a_test_registry_host(self):
+        path = self.write_registry(json.dumps({'synhost': ENTRY}))
+        self.refused(dict(SYN, method='PUT'), 'method is not GET, POST or DELETE', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+        self.refused(dict(SYN, path='//evil.example/x'), '//', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+        self.refused(dict(SYN, path='/v1/%s' % KEY), 'the request holds the key', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+        self.refused(dict(SYN, body=[1]), 'body is not an object', OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
+        self.refused(dict(SYN, host='otherhost'), UNKNOWN, OPENWIZ_HOSTKEY_TEST_REGISTRY=path)
 
 
 if __name__ == '__main__':

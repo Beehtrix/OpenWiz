@@ -1,0 +1,49 @@
+{
+  "project": "/tmp/synthetic project",
+  "starter": "t3",
+  "now": "2030-01-02T03:00:00Z",
+  "service": "[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Service]\nType=oneshot\nExecStart=openwiz loop fire syn-digest --project \"/tmp/synthetic project\" --starter t3\n",
+  "cases": {
+    "cron-local": {"runner":"cron", "want":["15 9 * * 1-5 openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]"]},
+    "cron-tz-scope": {"runner":"cron", "supports_tz":true, "effective_zone":"Europe/London", "trigger":{"cron":"15 9 * * 1-5","timezone":"Asia/Tokyo"}, "want":["CRON_TZ=Asia/Tokyo","15 9 * * 1-5 openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]","CRON_TZ=Europe/London"]},
+    "cron-tz-unavailable": {"runner":"cron", "trigger":{"cron":"15 9 * * 1-5","timezone":"Asia/Tokyo"}, "want":["cron-timezone","trigger.timezone"]},
+    "cron-tz-unknown": {"runner":"cron", "supports_tz":true, "effective_zone":null, "want":["cron-timezone","trigger.timezone"]},
+    "cron-single-number-step": {"runner":"cron", "trigger":{"cron":"5/10 9 * * *","timezone":"UTC"}, "want":["5,15,25,35,45,55 9 * * * openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]"]},
+    "cron-wildcard-step-or": {"runner":"cron", "trigger":{"cron":"0 9 */10 * 1","timezone":"UTC"}, "want":["0 9 1,11,21,31 * 1 openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]"]},
+    "cron-unsupported-expression": {"runner":"cron", "cron_exact":false, "want":["cron-expression","trigger.cron"]},
+    "cron-percent": {"runner":"cron", "project":"/tmp/synthetic%project", "want":["cron-text","project"]},
+    "cron-name-percent": {"runner":"cron", "name":"Synthetic 100% digest", "want":["cron-text","name"]},
+    "cron-at": {"runner":"cron", "trigger":{"at":"2030-01-02T03:04:05Z"}, "want":["cron-once","trigger.at"]},
+    "cron-in": {"runner":"cron", "trigger":{"in":"30m"}, "want":["cron-once","trigger.in"]},
+    "cron-webhook": {"runner":"cron", "trigger":{"webhook":true}, "want":["no-webhook","trigger.webhook"]},
+    "systemd-webhook": {"runner":"systemd", "trigger":{"webhook":true}, "want":["no-webhook","trigger.webhook"]},
+    "systemd-weekdays": {"runner":"systemd", "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=Mon,Tue,Wed,Thu,Fri *-*-* 09:15:00 UTC\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-single-number-step": {"runner":"systemd", "trigger":{"cron":"5/10 9 * * *","timezone":"UTC"}, "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=*-*-* 09:05,15,25,35,45,55:00 UTC\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-cron-or": {"runner":"systemd", "trigger":{"cron":"0-30/15 4 1,15 2 5","timezone":"America/Los_Angeles"}, "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=*-02-01,15 04:00,15,30:00 America/Los_Angeles\nOnCalendar=Fri *-02-* 04:00,15,30:00 America/Los_Angeles\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-unrepresentable": {"runner":"systemd", "trigger":{"cron":"0 9 31 2 *","timezone":"UTC"}, "want":["systemd-calendar","trigger.cron"]},
+    "systemd-at": {"runner":"systemd", "trigger":{"at":"2030-01-01T22:04:05.125-05:00"}, "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=2030-01-02 03:04:05.125 UTC\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-in": {"runner":"systemd", "trigger":{"in":"30m"}, "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=2030-01-02 03:30:00 UTC\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-in-retry": {"runner":"systemd", "trigger":{"in":"30m"}, "deadline":"2030-01-02T03:10:00Z", "want":"[Unit]\nDescription=Synthetic digest [wizloop:syn-digest]\n\n[Timer]\nOnCalendar=2030-01-02 03:10:00 UTC\nAccuracySec=1us\nUnit=wizloop-syn-digest.service\n\n[Install]\nWantedBy=timers.target\n"},
+    "systemd-submicrosecond": {"runner":"systemd", "trigger":{"at":"2030-01-02T03:04:05.1250001Z"}, "want":["systemd-calendar","trigger.at"]},
+    "systemd-in-overflow": {"runner":"systemd", "trigger":{"in":"999999999d"}, "want":["systemd-calendar","trigger.in"]},
+    "no-cron-starter": {"runner":"cron", "starter":null, "want":["cron-starter","starter"]},
+    "no-systemd-starter": {"runner":"systemd", "starter":null, "want":["cron-starter","starter"]},
+    "old-thread": {"runner":"cron", "thread":"same", "want":["cron-thread","thread"]},
+    "unsupported-agent": {"runner":"systemd", "agent_exact":false, "want":["cron-agent","agent"]},
+    "ungrantable-secrets": {"runner":"systemd", "grants_exact":false, "want":["cron-secrets","secrets"]}
+  },
+  "retry": {
+    "before": "SHELL=/bin/sh\n5 8 * * * /usr/bin/true\n*/15 8 * * * openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]\n17 10 * * * /usr/bin/true\n",
+    "after": "SHELL=/bin/sh\n5 8 * * * /usr/bin/true\n15 9 * * 1-5 openwiz loop fire syn-digest --project '/tmp/synthetic project' --starter t3 # Synthetic digest [wizloop:syn-digest]\n17 10 * * * /usr/bin/true\n",
+    "failed_read": ["cron-read","scheduler"],
+    "duplicate": ["cron-marker","id"]
+  },
+  "fire": {
+    "quiet-zero": {"exit":0, "stdout":"", "starts":0, "record":"quiet"},
+    "quiet-one": {"exit":1, "stdout":"", "starts":0, "record":"quiet"},
+    "output": {"exit":1, "stdout":"Synthetic work\n", "starts":1, "record":"ok"},
+    "no-check": {"exit":null, "stdout":"", "starts":1, "record":"ok"},
+    "failed": {"exit":2, "stdout":"Synthetic work\n", "starts":0, "record":null},
+    "timed-out": {"exit":"timeout", "stdout":"Synthetic work\n", "starts":0, "record":null}
+  }
+}

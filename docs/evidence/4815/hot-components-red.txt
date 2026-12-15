@@ -1,0 +1,44 @@
+test_adopt_rejects_unsupported_tar_types_before_extraction (__main__.HotComponents.test_adopt_rejects_unsupported_tar_types_before_extraction) ...
+  test_adopt_rejects_unsupported_tar_types_before_extraction (__main__.HotComponents.test_adopt_rejects_unsupported_tar_types_before_extraction) (member_type=b'S') ... FAIL
+  test_adopt_rejects_unsupported_tar_types_before_extraction (__main__.HotComponents.test_adopt_rejects_unsupported_tar_types_before_extraction) (member_type=b'7') ... FAIL
+test_swap_checks_remaining_logical_bytes_before_extraction (__main__.HotComponents.test_swap_checks_remaining_logical_bytes_before_extraction) ... FAIL
+test_short_member_read_leaves_installed_data_for_retry (__main__.HotComponents.test_short_member_read_leaves_installed_data_for_retry) ... FAIL
+
+======================================================================
+FAIL: test_adopt_rejects_unsupported_tar_types_before_extraction (__main__.HotComponents.test_adopt_rejects_unsupported_tar_types_before_extraction) (member_type=b'S')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/test_hot_components.py", line 367, in test_adopt_rejects_unsupported_tar_types_before_extraction
+    with self.assertRaisesRegex(install.Refused, 'unsafe payload member'):
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_adopt_rejects_unsupported_tar_types_before_extraction (__main__.HotComponents.test_adopt_rejects_unsupported_tar_types_before_extraction) (member_type=b'7')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/test_hot_components.py", line 367, in test_adopt_rejects_unsupported_tar_types_before_extraction
+    with self.assertRaisesRegex(install.Refused, 'unsafe payload member'):
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_swap_checks_remaining_logical_bytes_before_extraction (__main__.HotComponents.test_swap_checks_remaining_logical_bytes_before_extraction)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/test_hot_components.py", line 383, in test_swap_checks_remaining_logical_bytes_before_extraction
+    with self.assertRaisesRegex(install.Refused, 'logical byte limit'):
+AssertionError: Refused not raised
+
+======================================================================
+FAIL: test_short_member_read_leaves_installed_data_for_retry (__main__.HotComponents.test_short_member_read_leaves_installed_data_for_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tools/install/test_hot_components.py", line 406, in test_short_member_read_leaves_installed_data_for_retry
+    with self.assertRaisesRegex(install.Refused, 'incomplete payload member'):
+AssertionError: Refused not raised
+
+----------------------------------------------------------------------
+Ran 3 tests
+
+FAILED (failures=4)
+
+exit status: 1

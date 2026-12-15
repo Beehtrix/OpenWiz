@@ -41,6 +41,16 @@ A start can carry the effort the user set for the role, as it carries the model.
 - **E3. It says so.** Right under its login line ([section 2](#the-login-line)), every driver's README has one `Effort:` line: `Effort: passed as <flag or setting>` or `Effort: the host can't set it (<why>)`. When it differs by harness, a short table of harness, flag or `can't (<why>)` follows. A driver that can't set effort for any harness leaves `effort` out of `can`. It is never sent the field, and refuses it under D1 as today.
 - **E4. Callers never drop it.** When the user set an effort for a role, a caller sends it only to a driver whose `can` lists `effort`. Through any other driver, it starts nothing. A refusal with the refusal text above also starts nothing. A caller never retries without the effort.
 
+### Full
+
+A driver may cap how many agents run on its host at once. At its cap, it says the host is full, so a caller can try another host or wait.
+
+- **F1. Full is a refusal.** A driver that can't take one more run refuses `start` under D3 (exit 1) and starts nothing. Its `next` is exactly `this host is full: start on the next host, or wait for a free place`. Its `error` names the host and the count, as in `local is full: 2 of 2 agents are running`.
+- **F2. Only `start` answers full.** `wake` and `stop` are never refused as full: a wake reaches its own run (D5), and a stop ends it (D6), whatever the count.
+- **F3. Nothing new to read.** There is no `can` entry and no schema change: [`driver-kit/schema.json`](driver-kit/schema.json) and every driver's `schema.json` stay as they are. A caller that knows this section tells full from any other refusal by that exact `next` text alone. A caller that predates this section reads the answer as an ordinary refusal.
+- **F4. The cap is the machine's.** A cap is the machine's own setting, read by the driver from its environment and never sent in an input (D1).
+- **F5. It says so.** A driver's README documents its cap variable on one `Cap:` line right under its `Effort:` line ([E3](#effort)), as in `Cap: OPENWIZ_LOCAL_MAX`, or says `Cap: none`.
+
 ### Optional usage
 
 `driver usage` reads one JSON object on stdin with one field, `accounts`, an

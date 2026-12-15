@@ -15,6 +15,9 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'kernel', 'driver-kit'))
+from adapter_tests import tracker
+sys.path.pop(0)
 ROOT = os.path.join(HERE, '..', '..')
 DRIVER = os.path.join(HERE, 'driver')
 KIT = os.path.join(ROOT, 'kernel', 'driver-kit', 'kit.py')
@@ -42,16 +45,6 @@ fixture = importlib.machinery.SourceFileLoader('fake_openhands', os.path.join(HE
 spec = importlib.util.spec_from_loader(fixture.name, fixture)
 fake = importlib.util.module_from_spec(spec)
 fixture.exec_module(fake)
-
-
-def tracker(folder):
-    path = os.path.join(folder, 'tracker.json')
-    old = '<!-- openwiz:status v1 -->\nagent: builder\nstate: stopped\nharness: Fake\nmodel: m\n' \
-          'skills: build-ticket@0.1.2\nstep: an earlier run\ntime: 2030-01-02T03:04:05Z\n'
-    with open(path, 'w') as f:
-        json.dump({'record_authors': ['Example-Bot[bot]'], 'comments': [
-            {'id': 1, 'author': 'example-bot[bot]', 'updated_at': '2030-01-02T03:04:05Z', 'body': old}]}, f)
-    return path
 
 
 class Driver(unittest.TestCase):
@@ -312,6 +305,69 @@ class Driver(unittest.TestCase):
                         patch.object(module, 'conversation', side_effect=module.Refused('the key helper gave no answer')):
                     with self.assertRaisesRegex(module.Refused, 'sandbox did not come back'):
                         module.send(run, conv, {}, 100)
+
+    def test_recover_start_zero_wait_keeps_request_timeout_floor(self):
+        loader = importlib.machinery.SourceFileLoader('driver', DRIVER)
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        run = '00000000-0000-4000-8000-0000000000ff'
+        for reply, pattern in ((('unknown', None), 'may have started'), (('failed', None), 'never started')):
+            with self.subTest(state=reply[0]):
+                timeouts = []
+
+                def lookup(seen_run, timeout):
+                    self.assertEqual(seen_run, run)
+                    timeouts.append(timeout)
+                    return reply
+
+                with patch.object(module, 'WAIT', 0.0), \
+                        patch.object(module, 'lookup', lookup), \
+                        patch.object(module, 'forget_start', lambda _: None), \
+                        patch.object(module.time, 'sleep', side_effect=AssertionError('must not sleep when WAIT=0')):
+                    with self.assertRaisesRegex(module.Refused, pattern):
+                        module.recover_start(run, 'no reply')
+                self.assertEqual(len(timeouts), 1)
+                self.assertGreaterEqual(timeouts[0], 5.0)
+                self.assertLessEqual(timeouts[0], 110.0)
+
+    def test_send_near_deadline_keeps_request_timeout_floor(self):
+        loader = importlib.machinery.SourceFileLoader('driver', DRIVER)
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+        loader.exec_module(module)
+        run = '00000000-0000-4000-8000-0000000000ff'
+        conv = {'sandbox_status': 'PAUSED', 'sandbox_id': 'sandbox-synthetic-0'}
+        clock = [10.0]
+        timeouts = []
+        sends = [0]
+
+        def act(*args, timeout, **kwargs):
+            timeouts.append((args[2], timeout))
+            clock[0] += 0.01
+            if args[2].endswith('/send-message'):
+                sends[0] += 1
+                return (409, None) if sends[0] == 1 else (200, {})
+            return 200, {}
+
+        def conversation(seen_run, timeout):
+            self.assertEqual(seen_run, run)
+            timeouts.append(('conversation', timeout))
+            clock[0] += 0.01
+            return {'sandbox_status': 'RUNNING', 'sandbox_id': 'sandbox-synthetic-0'}
+
+        with patch.object(module, 'POLL', 0.01), \
+                patch.object(module.time, 'monotonic', lambda: clock[0]), \
+                patch.object(module.time, 'sleep', lambda _: None), \
+                patch.object(module, 'act', act), \
+                patch.object(module, 'conversation', conversation):
+            module.send(run, conv, {}, 10.05)
+        self.assertEqual([kind for kind, _ in timeouts],
+                         ['/api/v1/sandboxes/sandbox-synthetic-0/resume',
+                          '/api/v1/app-conversations/%s/send-message' % run,
+                          'conversation',
+                          '/api/v1/app-conversations/%s/send-message' % run])
+        for kind, timeout in timeouts:
+            self.assertGreaterEqual(timeout, 5.0, kind)
+            self.assertLessEqual(timeout, 110.0, kind)
 
     def test_teardown_without_proc(self):
         with patch.object(os, 'listdir', side_effect=FileNotFoundError):
