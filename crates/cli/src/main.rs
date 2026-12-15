@@ -50,6 +50,17 @@ pub fn dispatch(discovery: openwiz_adapter_cloudroom::locate::Discovery) -> Exit
     if args == ["--build-identity"] {
         return build_identity();
     }
+    if args.first().is_some_and(|a| a == "--version" || a == "-V") {
+        let mut request = openwiz_cli::response::Request::new(&args);
+        request.command = "version";
+        let code = openwiz_cli::response::run(
+            &request,
+            &mut io::stdout().lock(),
+            &mut io::stderr().lock(),
+            |stdout, stderr| openwiz_cli::version::run(&args, stdout, stderr),
+        );
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
+    }
     if args.first().is_some_and(|a| a == "init") {
         return ExitCode::from(
             u8::try_from(openwiz_cli::init::run(

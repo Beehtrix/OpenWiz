@@ -18,6 +18,82 @@ pub mod usage;
 pub mod usage_args;
 pub mod usage_history;
 
+pub mod version {
+    use std::ffi::OsString;
+    use std::io::Write;
+
+    pub const USAGE: &str = "  openwiz --version | -V\n";
+    pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+    pub const COMMIT: &str = match option_env!("OPENWIZ_SERVICE_BUILD") {
+        Some(commit) => commit,
+        None => "unavailable",
+    };
+    pub const RELEASE_BUILD: bool = match option_env!("OPENWIZ_RELEASE_BUILD") {
+        Some(value) => matches!(value.as_bytes(), b"1"),
+        None => false,
+    };
+
+    pub fn short_commit(commit: &str) -> &str {
+        let valid = commit.len() == 40
+            && commit
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+        if valid { &commit[..7] } else { "unavailable" }
+    }
+
+    pub fn build_kind(version: &str, debug_assertions: bool, release_build: bool) -> &'static str {
+        if release_build && !debug_assertions && !version.contains('-') {
+            "release build"
+        } else {
+            "source build"
+        }
+    }
+
+    pub fn format_line(
+        version: &str,
+        commit: &str,
+        debug_assertions: bool,
+        release_build: bool,
+    ) -> String {
+        format!(
+            "openwiz {version} ({}) {}\n",
+            short_commit(commit),
+            build_kind(version, debug_assertions, release_build)
+        )
+    }
+
+    pub fn render() -> String {
+        format_line(VERSION, COMMIT, cfg!(debug_assertions), RELEASE_BUILD)
+    }
+
+    pub fn parse(args: &[OsString]) -> Result<(), &'static str> {
+        match args {
+            [flag] if flag == "--version" || flag == "-V" => Ok(()),
+            [flag, ..] if flag == "--version" || flag == "-V" => {
+                Err("--version takes no arguments")
+            }
+            _ => Err("expected --version or -V"),
+        }
+    }
+
+    pub fn run(args: &[OsString], stdout: &mut dyn Write, stderr: &mut dyn Write) -> i32 {
+        if let Err(message) = parse(args) {
+            let _ = writeln!(stderr, "openwiz: {message} (see openwiz --help)");
+            return crate::EXIT_USAGE;
+        }
+        let text = render();
+        if stdout
+            .write_all(text.as_bytes())
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            let _ = writeln!(stderr, "openwiz: could not write output");
+            return crate::EXIT_READ_FAILED;
+        }
+        crate::EXIT_OK
+    }
+}
+
 use std::collections::HashSet;
 use std::io::Write;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -96,7 +172,7 @@ Usage:
 {fleets_usage}{fleet_usage}{tick_usage}{receipt_usage}{loops_usage}{loop_files_usage}{init_usage}{github_usage}  openwiz help --agent
   openwiz help
   openwiz --help
-
+{version_usage}
   help --agent  compact JSON catalogue of shipped commands, flags, effects,
                 success schemas and exits; no source calls or state changes
 
@@ -176,6 +252,7 @@ prints no JSON error. Diagnostics may appear on stderr either way.
         receipt_usage = receipt::USAGE,
         receipt_help = receipt::HELP,
         receipt_exit_codes = receipt::EXIT_CODES,
+        version_usage = version::USAGE,
     )
 }
 
