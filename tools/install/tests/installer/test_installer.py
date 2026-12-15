@@ -411,10 +411,13 @@ class Repair(Installer):
 
 class Path_(Installer):
     def test_install_prints_where_openwiz_is_and_link_previews_then_links_on_yes(self):
-        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                                     '--root', str(self.root), '--no-link')
+        self.assertEqual((code, value['linked']), (0, False), value)
         self.assertEqual(value['openwiz'], str(self.root / 'current/openwiz'))
         self.assertIn('install link --root ' + str(self.root), value['next'])
         link = self.home / '.local/bin/openwiz'
+        self.assertFalse(link.parent.exists())
         code, value = self.run_entry('link', '--root', str(self.root))
         self.assertEqual((code, value['outcome'], value['link'], value['to']),
                          (0, 'preview', str(link), str(self.root / 'current/openwiz')), value)
@@ -423,6 +426,75 @@ class Path_(Installer):
         self.assertEqual((code, value['outcome']), (0, 'linked'), value)
         self.assertEqual(os.readlink(link), str(self.root / 'current/openwiz'))
         self.assertEqual(self.run_entry('link', '--root', str(self.root), '--yes')[1]['outcome'], 'linked')
+
+    def test_install_links_by_default_prints_one_path_line_and_touches_no_shell_profiles(self):
+        profiles = ('.bashrc', '.zshrc', '.profile')
+        absent_profiles = ('.bash_profile', '.zprofile', '.config/fish/config.fish')
+        for name in profiles:
+            (self.home / name).write_text('# synthetic ' + name + '\n', encoding='utf-8')
+        before = {name: ((self.home / name).read_bytes(), (self.home / name).stat().st_mtime_ns) for name in profiles}
+        os.environ['PATH'] = '/usr/bin:/bin'
+        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                                     '--root', str(self.root))
+        link = self.home / '.local/bin/openwiz'
+        expected_cmd = 'export PATH="$HOME/.local/bin:$PATH"'
+        self.assertEqual((code, value['outcome'], value['linked'], value['on_path']),
+                         (0, 'installed', True, False), value)
+        self.assertEqual(value['link'], str(link))
+        self.assertEqual(value['path_command'], expected_cmd)
+        self.assertIn(expected_cmd, value['next'])
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(os.readlink(link), str(self.root / 'current/openwiz'))
+        found = subprocess.run(['/bin/sh', '-c', value['path_command'] + ' && command -v openwiz'],
+                               capture_output=True, text=True,
+                               env={'PATH': '/usr/bin:/bin', 'HOME': str(self.home)})
+        self.assertEqual((found.returncode, found.stdout.strip()), (0, str(link)), found.stderr)
+        for name in profiles:
+            self.assertEqual(((self.home / name).read_bytes(), (self.home / name).stat().st_mtime_ns), before[name])
+        for name in absent_profiles:
+            self.assertFalse(os.path.lexists(self.home / name), name)
+        os.environ['PATH'] = f'{link.parent}{os.pathsep}/usr/bin:/bin'
+        code, again = self.run_entry('install', '--assets', str(self.assets('assets-reinstall')),
+                                     '--target', TARGET, '--root', str(self.root))
+        self.assertEqual((code, again['outcome'], again['linked'], again['on_path']),
+                         (0, 'installed', True, True), again)
+        self.assertNotIn('path_command', again)
+        self.assertIn('Run openwiz from any terminal.', again['next'])
+
+    def test_install_never_replaces_existing_file_or_links_through_unsafe_bin_dir(self):
+        link = self.home / '.local/bin/openwiz'
+        link.parent.mkdir(parents=True)
+        link.write_text('synthetic user program', encoding='utf-8')
+        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                                     '--root', str(self.root))
+        self.assertEqual((code, value['outcome'], value['linked']), (0, 'installed', False), value)
+        self.assertEqual(link.read_text(encoding='utf-8'), 'synthetic user program')
+        self.assertIn(str(link) + ' already exists', value['next'])
+
+        spaced = self.base / 'spaced home'
+        spaced.mkdir(mode=0o700)
+        outside = self.base / 'outside-bin'
+        outside.mkdir(mode=0o700)
+        (spaced / '.local').mkdir(mode=0o700)
+        os.symlink(outside, spaced / '.local/bin')
+        with patch.dict(os.environ, {'HOME': str(spaced), 'PATH': '/usr/bin:/bin'}):
+            code, safe = self.run_entry('install', '--assets', str(self.assets('assets-symlink')),
+                                        '--target', TARGET, '--root', str(spaced / '.local/lib/openwiz'))
+        self.assertEqual((code, safe['outcome'], safe['linked']), (0, 'installed', False), safe)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertTrue((spaced / '.local/bin').is_symlink())
+
+        clean_spaced = self.base / 'clean spaced home'
+        clean_spaced.mkdir(mode=0o700)
+        with patch.dict(os.environ, {'HOME': str(clean_spaced), 'PATH': '/usr/bin:/bin'}):
+            code, spaced_res = self.run_entry('install', '--assets', str(self.assets('assets-spaced')),
+                                              '--target', TARGET, '--root', str(clean_spaced / '.local/lib/openwiz'))
+        self.assertEqual((code, spaced_res['outcome'], spaced_res['linked']), (0, 'installed', True), spaced_res)
+        found = subprocess.run(['/bin/sh', '-c', spaced_res['path_command'] + ' && command -v openwiz'],
+                               capture_output=True, text=True,
+                               env={'PATH': '/usr/bin:/bin', 'HOME': str(clean_spaced)})
+        self.assertEqual((found.returncode, found.stdout.strip()),
+                         (0, str(clean_spaced / '.local/bin/openwiz')), found.stderr)
 
     def sh_finds_openwiz(self, path_value, cwd=None):
         return subprocess.run(['/bin/sh', '-c', 'command -v openwiz'], cwd=str(cwd or self.base), capture_output=True,
@@ -434,6 +506,7 @@ class Path_(Installer):
         sibling = self.base / 'sibling'
         sibling.mkdir()
         self.addCleanup(os.chdir, os.getcwd())
+        expected_cmd = 'export PATH="$HOME/.local/bin:$PATH"'
         for entry in ('.local/bin', './.local/bin/'):
             with self.subTest(entry=entry):
                 path_value = f'{entry}{os.pathsep}/usr/bin:/bin'
@@ -443,13 +516,13 @@ class Path_(Installer):
                 self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', True), value)
                 self.assertNotIn('any terminal', value['next'])
                 self.assertEqual(value['next'], 'openwiz runs by name only from %s, through the relative PATH entry '
-                                 '%s; to run it elsewhere, add %s to PATH.' % (self.home, entry, bin_dir))
+                                 '%s; to run it elsewhere, run: %s' % (self.home, entry, expected_cmd))
                 self.assertTrue(self.sh_finds_openwiz(path_value, self.home))
                 self.assertFalse(self.sh_finds_openwiz(path_value, sibling))
                 os.chdir(str(sibling))
                 code, value = self.run_entry('link', '--root', str(self.root), '--yes')
                 self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', False), value)
-                self.assertEqual(value['next'], 'Add %s to PATH to run openwiz by name.' % bin_dir)
+                self.assertEqual(value['next'], '%s is not on PATH; run: %s' % (bin_dir, expected_cmd))
         path_value = f'.local/bin{os.pathsep}{bin_dir}{os.pathsep}/usr/bin:/bin'
         os.environ['PATH'] = path_value
         os.chdir(str(self.home))
@@ -459,7 +532,7 @@ class Path_(Installer):
     def test_link_on_path_matches_what_the_shell_can_find(self):
         self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
         bin_dir = self.home / '.local/bin'
-        bin_dir.mkdir(parents=True)
+        bin_dir.mkdir(parents=True, exist_ok=True)
         (bin_dir / 'inner').mkdir()
         elsewhere = self.base / 'elsewhere'
         (elsewhere / 'deep').mkdir(parents=True)
@@ -484,10 +557,11 @@ class Path_(Installer):
                 self.assertEqual((code, value['outcome'], value['on_path']), (0, 'linked', expected), value)
                 self.assertEqual(self.sh_finds_openwiz(path_value), expected, label)
                 self.assertEqual(value['next'], 'Run openwiz from any terminal.' if expected else
-                                 'Add %s to PATH to run openwiz by name.' % bin_dir)
+                                 '%s is not on PATH; run: export PATH="$HOME/.local/bin:$PATH"' % bin_dir)
 
     def test_link_preview_reports_on_path_before_the_bin_folder_exists(self):
-        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                       '--root', str(self.root), '--no-link')
         bin_dir = self.home / '.local/bin'
         self.assertFalse(bin_dir.exists())
         for label, extra_path, expected in (
@@ -515,7 +589,7 @@ class Path_(Installer):
     def test_the_printed_link_commands_carry_a_custom_state_root(self):
         state = self.base / 'synthetic state'
         code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
-                                     '--root', str(self.root), '--state-root', str(state))
+                                     '--root', str(self.root), '--state-root', str(state), '--no-link')
         self.assertEqual(code, 0, value)
         preview = shlex.split(value['next'].split('run ', 1)[1].split(' to preview')[0])
         self.assertEqual(preview, ['install', 'link', '--root', str(self.root), '--state-root', str(state)])
@@ -526,7 +600,8 @@ class Path_(Installer):
         self.assertEqual(self.run_entry(*confirm[1:])[1]['outcome'], 'linked')
 
     def test_link_never_replaces_the_users_own_openwiz(self):
-        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                       '--root', str(self.root), '--no-link')
         link = self.home / '.local/bin/openwiz'
         link.parent.mkdir(parents=True)
         link.write_text('synthetic user program')
@@ -592,7 +667,8 @@ class Path_(Installer):
         self.assertEqual(os.readlink(link), str(second / 'current/openwiz'))
 
     def test_remove_never_deletes_foreign_file_or_other_root_bin_link(self):
-        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET, '--root', str(self.root))
+        self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+                       '--root', str(self.root), '--no-link')
         link = self.home / '.local/bin/openwiz'
         link.parent.mkdir(parents=True, exist_ok=True)
         other_target = str(self.base / 'other-root/current/openwiz')
@@ -1032,6 +1108,102 @@ class EarlyChannel(Installer):
         self.assertIn('`beside`', removal)
         self.assertIn('`contracts`', removal)
         self.assertIn('`.claude-plugin`', removal)
+
+
+class CoreSkills(Installer):
+    CORE = ('build-ticket', 'grill', 'install', 'launch-fleet', 'review-ticket', 'setup', 'to-spec', 'to-tickets', 'wiz')
+    EXTRA = ('huntr', 'wayfind')
+
+    def skill_bundle(self, name, shipped, core_bytes=None):
+        files = {f'runtime/skills/{skill}/SKILL.md': f'---\nname: {skill}\n---\nSynthetic {skill}.\n'.encode()
+                 for skill in shipped}
+        if core_bytes is not None:
+            files['runtime/skills/install/core.json'] = core_bytes
+        return self.assets(name, override=files)
+
+    def core_json(self, skills):
+        return (json.dumps({'schema': 'openwiz.core-skills.v1', 'skills': list(skills)}, indent=2) + '\n').encode()
+
+    def test_install_skills_copies_core_only_adds_extra_and_all_copies_everything(self):
+        (self.home / '.claude').mkdir(mode=0o700)
+        shipped = sorted(self.CORE + self.EXTRA)
+        assets = self.skill_bundle('assets-core', shipped, self.core_json(self.CORE))
+        self.assertEqual(self.run_entry('install', '--assets', str(assets), '--target', TARGET,
+                                        '--root', str(self.root), '--no-link')[0], 0)
+        code, value = self.run_entry('skills', '--root', str(self.root))
+        self.assertEqual((code, value['outcome'], value['skills'], value['not_shipped']),
+                         (0, 'installed', list(self.CORE), []), value)
+        self.assertEqual(sorted(p.name for p in (self.home / '.claude/skills').iterdir()), list(self.CORE))
+        self.assertEqual(sorted(p.name for p in (self.root / 'skills').iterdir()), list(self.CORE))
+        plugin = json.loads((self.home / '.claude/.claude-plugin/plugin.json').read_text(encoding='utf-8'))
+        self.assertEqual(plugin['skills'], ['./skills/' + n for n in self.CORE])
+
+        code, added = self.run_entry('skills', '--root', str(self.root), '--skill', 'huntr')
+        want_added = sorted(self.CORE + ('huntr',))
+        self.assertEqual((code, added['outcome'], added['skills'], added['not_shipped']),
+                         (0, 'installed', want_added, []), added)
+        self.assertEqual(sorted(p.name for p in (self.home / '.claude/skills').iterdir()), want_added)
+
+        code, bad = self.run_entry('skills', '--root', str(self.root), '--skill', 'missing-skill')
+        self.assertEqual((code, bad['outcome']), (5, 'refused'), bad)
+        self.assertEqual(sorted(p.name for p in (self.home / '.claude/skills').iterdir()), want_added)
+
+        code, full = self.run_entry('skills', '--root', str(self.root), '--all')
+        self.assertEqual((code, full['outcome'], full['skills'], full['not_shipped']),
+                         (0, 'installed', shipped, []), full)
+        self.assertEqual(sorted(p.name for p in (self.home / '.claude/skills').iterdir()), shipped)
+
+        self.assertEqual(self.run_entry('skills', '--root', str(self.root), '--all', '--skill', 'huntr')[0], 2)
+        self.assertEqual(self.run_entry('skills', '--root', str(self.root), '--skill', '../escape')[0], 2)
+
+    def test_missing_core_skill_reports_not_shipped_and_bad_core_json_fails_closed(self):
+        (self.home / '.claude').mkdir(mode=0o700)
+        shipped = [n for n in self.CORE if n != 'wiz'] + list(self.EXTRA)
+        assets = self.skill_bundle('assets-missing-core', shipped, self.core_json(self.CORE))
+        self.assertEqual(self.run_entry('install', '--assets', str(assets), '--target', TARGET,
+                                        '--root', str(self.root), '--no-link')[0], 0)
+        code, value = self.run_entry('skills', '--root', str(self.root))
+        expected = [n for n in self.CORE if n != 'wiz']
+        self.assertEqual((code, value['outcome'], value['skills'], value['not_shipped']),
+                         (0, 'partial', expected, ['wiz']), value)
+        self.assertEqual(sorted(p.name for p in (self.home / '.claude/skills').iterdir()), expected)
+
+        bad_cases = (
+            ('not-json', b'{bad\n'),
+            ('array', b'["install"]\n'),
+            ('wrong-schema', b'{"schema":"openwiz.core-skills.v9","skills":["install"]}\n'),
+            ('extra-key', b'{"schema":"openwiz.core-skills.v1","skills":["install"],"extra":1}\n'),
+            ('duplicate-key', b'{"schema":"openwiz.core-skills.v1","skills":["install"],"skills":["setup"]}\n'),
+            ('empty-list', b'{"schema":"openwiz.core-skills.v1","skills":[]}\n'),
+            ('duplicate-skill', b'{"schema":"openwiz.core-skills.v1","skills":["install","install"]}\n'),
+            ('bad-name', b'{"schema":"openwiz.core-skills.v1","skills":["../evil"]}\n'),
+            ('non-string', b'{"schema":"openwiz.core-skills.v1","skills":[123]}\n'),
+            ('all-unshipped', b'{"schema":"openwiz.core-skills.v1","skills":["ghost-skill"]}\n'),
+        )
+        for label, payload in bad_cases:
+            with self.subTest(case=label):
+                root = self.base / ('root-' + label)
+                home = self.base / ('home-' + label)
+                (home / '.claude').mkdir(parents=True, mode=0o700)
+                bad_assets = self.skill_bundle('assets-' + label, ('install', 'setup'), payload)
+                with patch.dict(os.environ, {'HOME': str(home)}):
+                    self.assertEqual(self.run_entry('install', '--assets', str(bad_assets), '--target', TARGET,
+                                                    '--root', str(root), '--no-link')[0], 0)
+                    code, refused = self.run_entry('skills', '--root', str(root))
+                self.assertEqual((code, refused['outcome']), (5, 'refused'), refused)
+                self.assertFalse((home / '.claude/skills').exists())
+                self.assertFalse((root / 'skills').exists())
+
+        legacy_root = self.base / 'root-legacy'
+        legacy_home = self.base / 'home-legacy'
+        (legacy_home / '.claude').mkdir(parents=True, mode=0o700)
+        legacy_assets = self.skill_bundle('assets-legacy', ('grill', 'huntr', 'setup'), core_bytes=None)
+        with patch.dict(os.environ, {'HOME': str(legacy_home)}):
+            self.assertEqual(self.run_entry('install', '--assets', str(legacy_assets), '--target', TARGET,
+                                            '--root', str(legacy_root), '--no-link')[0], 0)
+            code, legacy = self.run_entry('skills', '--root', str(legacy_root))
+        self.assertEqual((code, legacy['outcome'], legacy['skills'], legacy['not_shipped']),
+                         (0, 'installed', ['grill', 'huntr', 'setup'], []), legacy)
 
 
 if __name__ == '__main__':
