@@ -264,14 +264,14 @@ class InstallPhrase(unittest.TestCase):
         guide = (ROOT / 'docs/install.md').read_text(encoding='utf-8')
         self.assertEqual(pin_failures(section, guide, version), [])
         for needed in (SKILL_010, '`0.1.0`', 'docs/install.md#openwiz-010', '`v0.1.0`', MISSING_LOCK,
-                       'including `v0.1.1` and `v0.1.2`', 'openwiz=$(mktemp -d)',
-                       "not the `commit` in that tag's `wizskills.lock`", 'expect build identity `0.1.2`',
-                       'When `<version>` is not `0.1.2`, stop unless that guide expects `<version>`'):
+                       'including `v0.1.1`, `v0.1.2` and `v0.1.3`', 'openwiz=$(mktemp -d)',
+                       "not the `commit` in that tag's `wizskills.lock`", 'expect build identity `0.1.3`',
+                       'When `<version>` is not `0.1.3`, stop unless that guide expects `<version>`'):
             self.assertIn(needed, section)
         self.assertNotEqual(commit, SKILL_010_COMMIT)
         self.assertNotIn('blob/%s/' % commit, section)
         self.assertNotIn('blob/%s/' % commit, guide)
-        for needed in ('command reference for OpenWiz 0.1.2', 'ARM64 (aarch64)',
+        for needed in ('command reference for OpenWiz 0.1.3', 'ARM64 (aarch64)',
                        'hard `GLIBC_2.39` requirement does not start'):
             self.assertIn(needed, guide)
         self.assertNotIn('command reference for that same tag', guide)
