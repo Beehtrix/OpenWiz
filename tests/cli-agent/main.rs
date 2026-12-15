@@ -194,6 +194,7 @@ fn cp1_catalogue_covers_the_public_command_flag_and_schema_matrix() {
         ("context.undo", "--json"),
         ("usage", "--json --record"),
         ("receipt", "--json"),
+        ("version", ""),
     ];
     let commands = catalogue["commands"].as_array().unwrap();
     assert_eq!(commands.len(), matrix.len());
@@ -294,6 +295,10 @@ fn cp1_catalogue_covers_the_public_command_flag_and_schema_matrix() {
                 "context" => drop(openwiz_cli::context::parse(&args[1..]).unwrap()),
                 "usage" => drop(openwiz_cli::usage_args::parse(&args[1..]).unwrap()),
                 "receipt" => drop(openwiz_cli::receipt::parse(&os).unwrap()),
+                "--version" | "-V" => openwiz_cli::version::parse(
+                    &args.iter().map(OsString::from).collect::<Vec<_>>(),
+                )
+                .unwrap(),
                 other => panic!("unexpected shipped command {other}"),
             }
         }
@@ -457,7 +462,7 @@ fn cp1_advertised_flags_are_accepted_by_the_shipped_public_parsers() {
                 }
                 continue;
             }
-            "init" | "init.apply" => continue,
+            "init" | "init.apply" | "version" => continue,
             "context" | "context.apply" | "context.undo" => {
                 let mut base: Vec<String> = command["argv"]
                     .as_array()
@@ -688,7 +693,8 @@ fn cp1_catalogue_is_discoverable_without_sources_or_state() {
             "context.apply",
             "context.undo",
             "usage",
-            "receipt"
+            "receipt",
+            "version"
         ]
     );
     assert!(
