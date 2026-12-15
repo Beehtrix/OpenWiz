@@ -139,15 +139,19 @@ fn version_is_listed_in_help_and_agent_catalogue() {
 fn version_formatting_distinguishes_release_and_source_builds_and_handles_missing_commit() {
     let sha = "0123456789abcdef0123456789abcdef01234567";
     assert_eq!(
-        openwiz_cli::version::format_line("0.1.4", sha, false),
+        openwiz_cli::version::format_line("0.1.4", sha, false, true),
         "openwiz 0.1.4 (0123456) release build\n"
     );
     assert_eq!(
-        openwiz_cli::version::format_line("0.1.4", sha, true),
+        openwiz_cli::version::format_line("0.1.4", sha, false, false),
         "openwiz 0.1.4 (0123456) source build\n"
     );
     assert_eq!(
-        openwiz_cli::version::format_line("0.0.1-dev", sha, false),
+        openwiz_cli::version::format_line("0.1.4", sha, true, true),
+        "openwiz 0.1.4 (0123456) source build\n"
+    );
+    assert_eq!(
+        openwiz_cli::version::format_line("0.0.1-dev", sha, false, true),
         "openwiz 0.0.1-dev (0123456) source build\n"
     );
     for bad in [
@@ -158,7 +162,7 @@ fn version_formatting_distinguishes_release_and_source_builds_and_handles_missin
         "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
     ] {
         assert_eq!(
-            openwiz_cli::version::format_line("0.1.4", bad, false),
+            openwiz_cli::version::format_line("0.1.4", bad, false, true),
             "openwiz 0.1.4 (unavailable) release build\n",
             "bad commit {bad:?}"
         );
@@ -237,6 +241,13 @@ fn compiled_openwiz_binary_version_agrees_with_build_identity() {
     let source = id_json["source"].as_str().unwrap();
     assert_eq!(commit, openwiz_cli::version::short_commit(source));
     assert_eq!(kind, "source build");
+    for flag in ["--version", "-V"] {
+        let err_out = run_bin(&bin, &[flag, "--json"], &empty_cwd);
+        assert_eq!(err_out.status.code(), Some(2));
+        let doc: Value = serde_json::from_slice(&err_out.stdout).unwrap();
+        assert_eq!(doc["schema"], "openwiz.cli-error.v1");
+        assert_eq!(doc["command"], "version");
+    }
     assert_eq!(fs::read_dir(&empty_cwd).unwrap().count(), 0);
 }
 

@@ -28,6 +28,10 @@ pub mod version {
         Some(commit) => commit,
         None => "unavailable",
     };
+    pub const RELEASE_BUILD: bool = match option_env!("OPENWIZ_RELEASE_BUILD") {
+        Some(value) => matches!(value.as_bytes(), b"1"),
+        None => false,
+    };
 
     pub fn short_commit(commit: &str) -> &str {
         let valid = commit.len() == 40
@@ -37,24 +41,29 @@ pub mod version {
         if valid { &commit[..7] } else { "unavailable" }
     }
 
-    pub fn build_kind(version: &str, debug_assertions: bool) -> &'static str {
-        if debug_assertions || version.contains('-') {
-            "source build"
-        } else {
+    pub fn build_kind(version: &str, debug_assertions: bool, release_build: bool) -> &'static str {
+        if release_build && !debug_assertions && !version.contains('-') {
             "release build"
+        } else {
+            "source build"
         }
     }
 
-    pub fn format_line(version: &str, commit: &str, debug_assertions: bool) -> String {
+    pub fn format_line(
+        version: &str,
+        commit: &str,
+        debug_assertions: bool,
+        release_build: bool,
+    ) -> String {
         format!(
             "openwiz {version} ({}) {}\n",
             short_commit(commit),
-            build_kind(version, debug_assertions)
+            build_kind(version, debug_assertions, release_build)
         )
     }
 
     pub fn render() -> String {
-        format_line(VERSION, COMMIT, cfg!(debug_assertions))
+        format_line(VERSION, COMMIT, cfg!(debug_assertions), RELEASE_BUILD)
     }
 
     pub fn parse(args: &[OsString]) -> Result<(), &'static str> {
