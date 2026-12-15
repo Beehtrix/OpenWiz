@@ -5,86 +5,75 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGE = ROOT / 'docs' / 'run-card.md'
-
 REQUIRED_PHRASES = (
-    '# Run card',
-    'Orchestrated by OpenWiz',
-    'openwiz:run-card v1',
-    '| Run card | off |',
-    '| Run card | on |',
-    '## Presence',
-    'docs/agents/fleet.md',
-    'not a model',
-    'Built',
-    'Reviewed',
-    'Merged',
-    'driver',
-    'public repository',
-    'Record authors',
-    'settings.py check',
-    'unknown',
-    '--no-merge',
+    '# Run card', 'Orchestrated by OpenWiz', 'openwiz:run-card v1',
+    '| Run card | off |', '| Run card | on |', '## Presence',
+    'docs/agents/fleet.md', 'not a model', 'Built', 'Reviewed', 'Merged',
+    'driver', 'public repository', 'Record authors', 'settings.py check',
+    'unknown', '--no-merge',
 )
-
 FORBIDDEN_CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]')
+FLEET_LINK = re.compile(r'(?:^|/)fleet\.md(?:$|[#?])', re.I)
 
 
-def strip_fenced_blocks(text):
-    out = []
-    fence = None
+def split_sections(text):
+    sections, current, fence = {'': ([], [])}, '', None
     for line in text.splitlines():
         m = re.match(r'^ {0,3}(`{3,}|~{3,})', line)
         if fence is None and m:
             fence = m.group(1)
-            continue
-        if fence is not None:
+        elif fence is not None:
             if line.lstrip().startswith(fence):
                 fence = None
-            continue
-        out.append(line)
-    return '\n'.join(out)
+            else:
+                sections[current][1].append(line)
+        elif line.startswith('## '):
+            current = line[3:].strip()
+            sections.setdefault(current, ([], []))
+        else:
+            sections[current][0].append(line)
+    return {k: ('\n'.join(v[0]), '\n'.join(v[1])) for k, v in sections.items()}
 
 
 def check_text(text):
-    errors = []
+    errors, sections = [], split_sections(text)
     if not text.startswith('# Run card\n'):
         errors.append('page must start with "# Run card"')
     if FORBIDDEN_CONTROL.search(text):
         errors.append('page contains hidden zero-width or control characters')
-    outside = strip_fenced_blocks(text)
-    plain_outside = re.sub(r'`[^`\n]+`', '', outside)
-    if '<!--' in plain_outside or '-->' in plain_outside:
+    outside = re.sub(r'`[^`\n]+`', '', '\n'.join(p for p, _ in sections.values()))
+    if '<!--' in outside or '-->' in outside:
         errors.append('page contains an HTML comment outside a fenced example')
-    for phrase in REQUIRED_PHRASES:
-        if phrase not in text:
-            errors.append(f'missing required phrase: {phrase}')
+    errors += [f'missing required phrase: {p}' for p in REQUIRED_PHRASES if p not in text]
     if re.search(r'^ {0,3}```(?:sh|bash|zsh)\b', text, re.M):
         errors.append('unexpected shell fence in reference doc')
-    for match in re.finditer(r'\]\(([^)]+)\)', outside):
-        href = match.group(1).strip()
-        if href.startswith(('http://', 'https://', '#')):
-            continue
-        rel = href.split('#', 1)[0].split('?', 1)[0]
-        target = (PAGE.parent / rel).resolve()
-        try:
-            target.relative_to(ROOT)
-        except ValueError:
-            errors.append(f'relative link leaves repository: {href}')
-            continue
-        if not target.exists():
-            errors.append(f'broken relative link: {href}')
+    for heading, (prose, _) in sections.items():
+        for href in (m.group(1).strip() for m in re.finditer(r'\]\(([^)]+)\)', prose)):
+            if FLEET_LINK.search(href):
+                errors.append(f'section "{heading}" links to OpenWiz fleet.md: {href}')
+            elif not href.startswith(('http://', 'https://', '#')):
+                target = (PAGE.parent / href.split('#', 1)[0].split('?', 1)[0]).resolve()
+                if ROOT not in target.parents and target != ROOT:
+                    errors.append(f'relative link leaves repository: {href}')
+                elif not target.exists():
+                    errors.append(f'broken relative link: {href}')
+    turn_prose, turn_fenced = sections.get('Turn it off', ('', ''))
+    if "your repository's default branch" not in turn_prose or '`docs/agents/fleet.md`' not in turn_prose:
+        errors.append('Turn it off must tell owners to edit `docs/agents/fleet.md` on their own repository default branch')
+    if 'set `| Run card | off |`' not in turn_prose or '| Run card | off |' not in turn_fenced:
+        errors.append('Turn it off must instruct `| Run card | off |` in both prose and example')
     return errors
 
 
 def self_test():
-    missing = check_text('# Run card\n\nIncomplete draft.\n')
-    assert any('openwiz:run-card v1' in item for item in missing), missing
-    assert any('| Run card | off |' in item for item in missing), missing
-    hidden = check_text('# Run card\n\nText with \u200b zero-width.\n<!-- hidden -->\n')
-    assert any('zero-width' in item for item in hidden), hidden
-    assert any('HTML comment' in item for item in hidden), hidden
-    broken = check_text('# Run card\n\nSee [missing](does-not-exist.md).\n')
-    assert any('broken relative link' in item for item in broken), broken
+    assert any('openwiz:run-card v1' in e for e in check_text('# Run card\n\nDraft.\n'))
+    assert any('zero-width' in e for e in check_text('# Run card\n\n\u200b\n'))
+    assert any('HTML comment' in e for e in check_text('# Run card\n\n<!-- x -->\n'))
+    assert any('broken relative link' in e for e in check_text('# Run card\n\n[x](missing.md)\n'))
+    assert any('Who writes it' in e and 'fleet.md' in e for e in check_text('# Run card\n\n## Who writes it\n\nSee [docs/agents/fleet.md](agents/fleet.md).\n'))
+    r1_off = check_text('# Run card\n\n## Turn it off\n\nEdit [docs/agents/fleet.md](agents/fleet.md).\n')
+    assert any('Turn it off' in e and 'fleet.md' in e for e in r1_off) and any('own repository default branch' in e for e in r1_off)
+    assert any('in both prose and example' in e for e in check_text('# Run card\n\n## Turn it off\n\nEdit `docs/agents/fleet.md` on your repository\'s default branch and set `| Run card | on |`.\n\n```markdown\n| Run card | off |\n```\n'))
 
 
 def main():
@@ -94,8 +83,7 @@ def main():
         return 1
     errors = check_text(PAGE.read_text(encoding='utf-8'))
     if errors:
-        for item in errors:
-            print(f'FAIL: {item}')
+        print('\n'.join(f'FAIL: {item}' for item in errors))
         return 1
     print(f'OK: {PAGE.relative_to(ROOT)} satisfies all run-card doc checks')
     return 0
