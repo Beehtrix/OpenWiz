@@ -306,14 +306,12 @@ class Check(unittest.TestCase):
         return scenario
 
     def test_protected_path_reaction_cases_from_fixture(self):
-        """catches: protected-path grant accepted without live unedited owner thumbs-up from a record author"""
         fixture = json.loads((FIXTURES / 'reactions.json').read_text())
         for case in fixture['cases']:
             with self.subTest(case=case['name'], catches=case['catches']):
                 self.verdict(case['name'], self._reaction_scenario(fixture, case))
 
     def test_paginated_reactions_and_failed_reaction_page_fail_closed(self):
-        """catches: owner thumbs-up on page 2 of reactions is missed, or an unreadable reaction page silently passes"""
         fixture = json.loads((FIXTURES / 'reactions.json').read_text())
         case = {
             'name': 'paginated',
@@ -347,7 +345,6 @@ class Check(unittest.TestCase):
         self.verdict('paginated-fail-closed', s)
 
     def test_malformed_protected_paths_or_missing_owner_fails_closed(self):
-        """catches: empty/malformed Protected paths section or bot-only Record authors bypasses protection"""
         fixture = json.loads((FIXTURES / 'reactions.json').read_text())
         valid_case = fixture['cases'][0]
         for label, bad_fleet in (
@@ -365,7 +362,6 @@ class Check(unittest.TestCase):
         self.verdict('bot-only-authors', self._reaction_scenario(fixture, refused, fleet_md=bot_only))
 
     def test_real_fleet_md_protects_egress_allowlist(self):
-        """catches: real docs/agents/fleet.md omits tools/egress-audit/allowed.json from Protected paths"""
         fixture = json.loads((FIXTURES / 'reactions.json').read_text())
         base_comment = {
             'id': 'IC_real_1',
@@ -386,6 +382,43 @@ class Check(unittest.TestCase):
                    })],
                    'pr_comments': [], 'exit': 0, 'admitted': ['tools/egress-audit/allowed.json'], 'refused': []}
         self.verdict('real-fleet-with-rx', self._reaction_scenario(fixture, with_rx, fleet='docs/agents/fleet.md'))
+
+    def test_ticket_mode_enforces_protected_path_reactions_and_refuses_bad_flags(self):
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            repo = tmp / 'repo'
+            repo.mkdir()
+            git_env = dict(os.environ, GIT_AUTHOR_NAME='synthetic-user',
+                           GIT_AUTHOR_EMAIL='1+synthetic-user@users.noreply.github.com',
+                           GIT_COMMITTER_NAME='synthetic-user',
+                           GIT_COMMITTER_EMAIL='1+synthetic-user@users.noreply.github.com')
+            subprocess.run(['git', 'init', '-q', '-b', 'main', str(repo)], check=True, env=git_env)
+            (repo / 'docs/agents').mkdir(parents=True)
+            (repo / 'docs/agents/fleet.md').write_text(fixture['fleet_md'])
+            (repo / 'tools/egress-audit').mkdir(parents=True)
+            (repo / 'tools/egress-audit/allowed.json').write_text('[]\n')
+            subprocess.run(['git', '-C', str(repo), 'add', '.'], check=True, env=git_env)
+            subprocess.run(['git', '-C', str(repo), 'commit', '-q', '-m', 'base'], check=True, env=git_env)
+            (repo / 'tools/egress-audit/allowed.json').write_text('[{"changed": true}]\n')
+            (tmp / 'gh').write_text(FAKE_GH)
+            (tmp / 'gh').chmod(0o755)
+            for case_name, expected in (('no_reaction_refused', 1), ('owner_thumbs_up_passes', 0)):
+                case = next(c for c in fixture['cases'] if c['name'] == case_name)
+                scenario = self._reaction_scenario(fixture, case)
+                (tmp / 'scenario.json').write_text(json.dumps(scenario))
+                env = dict(os.environ, PATH=f'{tmp}{os.pathsep}{os.environ["PATH"]}',
+                           FAKE_GH_SCENARIO=str(tmp / 'scenario.json'),
+                           FAKE_GH_FLEET=str(repo / 'docs/agents/fleet.md'),
+                           FAKE_GH_LOG=str(tmp / f'log-{case_name}'))
+                r = subprocess.run([sys.executable, '-I', str(CHECK), '--repo', 'example/project',
+                                    '--ticket', '7', '--base', 'main'],
+                                   cwd=str(repo), capture_output=True, text=True, env=env, timeout=60)
+                self.assertEqual(r.returncode, expected, r.stdout + r.stderr)
+            bad = subprocess.run([sys.executable, '-I', str(CHECK), '--pr', '42', '--ticket', '7'],
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(bad.returncode, 2)
+            self.assertNotIn('owned-paths: ok', bad.stdout)
 
 
 if __name__ == '__main__':

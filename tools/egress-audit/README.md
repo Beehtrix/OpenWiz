@@ -15,6 +15,8 @@ fingerprint of its source plus an occurrence number. Line numbers in diagnostics
 locate today's call. An insertion elsewhere in a file preserves the identity.
 Review the source and its authorization before adding or replacing a row.
 
+`tools/egress-audit/allowed.json` is a protected path in `docs/agents/fleet.md`. Outside a ticket's own `## Owned paths`, a protected grant is the bot's exact grant comment plus the owner's live 👍 reaction (with no edit to the comment after the reaction), and nothing else counts.
+
 The scan covers Rust, Python and shell source in the shipped source roots,
 including executable scripts without extensions. It skips test-only files
 and fixture directories. Detection is static. It recognizes network APIs,

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -21,6 +22,8 @@ FLEET = 'docs/agents/fleet.md'
 ITS_TESTS = re.compile(r',?\s+(?:and|plus)\s+its\s+tests'
                        r'(?:\s+in\s+`[A-Za-z0-9-]+/[A-Za-z0-9_.-]+`)?\s*(\(.*)?$', re.I)
 TEST_NAME = re.compile(r'test_(.+)\.py|(.+)_test\.py|(.+)\.test\.(?:ts|tsx|mjs)|(.+)_tests?\.rs')
+ISO_TIMESTAMP = re.compile(
+    r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6})\d*)?(Z|[+-]\d{2}:\d{2})$')
 
 PR_QUERY = '''query($owner: String!, $name: String!, $number: Int!, $files: String, $comments: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
@@ -28,11 +31,21 @@ PR_QUERY = '''query($owner: String!, $name: String!, $number: Int!, $files: Stri
     closingIssuesReferences(first: 50) { nodes { number repository { nameWithOwner } } }
     files(first: 100, after: $files) { pageInfo { hasNextPage endCursor } nodes { path } }
     comments(first: 100, after: $comments) { pageInfo { hasNextPage endCursor }
-      nodes { author { __typename login } body } } } } }'''
+      nodes { id createdAt lastEditedAt author { __typename login } body
+        reactions(first: 100, content: THUMBS_UP) { pageInfo { hasNextPage endCursor }
+          nodes { content createdAt user { __typename login } } } } } } } }'''
 ISSUE_QUERY = '''query($owner: String!, $name: String!, $number: Int!, $comments: String) {
   repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) {
     __typename ... on Issue { body comments(first: 100, after: $comments) {
-      pageInfo { hasNextPage endCursor } nodes { author { __typename login } body } } } } } }'''
+      pageInfo { hasNextPage endCursor }
+      nodes { id createdAt lastEditedAt author { __typename login } body
+        reactions(first: 100, content: THUMBS_UP) { pageInfo { hasNextPage endCursor }
+          nodes { content createdAt user { __typename login } } } } } } } } }'''
+REACTIONS_QUERY = '''query($id: ID!, $after: String) {
+  node(id: $id) { ... on IssueComment {
+    reactions(first: 100, content: THUMBS_UP, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { content createdAt user { __typename login } } } } } }'''
 BLOB_QUERY = '''query($owner: String!, $name: String!, $expression: String!) {
   repository(owner: $owner, name: $name) { object(expression: $expression) { ... on Blob { text } } } }'''
 
@@ -51,14 +64,14 @@ def run(argv, what):
     return r.stdout
 
 
-def graphql(query, what, **variables):
+def graphql(query, what, root=False, **variables):
     argv = ['gh', 'api', 'graphql', '-f', f'query={query}']
     for k, v in variables.items():
         if v is not None:
             argv += ['-F' if isinstance(v, int) else '-f', f'{k}={v}']
     try:
         data = json.loads(run(argv, what))
-        return data['data']['repository']
+        return data['data'] if root else data['data']['repository']
     except (ValueError, KeyError, TypeError):
         raise Unreadable(f'cannot read {what}: unexpected shape')
 
@@ -164,6 +177,92 @@ def record_authors(fleet):
     names = [x.strip() for x in cell.split(',')] if cell else []
     names = [x[1:-1] if len(x) > 1 and x[0] == x[-1] == '`' else '' for x in names]
     return {x.lower() for x in names} if names and all(LOGIN.fullmatch(x) for x in names) else set()
+
+
+def owner_login(fleet):
+    humans = sorted(x for x in record_authors(fleet) if not x.endswith('[bot]'))
+    return humans[0] if len(humans) == 1 else None
+
+
+def protected_paths(fleet):
+    headings = sum(1 for l in fleet.splitlines()
+                   if l.startswith('## ') and l[3:].strip().lower() == 'protected paths')
+    if headings == 0:
+        return []
+    if headings > 1:
+        raise Unreadable(f'{FLEET} has duplicate ## Protected paths sections')
+    paths = []
+    for line in section(fleet, 'protected paths'):
+        if not line.startswith('- '):
+            continue
+        tokens = re.findall(r'`([^`]*)`', line[2:])
+        valid = [t for t in tokens if is_path(t)]
+        if not valid or len(valid) != len(tokens):
+            raise Unreadable(f'malformed protected path entry in {FLEET}')
+        for p in valid:
+            if p not in paths:
+                paths.append(p)
+    if not paths:
+        raise Unreadable(f'{FLEET} has an empty ## Protected paths section')
+    return paths
+
+
+def parse_timestamp(value):
+    if not isinstance(value, str):
+        return None
+    m = ISO_TIMESTAMP.fullmatch(value)
+    if not m:
+        return None
+    base, frac, tz = m.groups()
+    frac_part = f'.{frac.ljust(6, "0")}' if frac else ''
+    tz_part = '+00:00' if tz == 'Z' else tz
+    try:
+        dt = datetime.fromisoformat(f'{base}{frac_part}{tz_part}')
+    except ValueError:
+        return None
+    return dt.astimezone(timezone.utc) if dt.tzinfo is not None else None
+
+
+def has_owner_thumbs_up(comment, owner):
+    if not owner or not isinstance(comment, dict):
+        return False
+    if 'lastEditedAt' not in comment or 'createdAt' not in comment:
+        return False
+    created_at = parse_timestamp(comment.get('createdAt'))
+    if created_at is None:
+        return False
+    last_edited_raw = comment.get('lastEditedAt')
+    last_edited = None if last_edited_raw is None else parse_timestamp(last_edited_raw)
+    if last_edited_raw is not None and last_edited is None:
+        return False
+    reactions = comment.get('reactions')
+    if not isinstance(reactions, dict):
+        return False
+    page_info = reactions.get('pageInfo')
+    if not isinstance(page_info, dict) or page_info.get('hasNextPage') is not False:
+        return False
+    nodes = reactions.get('nodes')
+    if not isinstance(nodes, list):
+        return False
+    for rx in nodes:
+        if not isinstance(rx, dict) or rx.get('content') != 'THUMBS_UP':
+            continue
+        user = rx.get('user')
+        if not isinstance(user, dict):
+            continue
+        typename = user.get('__typename')
+        if typename is not None and typename != 'User':
+            continue
+        login = user.get('login')
+        if not isinstance(login, str) or login.lower() != owner:
+            continue
+        rx_at = parse_timestamp(rx.get('createdAt'))
+        if rx_at is None or rx_at < created_at:
+            continue
+        if last_edited is not None and last_edited >= rx_at:
+            continue
+        return True
+    return False
 
 
 def standing(fleet, tickets):
@@ -275,21 +374,41 @@ def judge(repo, files, tickets, other_refs, fleet, pr_comments, pr_label, shown)
     trusted = record_authors(fleet)
     if not trusted:
         print(f'owned-paths: note: no record authors in {FLEET} at the base: no grant is trusted')
-    granted = [p for c in [c for t in tickets.values() for c in t['comments']] + pr_comments
-               if author(c) & trusted for p in grant_paths(c.get('body') or '', repo)]
+    protected = protected_paths(fleet)
+    owner = owner_login(fleet)
+    if protected and not owner:
+        print(f'owned-paths: note: no single owner login in {FLEET} at the base: no protected grant is trusted')
+    granted, protected_granted = [], []
+    for c in [c for t in tickets.values() for c in t['comments']] + pr_comments:
+        if not (author(c) & trusted):
+            continue
+        paths = grant_paths(c.get('body') or '', repo)
+        if not paths:
+            continue
+        granted += paths
+        if has_owner_thumbs_up(c, owner):
+            protected_granted += paths
     rule = standing(fleet, tickets)
     names = ', '.join(f'#{n}' for n in tickets)
     outside = 0
     for path in files:
         by = (next((f'by `{r}`' for r, _ in owned if covers(r, path)), None)
               or next((f'tests of `{r}`' for r, t in owned if t and tests_of(r, path)), None))
-        kind, by = ('owned', by) if by else next(
-            ((k, f'by `{r}`') for k, rules in (('standing', rule), ('granted', granted))
-             for r in rules if covers(r, path)), (None, None))
+        if by:
+            kind = 'owned'
+        else:
+            is_prot = any(covers(p, path) for p in protected)
+            grant_rules = (('granted', protected_granted),) if is_prot else (('standing', rule), ('granted', granted))
+            kind, by = next(
+                ((k, f'by `{r}`') for k, rules in grant_rules for r in rules if covers(r, path)),
+                (None, None))
         if kind:
             print(f'{kind}: {path} ({by})')
         else:
             print(f'OUT: {path} (ticket {names})')
+            if any(covers(p, path) for p in protected) and any(covers(r, path) for r in granted):
+                print(f'owned-paths: note: {path} is a protected path: a grant comment counts only with '
+                      f"the owner's live thumbs-up reaction and no later edit")
             outside += 1
     if outside:
         for text in unparsed:
@@ -299,6 +418,37 @@ def judge(repo, files, tickets, other_refs, fleet, pr_comments, pr_label, shown)
         return 1
     print(f'owned-paths: ok: {len(files)} file(s) inside the owned paths and grants of ticket {names}')
     return 0
+
+
+def complete_reactions(comments, what):
+    for c in comments:
+        if not isinstance(c, dict):
+            continue
+        rx = c.get('reactions')
+        if not isinstance(rx, dict):
+            continue
+        page_info = rx.get('pageInfo')
+        if not isinstance(page_info, dict) or not page_info.get('hasNextPage'):
+            continue
+        cid = c.get('id')
+        if not isinstance(cid, str) or not cid:
+            raise Unreadable(f'cannot read reactions on {what}: missing comment id')
+        nodes = list(rx.get('nodes') or [])
+        after = page_info.get('endCursor')
+        while True:
+            if not after:
+                raise Unreadable(f'cannot read reactions on {what}: missing cursor')
+            data = graphql(REACTIONS_QUERY, f'reactions on {what}', root=True, id=cid, after=after)
+            conn = ((data or {}).get('node') or {}).get('reactions')
+            if (not isinstance(conn, dict) or not isinstance(conn.get('nodes'), list)
+                    or not isinstance(conn.get('pageInfo'), dict)):
+                raise Unreadable(f'cannot read reactions on {what}: unexpected shape')
+            nodes += conn['nodes']
+            if not conn['pageInfo'].get('hasNextPage'):
+                c['reactions'] = {'pageInfo': {'hasNextPage': False, 'endCursor': conn['pageInfo'].get('endCursor')},
+                                  'nodes': nodes}
+                break
+            after = conn['pageInfo'].get('endCursor')
 
 
 def read_pr(repo, n):
@@ -320,6 +470,7 @@ def read_pr(repo, n):
         except (KeyError, TypeError):
             raise Unreadable(f'cannot read pull request #{n}: unexpected shape')
         if len(done) == 2:
+            complete_reactions(comments, f'pull request #{n}')
             return body or '', closing, files, comments, base
 
 
@@ -334,6 +485,7 @@ def read_ticket(repo, n):
         try:
             comments += node['comments']['nodes']
             if not node['comments']['pageInfo']['hasNextPage']:
+                complete_reactions(comments, f'ticket #{n}')
                 return {'body': node['body'] or '', 'comments': comments}
             after = node['comments']['pageInfo']['endCursor']
         except (KeyError, TypeError):

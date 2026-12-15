@@ -92,6 +92,14 @@ Every ticket may make these edits beside its owned paths without asking:
 
 Only its own rows and lines. The pull request lists each use with its kind and path, and the reviewer checks it. Still ask first for any contract or schema, workflow, dependency, protected guard, other ticket's logic, or anything outside these five kinds. Source: Jake, 2026-11-15 (J110; [private record](https://github.com/jparker2006/ClosedWiz/issues/325#issuecomment-6905144595)).
 
+## Protected paths
+
+A protected grant is the bot's exact grant comment plus the owner's live 👍 reaction (with no edit to the comment after the reaction); nothing else counts. A deleted and reposted comment never inherits a reaction, and adding a reaction does not re-run CI on its own. Grants for any path outside this list work as before.
+
+- `tools/egress-audit/allowed.json`
+
+Source: Jake, 2026-12-15 (#5955; [private record](https://github.com/jparker2006/ClosedWiz/issues/3462#issuecomment-7745736543)).
+
 ## Labels
 
 The triage labels are in [triage-labels.md](triage-labels.md). A fleet adds `held` and `polish`:
