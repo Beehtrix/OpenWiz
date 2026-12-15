@@ -275,26 +275,3 @@ The visual terminal app and its `openwiz.terminal-capability.v1` result were
 removed in 0.0.16. `ui` is not a command: it is a usage error (exit 2) that
 opens and starts nothing. No-argument `openwiz` prints the human help when
 stdin and stdout are both terminals, and is a bounded usage error otherwise.
-
-## Version (`--version`, `-V`, 0.1.4 C0 #5941)
-
-`openwiz --version` and `openwiz -V` print one plain-text line and exit 0:
-
-```text
-openwiz <version> (<commit>) <build kind>
-```
-
-- **Fields:** `<version>` is the compiled CLI version (`CARGO_PKG_VERSION`),
-  `<commit>` is the 7-character lowercase hexadecimal prefix of the compiled
-  source commit (`OPENWIZ_SERVICE_BUILD`) or `unavailable` when absent, and
-  `<build kind>` is `release build` for a release-profile build with a
-  non-prerelease version or `source build` for a debug or prerelease (`-dev`)
-  build.
-- **Before discovery, zero reads:** runs before discovery, like
-  `--build-identity`, and reads no file, environment variable, Git directory,
-  state store, stdin or external program beyond the compiled program itself.
-- **Exits:** 0 line printed on stdout with empty stderr; 1 stdout could not be
-  written or flushed; 2 any extra argument after `--version` or `-V` (including
-  `--json`), with empty stdout and an `openwiz:` diagnostic on stderr.
-- **Catalogue:** `help --agent` lists it as `version` (`argv: ["--version"]`,
-  `aliases: [["-V"]]`, `effects: ["none"]`, `sources: []`, `json: false`).
