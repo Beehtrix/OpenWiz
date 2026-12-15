@@ -14,6 +14,8 @@ HARNESSES = (('claude-code', '.claude', 'Claude Code'), ('codex', '.codex', 'Cod
              ('grok', '.grok', 'Grok'))
 MARK = '.openwiz-skill'
 MARKED = re.compile(rb'openwiz\.skill-copy\.v1\n[0-9a-f]{40}\n')
+SKILL_NAME = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+CORE_SCHEMA = 'openwiz.core-skills.v1'
 
 
 def mark(source):
@@ -265,12 +267,68 @@ def beside(base, build, names, source, plain):
         return skipped, notes
 
 
-def install_skills(build, value, root, home, codex_home=None):
+def read_core_skills(path):
+    installer.private(path, False)
+    try:
+        data = json.loads(path.read_bytes().decode('utf-8'), object_pairs_hook=installer.unique)
+    except (UnicodeDecodeError, ValueError):
+        raise installer.Refused('invalid core skills list in %s' % path) from None
+    installer.require(type(data) is dict and set(data.keys()) == {'schema', 'skills'},
+                      'unexpected core skills list shape')
+    installer.require(data['schema'] == CORE_SCHEMA, 'unsupported core skills schema')
+    listed = data['skills']
+    installer.require(type(listed) is list and len(listed) > 0, 'core skills list must be a non-empty array')
+    seen = set()
+    for name in listed:
+        installer.require(isinstance(name, str) and SKILL_NAME.fullmatch(name) is not None,
+                          'invalid skill name in core skills list')
+        installer.require(name not in seen, 'duplicate skill name in core skills list')
+        seen.add(name)
+    return listed
+
+
+def installed_skills(folder):
+    if not owned_dir(folder):
+        return []
+    found = []
+    for path in sorted(folder.iterdir()):
+        try:
+            if SKILL_NAME.fullmatch(path.name) and owned_dir(path) and ours(path):
+                found.append(path.name)
+        except installer.Refused:
+            continue
+    return found
+
+
+def select_skills(skills, all_skills=False, extra=()):
+    shipped = sorted(p.name for p in skills.iterdir() if p.is_dir() and not p.is_symlink())
+    installer.require(shipped, 'the selected build ships no skills')
+    shipped_set = set(shipped)
+    extras = []
+    for name in extra:
+        installer.require(isinstance(name, str) and SKILL_NAME.fullmatch(name) is not None,
+                          'invalid skill name: %s' % name)
+        installer.require(name in shipped_set, 'skill %s is not shipped in this build' % name)
+        if name not in extras:
+            extras.append(name)
+    core_file = skills / 'install' / 'core.json'
+    core = read_core_skills(core_file) if os.path.lexists(core_file) else None
+    if all_skills or core is None:
+        return shipped, []
+    not_shipped = sorted(name for name in core if name not in shipped_set)
+    names = sorted((set(core) & shipped_set) | set(extras))
+    return names, not_shipped
+
+
+def install_skills(build, value, root, home, codex_home=None, all_skills=False, extra=()):
     skills = build / 'runtime/skills'
     installer.private(skills)
-    names = sorted(p.name for p in skills.iterdir() if p.is_dir() and not p.is_symlink())
-    installer.require(names, 'the selected build ships no skills')
+    names, not_shipped = select_skills(skills, all_skills=all_skills, extra=extra)
     canonical = Path(root) / 'skills'
+    if not names:
+        return {'schema': 'openwiz.skills-install.v1', 'version': value['version'], 'source': value['source'],
+                'canonical': str(canonical), 'skills': [], 'not_shipped': not_shipped, 'harnesses': [],
+                'outcome': 'refused', 'reason': 'None of the selected skills are shipped in this build.'}, 5
     rows = []
     for harness, relative, plain in HARNESSES:
         base = Path(codex_home) if harness == 'codex' and codex_home else Path(home) / relative
@@ -293,7 +351,8 @@ def install_skills(build, value, root, home, codex_home=None):
                 failed = ' '.join(filter(None, (failed, cleanup))) or None
                 notes = []
                 if placed and not failed:
-                    folder_skipped, notes = beside(base, build, names, value['source'], plain)
+                    manifest_names = sorted(set(placed) | set(installed_skills(base / 'skills')))
+                    folder_skipped, notes = beside(base, build, manifest_names, value['source'], plain)
                     skipped += folder_skipped
                 row.update(state='installed' if len(placed) == len(names) and not skipped
                            else 'partial' if placed else 'refused',
@@ -306,7 +365,7 @@ def install_skills(build, value, root, home, codex_home=None):
             row.update(state='refused', next=unreadable(Path(error.filename or base), plain, error))
         rows.append(row)
     result = {'schema': 'openwiz.skills-install.v1', 'version': value['version'], 'source': value['source'],
-              'canonical': str(canonical), 'skills': names, 'harnesses': rows}
+              'canonical': str(canonical), 'skills': names, 'not_shipped': not_shipped, 'harnesses': rows}
     if not any(row['state'] in ('installed', 'partial') for row in rows):
         return dict(result, outcome='refused', reason='No agent here took OpenWiz\'s skills (see each row), so '
                                                       'the canonical folder was not written either.'), 5
@@ -317,7 +376,9 @@ def install_skills(build, value, root, home, codex_home=None):
         placed, failed, cleanup = copy(canonical, skills, [n for n in names if n not in {s['skill'] for s in skipped}],
                                        value['source'], 'OpenWiz\'s own skills folder')
         if placed and not failed:
-            folder_skipped, notes = beside(Path(root), build, names, value['source'], 'OpenWiz\'s own skills folder')
+            manifest_names = sorted(set(placed) | set(installed_skills(canonical)))
+            folder_skipped, notes = beside(Path(root), build, manifest_names, value['source'],
+                                           'OpenWiz\'s own skills folder')
             skipped += folder_skipped
     except installer.Refused as refusal:
         skipped, failed = [], (f'{canonical} is a link or not a folder of yours ({refusal}), so OpenWiz did not '
@@ -331,8 +392,10 @@ def install_skills(build, value, root, home, codex_home=None):
         result['canonical_refused'] = failed
     if cleanup:
         result['canonical_cleanup'] = cleanup
-    whole = whole and len(placed) == len(names) and not skipped
+    whole = whole and len(placed) == len(names) and not skipped and not not_shipped
     reason = ('Copied the skills into every agent here.' if whole else
+              'Copied the available skills; some core skills were not shipped in this build.'
+              if not_shipped and len(placed) == len(names) and not skipped else
               'Copied the skills where it was safe; the rows say what was skipped and why.')
     if notes:
         reason = reason + ' ' + ' '.join(notes)

@@ -82,10 +82,18 @@ For the future public-source release path, the [release candidate contract](rele
 
 ## Harness skills (#1361)
 
-`tools/install/install skills --root ROOT [--state-root STATE]` puts the
+`tools/install/install skills --root ROOT [--state-root STATE] [--skill NAME]... [--all]` puts the
 selected build's skills where the user's agent finds them. It reads only the
 build `status` verifies: every file under its `runtime/skills/`, with its
-installed mode. It copies each skill folder into each harness below that is
+installed mode. When `runtime/skills/install/core.json` is present (a private
+regular UTF-8 JSON object with exact keys `schema` `"openwiz.core-skills.v1"`
+and non-empty unique plain-name `skills` array matching `[a-z0-9]+(?:-[a-z0-9]+)*`),
+`install skills` copies only those core skills (the kernel holds no skill names);
+`--skill NAME` adds one shipped skill, `--all` copies every shipped skill (not
+combinable with `--skill`), a missing core skill is listed in `not_shipped`
+(`partial` exit 0, or `refused` exit 5 if none are shipped), and an unshipped
+`--skill` or malformed/symlinked `core.json` is refused. Without `core.json`, it
+copies every shipped skill. It copies each skill folder into each harness below that is
 present first, and then into one canonical folder, `<ROOT>/skills/`, last. A harness is
 present when its folder is a real directory this user owns. An absent harness
 is reported `absent`, naming its folder and what to do next, and nothing is
@@ -131,7 +139,13 @@ folder got every skill, `partial` (exit 0) when something was skipped or
 refused, `canonical_skipped` and `canonical_refused` included, and `refused`
 (exit 5) when nothing was written.
 
-The step needs no Rust, Cargo, Node or npm. It doesn't put anything on `PATH`.
+The step needs no Rust, Cargo, Node or npm. `tools/install/install install`
+links `~/.local/bin/openwiz` to `<ROOT>/current/openwiz` by default under the
+install's yes (creating `~/.local/bin` through owned real directories only),
+never over an existing file or foreign link; `--no-link` skips it (`install link`
+previews/creates it separately). When `~/.local/bin` is not on `PATH` (or only via a relative entry, or shadowed
+by an earlier `openwiz`), it prints `export PATH="$HOME/.local/bin:$PATH"`
+(`path_command` and `next`) and reads or writes no shell profile.
 The installed command is the build's own `openwiz`, beside its `runtime/`,
 reached through `<ROOT>/current/openwiz`. Its `init` uses the packaged setup
 runtime and the user's `gh` login to set up the repository's `openwiz` label

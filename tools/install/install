@@ -34,12 +34,14 @@ commands are the reference that agent runs.
       With --early it also checks prereleases tagged v<version>-rc.<n> from
       openwizpro/WizPro through gh and picks whichever is newer by semver.
       A refusal names the failure, such as "release asset 404 at URL".
-  install install --assets PRIVATE_DIR --target TARGET --root ROOT [--state-root STATE] [--early]
+  install install --assets PRIVATE_DIR --target TARGET --root ROOT [--state-root STATE] [--early] [--no-link]
       Installs those downloaded files with the verified offline installer
       (install.py, contracts/install.v1.md) and selects the build only when
       every file matched. A refusal keeps the last good build selected. A
-      build that fails verification is replaced from the verified files. It
-      prints the absolute path of openwiz.
+      build that fails verification is replaced from the verified files. Links
+      ~/.local/bin/openwiz by default (never over an existing file; --no-link
+      skips it), prints one export PATH line if needed, touches no shell profile,
+      and prints the absolute path of openwiz.
   install link --root ROOT [--state-root STATE] [--yes]
       Previews a ~/.local/bin/openwiz link to the selected openwiz; with --yes
       it makes the link. It never replaces a file already there.
@@ -47,8 +49,10 @@ commands are the reference that agent runs.
       Verifies the selected build against its state and reads its identity and
       update channel. No effects. Prints "not installed" and exits 1 when no
       build is selected at ROOT.
-  install skills --root ROOT [--state-root STATE]
-      Verifies the selected build, then copies its skills into ROOT/skills (with
+  install skills --root ROOT [--state-root STATE] [--skill NAME]... [--all]
+      Verifies the selected build, then copies its core skills (from
+      runtime/skills/install/core.json; --skill adds one, --all copies all,
+      missing core skills appear in not_shipped) into ROOT/skills (with
       its contracts and skill list beside them, where their scripts read them) and
       into each harness present here: Claude Code, Codex ($CODEX_HOME when
       set), Cursor, OpenCode and Grok (contracts/install.v1.md, "Harness
@@ -295,7 +299,10 @@ def prepare_parent(root):
                           'an install parent folder is a link or not yours')
 
 
-def install(assets, target, root, state_root, early=False):
+PATH_LINE = 'export PATH="$HOME/.local/bin:$PATH"'
+
+
+def install(assets, target, root, state_root, early=False, no_link=False):
     assets = Path(assets)
     installer.require(target in installer.TARGETS, 'unsupported package target')
     name = 'openwiz-' + target
@@ -326,12 +333,32 @@ def install(assets, target, root, state_root, early=False):
                                Path(root), target, state_root=state_root, channel=channel,
                                release_version=release_ver)
     program, path, state = link_state(root)
+    link_why = None
+    if state == 'free' and not no_link:
+        try:
+            create_bin_link(path, program)
+            state = 'linked'
+        except FileExistsError:
+            state = 'taken'
+        except (installer.Refused, OSError) as error:
+            state = 'refused'
+            link_why = str(error) if isinstance(error, installer.Refused) else (error.strerror or type(error).__name__)
     where = 'openwiz is at %s' % program
-    return dict(result, outcome='installed', openwiz=str(program), next=(
-        where + ', linked from %s.' % path if state == 'linked' else
-        where + '; %s already exists, so no link is offered.' % path if state == 'taken' else
-        where + '; it is not on PATH. For a link at %s, run %s to preview it, '
-        'then again with --yes.' % (path, link_command(root, state_root))))
+    on_path, after, path_cmd = linked_next(path.parent, program)
+    extra = {'outcome': 'installed', 'openwiz': str(program), 'link': str(path),
+             'linked': state == 'linked', 'on_path': on_path}
+    if state == 'linked':
+        if path_cmd:
+            extra['path_command'] = path_cmd
+        extra['next'] = where + ', linked from %s. %s' % (path, after)
+    elif state == 'taken':
+        extra['next'] = where + '; %s already exists and was left as it is.' % path
+    elif state == 'refused':
+        extra['next'] = where + '; could not link at %s (%s); nothing was written there.' % (path, link_why)
+    else:
+        extra['next'] = (where + '; linking was skipped (--no-link). For a link at %s, run %s to preview it, '
+                         'then again with --yes.' % (path, link_command(root, state_root)))
+    return dict(result, **extra)
 
 
 def link_command(root, state_root):
@@ -342,9 +369,30 @@ def link_command(root, state_root):
 def link_state(root):
     program = Path(root) / 'current' / 'openwiz'
     path = Path.home() / '.local' / 'bin' / 'openwiz'
-    if path.is_symlink() and os.readlink(path) == str(program):
-        return program, path, 'linked'
-    return program, path, 'taken' if path.exists() or path.is_symlink() else 'free'
+    try:
+        if path.is_symlink() and os.readlink(path) == str(program):
+            return program, path, 'linked'
+        if path.exists() or path.is_symlink():
+            return program, path, 'taken'
+    except OSError:
+        return program, path, 'free'
+    return program, path, 'free'
+
+
+def create_bin_link(path, program):
+    installer.path_guard(path.parent)
+    prepare_parent(path)
+    installer.path_guard(path.parent)
+    info = os.lstat(path.parent)
+    installer.require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid(),
+                      '%s is a link or not your folder' % path.parent)
+    os.symlink(str(program), path)
+
+
+def path_command(directory):
+    if directory == Path.home() / '.local' / 'bin':
+        return PATH_LINE
+    return 'export PATH=%s:"$PATH"' % shlex.quote(str(directory))
 
 
 def same_folder(entry, directory):
@@ -369,12 +417,39 @@ def path_reach(directory, env_path=None):
     return bool(found), (found[0] or '.') if found else None
 
 
-def linked_next(directory):
+def same_file(first, second):
+    try:
+        return os.path.samestat(os.stat(first), os.stat(second))
+    except OSError:
+        return False
+
+
+def path_shadow(directory, program, env_path=None):
+    raw = os.environ.get('PATH', '') if env_path is None else env_path
+    for entry in raw.split(os.pathsep):
+        folder = entry or '.'
+        if same_folder(folder, directory):
+            return None
+        candidate = os.path.join(folder, 'openwiz')
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            if same_file(candidate, program):
+                return None
+            return candidate
+    return None
+
+
+def linked_next(directory, program=None):
     on_path, relative = path_reach(directory)
+    cmd = path_command(directory)
+    shadow = path_shadow(directory, program) if program is not None else None
+    if shadow is not None:
+        return False, 'An earlier openwiz at %s shadows %s; run: %s' % (shadow, directory / 'openwiz', cmd), cmd
     if relative is not None:
         return on_path, ('openwiz runs by name only from %s, through the relative PATH entry %s; to run it '
-                         'elsewhere, add %s to PATH.' % (os.getcwd(), relative, directory))
-    return on_path, 'Run openwiz from any terminal.' if on_path else 'Add %s to PATH to run openwiz by name.' % directory
+                         'elsewhere, run: %s' % (os.getcwd(), relative, cmd)), cmd
+    if on_path:
+        return on_path, 'Run openwiz from any terminal.', None
+    return on_path, '%s is not on PATH; run: %s' % (directory, cmd), cmd
 
 
 def link(root, yes, state_root=None):
@@ -382,16 +457,17 @@ def link(root, yes, state_root=None):
     program, path, state = link_state(root)
     installer.require(state != 'taken', '%s already exists and is not a link to %s; it was left as it is'
                       % (path, program))
-    on_path = path_reach(path.parent)[0]
+    on_path = path_reach(path.parent)[0] and path_shadow(path.parent, program) is None
     value = {'schema': 'openwiz.install-link.v1', 'link': str(path), 'to': str(program), 'on_path': on_path}
     if state == 'free' and not yes:
         return dict(value, outcome='preview', effects=['Make %s a link to %s, creating its folder if missing.'
                                                         % (path, program)],
                     next='Run %s --yes to make it.' % link_command(root, state_root))
     if state == 'free':
-        prepare_parent(path)
-        os.symlink(str(program), path)
-    on_path, after = linked_next(path.parent)
+        create_bin_link(path, program)
+    on_path, after, path_cmd = linked_next(path.parent, program)
+    if path_cmd:
+        value['path_command'] = path_cmd
     return dict(value, outcome='linked', on_path=on_path, next=after)
 
 
@@ -688,6 +764,7 @@ def main(argv=None, fetch=None, host=None, stdout=None):
     i.add_argument('--root', required=True)
     i.add_argument('--state-root')
     i.add_argument('--early', action='store_true')
+    i.add_argument('--no-link', action='store_true')
     n = commands.add_parser('link')
     n.add_argument('--root', required=True)
     n.add_argument('--state-root')
@@ -702,10 +779,18 @@ def main(argv=None, fetch=None, host=None, stdout=None):
     k = commands.add_parser('skills')
     k.add_argument('--root', required=True)
     k.add_argument('--state-root')
+    k.add_argument('--skill', action='append', default=[])
+    k.add_argument('--all', action='store_true')
     try:
         args = parser.parse_args(sys.argv[1:] if argv is None else argv)
         if args.command == 'download' and args.version is not None:
             args.version = release_version(args.version, early=args.early)
+        if args.command == 'skills':
+            if args.all and args.skill:
+                raise Usage('argument --all: cannot be combined with --skill')
+            for skill_name in args.skill:
+                if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', skill_name):
+                    raise Usage('argument --skill: invalid skill name %r' % skill_name)
     except Usage as usage:
         print(json.dumps({'schema': 'openwiz.install-error.v1', 'outcome': 'usage', 'reason': str(usage)}), file=out)
         return 2
@@ -731,11 +816,13 @@ def main(argv=None, fetch=None, host=None, stdout=None):
         elif args.command == 'download':
             value, code = download(args.target, args.dir, pull.fetch_bytes if fetch is None else fetch, args.version, early=args.early), 0
         elif args.command == 'install':
-            value, code = install(args.assets, args.target, args.root, args.state_root, early=args.early), 0
+            value, code = install(args.assets, args.target, args.root, args.state_root,
+                                  early=args.early, no_link=args.no_link), 0
         elif args.command == 'skills':
             build, _, manifest, _ = selected(args.root, args.state_root)
             value, code = harness.install_skills(build, manifest, args.root, Path.home(),
-                                                 os.environ.get('CODEX_HOME'))
+                                                 os.environ.get('CODEX_HOME'),
+                                                 all_skills=args.all, extra=args.skill)
         elif args.command == 'remove':
             value, code = remove(args.root, args.state_root, args.yes, Path.home(), os.environ.get('CODEX_HOME'))
         elif args.command == 'link':
