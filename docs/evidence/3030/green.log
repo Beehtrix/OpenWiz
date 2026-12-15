@@ -1,0 +1,5 @@
+$ cargo test -p openwiz-tests --test cli-agent roster_contract   # the reader takes full
+running 4 tests
+....
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.00s
+

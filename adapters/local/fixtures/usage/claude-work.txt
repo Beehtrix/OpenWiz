@@ -1,0 +1,15 @@
+[1mCurrent session[0m
+[32m████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[0m  25% used
+Resets 2030-01-10T15:00:00Z
+
+Current week (all models)
+███████████████████████████████░░░░░░░░░░░░░░░░░░░  61.5% used
+Resets 2030-01-13T00:00:00Z
+
+Current week (Sonnet only)
+░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+Resets 2030-01-13T00:00:00Z
+
+Extra usage
+$0.00 / $50.00 spent (0% used)
+Resets Feb 1 (UTC)

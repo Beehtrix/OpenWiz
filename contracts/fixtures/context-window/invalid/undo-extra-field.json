@@ -1,0 +1,24 @@
+{
+  "schema": "openwiz.context-window.v1",
+  "kind": "undo",
+  "id": "undo-0123456789abcdef",
+  "outcome": "restored",
+  "agent": "claude-code",
+  "setting": {
+    "file": ".claude/settings.local.json",
+    "key": "skillOverrides"
+  },
+  "changes": [
+    {
+      "skill": "deploy-staging",
+      "from": "off",
+      "to": "absent"
+    },
+    {
+      "skill": "release-notes",
+      "from": "off",
+      "to": "absent"
+    }
+  ],
+  "extra": 1
+}

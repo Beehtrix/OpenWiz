@@ -1,0 +1,11 @@
+# Public roadmap target brief
+
+Audience: a visitor who wants to see what is being built and which public requests have the most +1s. The page shows progress and leads visitors to GitHub to vote. GitHub handles the vote.
+
+Requirements: read Now, Most wanted, then Next. Keep votes and destinations next to each request. Use the same synthetic packet at both widths. Show zero as zero, and distinguish unavailable data from an empty section. Display only public roadmap fields. [Spec #3892](https://github.com/openwizdev/OpenWiz/issues/3892) · [HU16](https://github.com/openwizdev/OpenWiz/issues/4126) · [HU11](https://github.com/openwizdev/OpenWiz/issues/3937)
+
+Public visual reference pin: WizSite `65d4680152ce735c29b83b6a16867cd3086fd204`. The changelog provides the public information-page hierarchy, markup and navigation. The captured examples show responsive header density and real type; the current CSS and fonts define the roles when an older capture differs. [Phone reference](https://github.com/openwizdev/WizSite/blob/65d4680152ce735c29b83b6a16867cd3086fd204/docs/evidence/speed/fonts/changelog-390x844.png) · [Desktop reference](https://github.com/openwizdev/WizSite/blob/65d4680152ce735c29b83b6a16867cd3086fd204/docs/evidence/speed/fonts/changelog-1280x800.png) · [Navigation](https://github.com/openwizdev/WizSite/blob/65d4680152ce735c29b83b6a16867cd3086fd204/changelog/index.html) · [Site colors](https://github.com/openwizdev/WizSite/blob/65d4680152ce735c29b83b6a16867cd3086fd204/site.css) · [Type and tokens](https://github.com/openwizdev/WizSite/blob/65d4680152ce735c29b83b6a16867cd3086fd204/tokens.css)
+
+Existing site rules: warm dark canvas and dividers, Geist headings and body, Geist Mono for numbers, existing public navigation and button treatments. Prefer native underlined links and a calm editorial stack. The changelog's wide whitespace and compact mobile header are observed patterns. Give the votes a tabular count and consistent underline so the actionable rows scan without accent blocks.
+
+Evidence: [content.json](content.json) is a synthetic display packet. Its issue destinations are fixture placeholders with GitHub issue URL shape. In the page implementation, each destination comes from the corresponding public record. No live stats, account details, testimonials or business records are included.

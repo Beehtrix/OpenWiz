@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "orchestrator_home",
+  "about": "A fleet thread gets the orchestrator home only, even when it differs from the builder home.",
+  "role": "orchestrator",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "boat", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {"local": 2},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "boat", "max_agents": 2, "env": {}}], "start": "boat", "warning": null}
+}

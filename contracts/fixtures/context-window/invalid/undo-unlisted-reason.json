@@ -1,0 +1,8 @@
+{
+  "schema": "openwiz.context-window.v1",
+  "kind": "undo",
+  "id": "undo-0123456789abcdef",
+  "outcome": "refused",
+  "reason": "synthetic",
+  "message": "Undo isn't built in this OpenWiz version yet; nothing was changed."
+}

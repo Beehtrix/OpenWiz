@@ -1,0 +1,1 @@
+{"type":"assistant","timestamp":"@DAYS_AGO_1@","cwd":"@HOME@/work/other-project","sessionId":"10000000-0000-4000-8000-000000000004","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_synthetic_05","name":"Skill","input":{"skill":"release-notes"}}]}}

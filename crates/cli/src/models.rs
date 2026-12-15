@@ -7,8 +7,8 @@ use openwiz_adapter_cloudroom::allowlist::{Invocation, SpawnArgs};
 use openwiz_core::limits::READ_TIMEOUT;
 use openwiz_core::models::write::{Asked, RowOutcome, set};
 use openwiz_core::models::{
-    Choice, FLEET_FILE, Family, Form, From, Pick, Role, RoleRead, SNAPSHOT_FILE, Show, SpawnFlags,
-    read,
+    Choice, FLEET_FILE, Family, Form, From, Pick, Role, RoleRead, SETTINGS_FILE, SNAPSHOT_FILE,
+    Show, SpawnFlags, read, read_settings,
 };
 use openwiz_core::new_thread::operation::NewThreadClient;
 use openwiz_core::new_thread::options::{
@@ -304,14 +304,19 @@ fn run_form(
             );
             return emit(stdout, stderr, (EXIT_OK, text));
         }
-        Parsed::Show => fleet().and_then(|text| read_fleet(&text)).map(|show| {
-            let out = if json {
-                document(&show)
-            } else {
-                show_text(&show)
-            };
-            (EXIT_OK, out)
-        }),
+        Parsed::Show => read_settings_doc(root)
+            .and_then(|doc| match doc {
+                Some(doc) => read_settings(&doc),
+                None => fleet().and_then(|text| read_fleet(&text)),
+            })
+            .map(|show| {
+                let out = if json {
+                    document(&show)
+                } else {
+                    show_text(&show)
+                };
+                (EXIT_OK, out)
+            }),
         Parsed::List { save } => {
             let checkout = save.then(|| Checkout::open(root));
             let options = read_options(client, clock, None);
@@ -388,6 +393,42 @@ pub(crate) fn spawn_flags() -> Result<SpawnFlags, String> {
 
 fn read_fleet(text: &str) -> Result<Show, String> {
     read(text, &spawn_flags()?)
+}
+
+fn read_settings_doc(root: &Path) -> Result<Option<Value>, String> {
+    let fail = |why: &dyn std::fmt::Display| format!("cannot read {SETTINGS_FILE}: {why}");
+    let dir_flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+    let checkout = rustix::fs::openat(CWD, root, dir_flags, Mode::empty())
+        .map_err(|e| format!("cannot open the checkout: {e}"))?;
+    let dir = match rustix::fs::openat(
+        &checkout,
+        ".openwiz",
+        dir_flags | OFlags::NOFOLLOW,
+        Mode::empty(),
+    ) {
+        Ok(fd) => fd,
+        Err(Errno::NOENT) => return Ok(None),
+        Err(e) => return Err(fail(&e)),
+    };
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let fd = match rustix::fs::openat(&dir, "settings.json", flags, Mode::empty()) {
+        Ok(fd) => fd,
+        Err(Errno::NOENT) => return Ok(None),
+        Err(Errno::LOOP) => return Err(fail(&"it is not a regular file")),
+        Err(e) => return Err(fail(&e)),
+    };
+    if FileType::from_raw_mode(rustix::fs::fstat(&fd).map_err(|e| fail(&e))?.st_mode)
+        != FileType::RegularFile
+    {
+        return Err(fail(&"it is not a regular file"));
+    }
+    let mut bytes = Vec::new();
+    File::from(fd)
+        .read_to_end(&mut bytes)
+        .map_err(|e| fail(&e))?;
+    crate::json_once::parse(&bytes, false)
+        .map(Some)
+        .map_err(|_| format!("invalid {SETTINGS_FILE}: invalid JSON or repeated key"))
 }
 
 fn run_set(
@@ -626,7 +667,7 @@ fn pick_text(pick: &Pick) -> String {
 }
 
 fn show_text(show: &Show) -> String {
-    let mut out = String::new();
+    let mut out = format!("Source: {} ({})\n", show.source_name(), show.file);
     for role in Role::ALL {
         out.push_str(&format!(
             "{}: {}\n",

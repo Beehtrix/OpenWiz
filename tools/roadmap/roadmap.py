@@ -12,7 +12,7 @@ from pathlib import Path
 DESCRIPTION = """Reads GitHub's milestones over REST and writes the short public roadmap to
 the --public FILE. See README.md beside this file."""
 
-PUBLIC_REPO = "jparker2006/OpenWiz"
+PUBLIC_REPO = "openwizdev/OpenWiz"
 REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 LANES = ("Infra", "0.0.X")
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")

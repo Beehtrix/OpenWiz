@@ -1,0 +1,61 @@
+# R1 red run at the test-only commit: python3 -I contracts/fixtures/feed/test_fixtures.py
+test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) ... 
+  test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) (title='Bump lodash@4.17.21 in /web', repo='syn-owner/syn-app') ... FAIL
+  test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) (title='#41: add synthetic widget queue', repo='syn-owner/org_tools') ... FAIL
+test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) ... ERROR
+
+======================================================================
+ERROR: test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feed/test_fixtures.py", line 510, in test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld
+    doc = load(VALID / "title-withheld.json")
+  File "contracts/fixtures/feed/test_fixtures.py", line 77, in load
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs)
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.1/Frameworks/Python.framework/Versions/3.15/lib/python3.15/pathlib/__init__.py", line 986, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.1/Frameworks/Python.framework/Versions/3.15/lib/python3.15/pathlib/__init__.py", line 970, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'contracts/fixtures/feed/valid/title-withheld.json'
+
+======================================================================
+FAIL: test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) (title='Bump lodash@4.17.21 in /web', repo='syn-owner/syn-app')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feed/test_fixtures.py", line 507, in test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld
+    self.assertEqual(refusals({**base, "cards": [ok]}, self.schema), [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['$.cards[0].title: matches a refused form'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'$.cards[0].title: matches a refused form'
+
+- ['$.cards[0].title: matches a refused form']
++ []
+
+======================================================================
+FAIL: test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld (__main__.FeedContract.test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld) (title='#41: add synthetic widget queue', repo='syn-owner/org_tools')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feed/test_fixtures.py", line 507, in test_public_github_text_keeps_its_card_and_a_refused_title_is_withheld
+    self.assertEqual(refusals({**base, "cards": [ok]}, self.schema), [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['$.cards[0].id: matches a refused form', [93 chars]orm'] != []
+
+First list contains 3 additional elements.
+First extra element 0:
+'$.cards[0].id: matches a refused form'
+
++ []
+- ['$.cards[0].id: matches a refused form',
+-  '$.cards[0].link: matches a refused form',
+-  '$.cards[0].record.repository: matches a refused form']
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.150s
+
+FAILED (failures=2, errors=1)

@@ -1875,3 +1875,72 @@ fn md3_models_table_reviews_wait_or_fall_back_to_the_builder() {
     let v = run_with(&snapshot(t), &namespaced, NOW);
     assert_eq!(v["actions"][0]["facts"]["settings"]["model"], "vendor/demo");
 }
+
+#[test]
+fn b2_gemini_and_grok_builders_use_independent_fallback_reviewers_and_respect_usage_refusals() {
+    let rules_text = fixture("one-table").replace(
+        "| Fixer | follows Builder | | | |",
+        "| Fixer | follows Builder | | | |\n\
+         | Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --model gemini-4-neon --reasoning-level high` |",
+    );
+    let head = commit('a');
+
+    let mut t = reviewing();
+    if let Some(source) = t.builder_source.as_mut() {
+        source.family = BuilderFamily::Gemini;
+    }
+    if let Some(PrInput::Open(p)) = t.pr.as_mut() {
+        p.records
+            .review_refused
+            .push((head.clone(), BuilderFamily::Gpt));
+    }
+    let v = run_with(&snapshot(t), &rules_text, NOW);
+    assert_eq!(rules(&v), ["first_review"]);
+    assert_eq!(
+        v["actions"][0]["facts"]["settings"]["harness"],
+        "claude-code"
+    );
+
+    let mut t = reviewing();
+    if let Some(source) = t.builder_source.as_mut() {
+        source.family = BuilderFamily::Claude;
+    }
+    if let Some(PrInput::Open(p)) = t.pr.as_mut() {
+        p.records
+            .review_refused
+            .push((head.clone(), BuilderFamily::Gpt));
+    }
+    let v = run_with(&snapshot(t), &rules_text, NOW);
+    assert_eq!(rules(&v), ["first_review"]);
+    assert_eq!(
+        v["actions"][0]["facts"]["settings"]["harness"],
+        "antigravity"
+    );
+
+    let mut t = reviewing();
+    if let Some(source) = t.builder_source.as_mut() {
+        source.family = BuilderFamily::Claude;
+    }
+    if let Some(PrInput::Open(p)) = t.pr.as_mut() {
+        p.records
+            .review_refused
+            .push((head.clone(), BuilderFamily::Gpt));
+        p.records.review_refused.push((head, BuilderFamily::Gemini));
+    }
+    let v = run_with(&snapshot(t), &rules_text, NOW);
+    assert_eq!(rules(&v), ["look"]);
+    assert_eq!(
+        v["actions"][0]["facts"]["reason"],
+        "review waits: no other-family reviewer"
+    );
+
+    let modelless_fb = rules_text.replace(
+        "--provider antigravity --model gemini-4-neon --reasoning-level high",
+        "--provider antigravity --reasoning-level high",
+    );
+    assert_ne!(modelless_fb, rules_text);
+    assert_eq!(
+        Rules::parse(&modelless_fb, &flags()).err(),
+        Some("models table refused: a row without --model")
+    );
+}

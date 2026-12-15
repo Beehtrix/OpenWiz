@@ -382,13 +382,24 @@
         "schema": {
           "const": "openwiz.models-show.v1"
         },
+        "source": {
+          "description": "Which source openwiz models show read: settings (.openwiz/settings.json) or fleet.md (docs/agents/fleet.md).",
+          "enum": [
+            "settings",
+            "fleet.md"
+          ]
+        },
         "file": {
-          "const": "docs/agents/fleet.md"
+          "enum": [
+            "docs/agents/fleet.md",
+            ".openwiz/settings.json"
+          ]
         },
         "read": {
           "enum": [
             "models_table",
-            "older_tables"
+            "older_tables",
+            "settings"
           ]
         },
         "older_tables_present": {
@@ -406,7 +417,44 @@
         "warnings": {
           "$ref": "#/$defs/warnings"
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "source": {
+              "const": "fleet.md"
+            },
+            "file": {
+              "const": "docs/agents/fleet.md"
+            },
+            "read": {
+              "enum": [
+                "models_table",
+                "older_tables"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "source"
+          ],
+          "properties": {
+            "source": {
+              "const": "settings"
+            },
+            "file": {
+              "const": ".openwiz/settings.json"
+            },
+            "read": {
+              "const": "settings"
+            },
+            "older_tables_present": {
+              "const": false
+            }
+          }
+        }
+      ]
     },
     "model_option": {
       "type": "object",

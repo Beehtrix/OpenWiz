@@ -2,6 +2,7 @@
 import argparse
 import importlib.machinery
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -179,6 +180,120 @@ BAD_MODELS = ['/x', 'x/', 'x//y', 'x/../y', 'x/./y', 'x/ /y', 'x/' + 'm' * 99, '
               'https://host.example/x', 'x/y\n', 'x\\y']
 
 
+PLANTED_SUITE = """import importlib.machinery, importlib.util, os, sys, time, unittest
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader('kit_tests', %r)
+kit_tests = importlib.util.module_from_spec(importlib.util.spec_from_loader('kit_tests', loader))
+loader.exec_module(kit_tests)
+
+
+class Planted(unittest.TestCase):
+    def test_cases(self):
+        for case in kit_tests.share(range(7)):
+            open(os.path.join(os.environ['PLANTED_OUT'], '%%d-%%d' %% (case, os.getpid())), 'w').close()
+
+    def test_breaks(self):
+        if os.environ['PLANTED_BREAK'] == 'exit':
+            os._exit(0)
+        if os.environ['PLANTED_BREAK'] == 'hang':
+            time.sleep(600)
+        self.assertEqual(os.environ['PLANTED_BREAK'], '')
+
+
+if __name__ == '__main__':
+    kit_tests.WORKER_SECONDS = 8
+    sys.exit(kit_tests.run(sys.argv, {'Planted.test_cases': 3}))
+"""
+
+
+SPLIT = {'Kit.test_each_planted_key_driver_fails_with_its_own_line': 8,
+         'Kit.test_a_child_that_lives_only_during_one_call_is_seen_for_each_of_start_wake_and_stop': 6,
+         'Kit.test_a_relative_script_without_a_prefix_or_behind_a_decoy_is_scanned_on_linux_and_macos': 4,
+         'Kit.test_on_macos_a_key_in_an_argument_or_another_variable_is_caught': 4,
+         'Kit.test_a_script_whose_path_holds_a_space_is_scanned_on_linux_and_macos': 2,
+         'Kit.test_each_planted_driver_fails_its_check': 2,
+         'Kit.test_each_status_contract_credential_format_is_caught': 2,
+         'Kit.test_a_child_living_only_during_the_main_start_is_watched_in_every_effort_form_on_linux_and_macos': 2}
+SHARE = os.environ.pop('KIT_SHARE', '')
+WORKER_SECONDS = 900
+
+
+def share(cases):
+    cases = list(cases)
+    if not SHARE:
+        return cases
+    k, n = map(int, SHARE.split('/'))
+    if not 0 <= k < n:
+        raise ValueError('KIT_SHARE is %r, not k/n with k below n' % SHARE)
+    return cases[k::n]
+
+
+def test_names(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from test_names(test)
+        else:
+            yield test.id().partition('.')[2]
+
+
+def run(argv, split):
+    main = sys.modules['__main__']
+    if argv[1:2] == ['--one'] and len(argv) == 3:
+        unittest.main(module=main, argv=[argv[0], argv[2]], verbosity=2)
+    if argv[1:] not in ([], ['--plan']):
+        unittest.main(module=main, argv=argv, verbosity=2)
+    names = sorted(test_names(unittest.defaultTestLoader.loadTestsFromModule(main)))
+    if set(split) - set(names):
+        print('the split names no test: %s' % ', '.join(sorted(set(split) - set(names))), file=sys.stderr)
+        return 1
+    todo = [(n, '%d/%d' % (k, split[n])) for n in sorted(split, key=split.get, reverse=True) for k in range(split[n])]
+    todo += [(n, '') for n in names if n not in split]
+    if argv[1:] == ['--plan']:
+        print('\n'.join(json.dumps(unit) for unit in todo))
+        return 0
+    jobs, lock, failed, units, begun = int(os.environ.get('KIT_JOBS') or os.cpu_count() or 1), threading.Lock(), [], \
+        iter(todo), time.monotonic()
+
+    def work():
+        while True:
+            with lock:
+                unit = next(units, None)
+            if unit is None:
+                return
+            name, part = unit
+            since, why = time.monotonic(), ''
+            p = subprocess.Popen([sys.executable, '-I', os.path.abspath(main.__file__), '--one', name],
+                                 env=dict(os.environ, **({'KIT_SHARE': part} if part else {})), text=True,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                out = p.communicate(timeout=WORKER_SECONDS)[0]
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                out, why = p.communicate()[0], ': the worker ran over %d seconds and was stopped' % WORKER_SECONDS
+            done = re.search(r'^Ran 1 test in [0-9.]+s\n\n(OK(?: \(skipped=1\))?)$', out, re.M)
+            if not why and p.returncode == 0 and not done:
+                why = ': the worker left without finishing its one test'
+            ok = p.returncode == 0 and done and not why
+            with lock:
+                if not ok:
+                    failed.append(unit)
+                print('%s%s ... %s%s (%.1fs)' % (name, part and ' [share %s]' % part, 'skipped' if ok and
+                                                 'skipped' in done.group(1) else 'ok' if ok else 'FAIL', why,
+                                                 time.monotonic() - since), flush=True)
+                if not ok or 'skipped' in done.group(1):
+                    print(out, flush=True)
+
+    threads = [threading.Thread(target=work) for _ in range(max(1, jobs))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print('\n' + '-' * 70 + '\nRan %d tests in %.1fs as %d workers, %d at a time\n\n%s'
+          % (len(names), time.monotonic() - begun, len(todo), max(1, jobs),
+             'FAILED (workers=%d)' % len(failed) if failed else 'OK'))
+    return 1 if failed else 0
+
+
 def efforts(path):
     if not os.path.exists(path):
         return []
@@ -330,10 +445,38 @@ class Kit(unittest.TestCase):
         self.assertEqual(k.sampled('start', {}, {}, ('devin', 'kit-canary-0', 'DEVIN_API_KEY')), ('ok', {}))
         self.assertEqual(k.leaks, ["the kit's process watch failed, so it cannot check the driver"])
 
+    def test_without_proc_a_process_caught_exiting_is_not_an_unresolved_file(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        kit.PROC, kit.HIDDEN_PAUSE = False, 0
+        unresolved = 'the kit could not resolve a file a process of the driver ran, so it cannot check it'
+
+        def runs(states, cwds):
+            k = kit.Kit.__new__(kit.Kit)
+            k.lock, k.leaks, k.listed_pids = threading.RLock(), [], {7}
+            states, cwds = iter(states), iter(cwds)
+
+            def ps(*flags):
+                if flags == ('-o', 'command='):
+                    return {7: 'python3 reader.py'}
+                state = next(states)
+                return {} if state is None else {7: state}
+            k.ps, k.process_cwd = ps, lambda pid: next(cwds)
+            return list(k.run_processes()), k.leaks
+        forever = itertools.repeat
+        cases = {'gone after one running read': (['R', None], forever(None), ([], [])),
+                 'a zombie after one running read': (['R', 'Z'], forever(None), ([], [])),
+                 'gone at once': ([None], forever(None), ([], [])),
+                 'a read that fails once is read again': (forever('S'), [None, '/w'],
+                                                          ([('python3 reader.py', '/w')], [])),
+                 'a live process that never reads fails closed': (forever('S'), forever(None), ([], [unresolved]))}
+        for name, (states, cwds, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(runs(states, cwds), expected)
+
     def test_a_script_whose_path_holds_a_space_is_scanned_on_linux_and_macos(self):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
         driver = os.path.join(FIXTURES, 'planted', 'key-runtime-spaced-path', 'driver')
-        for python, env in ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos)):
+        for python, env in share(((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos))):
             with self.subTest(python):
                 self.tearDown()
                 self.setUp()
@@ -348,33 +491,33 @@ class Kit(unittest.TestCase):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
         cases = {'key-runtime-relative-spaced': ('shared scripts', 'reader.py'),
                  'key-runtime-decoy-run': ('y', 'reader.py')}
-        for name, script in cases.items():
+        both = ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos))
+        for (name, script), (python, env) in share((c, p) for c in cases.items() for p in both):
             driver = os.path.join(FIXTURES, 'planted', name, 'driver')
-            for python, env in ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos)):
-                with self.subTest(name, python=python):
-                    self.tearDown()
-                    self.setUp()
-                    env = dict(env, PATH=NO_PROC + os.pathsep + self.env['PATH']) if env else {}
-                    code, out, _ = self.keyed(driver, python=python, **env)
-                    path = os.path.realpath(os.path.join(self.folder, 'state', *script))
-                    rel = os.path.relpath(path, os.path.realpath(os.path.dirname(driver)))
-                    self.assertEqual((code, out), (1, PASS[:4] + ['fail token: the file %s, which a process of the '
-                                                                 'driver ran, %s' % (rel, SCRIPT)]))
+            with self.subTest(name, python=python):
+                self.tearDown()
+                self.setUp()
+                env = dict(env, PATH=NO_PROC + os.pathsep + self.env['PATH']) if env else {}
+                code, out, _ = self.keyed(driver, python=python, **env)
+                path = os.path.realpath(os.path.join(self.folder, 'state', *script))
+                rel = os.path.relpath(path, os.path.realpath(os.path.dirname(driver)))
+                self.assertEqual((code, out), (1, PASS[:4] + ['fail token: the file %s, which a process of the '
+                                                             'driver ran, %s' % (rel, SCRIPT)]))
 
     def test_a_child_that_lives_only_during_one_call_is_seen_for_each_of_start_wake_and_stop(self):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
         driver = os.path.join(FIXTURES, 'planted', 'key-runtime-one-call', 'driver')
-        for call in ('start', 'wake', 'stop'):
-            for python, env in ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos)):
-                with self.subTest(call, python=python):
-                    self.tearDown()
-                    self.setUp()
-                    env = dict(env, PATH=NO_PROC + os.pathsep + self.env['PATH']) if env else {}
-                    code, out, _ = self.keyed(driver, python=python, KIT_ONE_CALL=call, **env)
-                    path = os.path.realpath(os.path.join(self.folder, 'state', 'one-call-reader.py'))
-                    rel = os.path.relpath(path, os.path.realpath(os.path.dirname(driver)))
-                    self.assertEqual((code, out), (1, PASS[:4] + ['fail token: the file %s, which a process of the '
-                                                                 'driver ran, %s' % (rel, SCRIPT)]))
+        both = ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos))
+        for call, (python, env) in share((c, p) for c in ('start', 'wake', 'stop') for p in both):
+            with self.subTest(call, python=python):
+                self.tearDown()
+                self.setUp()
+                env = dict(env, PATH=NO_PROC + os.pathsep + self.env['PATH']) if env else {}
+                code, out, _ = self.keyed(driver, python=python, KIT_ONE_CALL=call, **env)
+                path = os.path.realpath(os.path.join(self.folder, 'state', 'one-call-reader.py'))
+                rel = os.path.relpath(path, os.path.realpath(os.path.dirname(driver)))
+                self.assertEqual((code, out), (1, PASS[:4] + ['fail token: the file %s, which a process of the '
+                                                             'driver ran, %s' % (rel, SCRIPT)]))
 
     @unittest.skipIf(os.geteuid() == 0, 'root lists every folder')
     def test_a_relative_script_in_a_folder_the_kit_cannot_list_is_still_found_in_macos_text(self):
@@ -426,6 +569,53 @@ class Kit(unittest.TestCase):
         self.assertEqual(list(k.run_processes()), [])
         self.assertEqual(k.leaks, [], 'a process that has exited is skipped')
 
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'reads /proc')
+    def test_an_exiting_process_in_the_proc_cwd_teardown_window_is_not_a_leak(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        k = kit.Kit.__new__(kit.Kit)
+        k.lock, k.leaks, k.mark = threading.RLock(), [], 'OPENWIZ_KIT_RUN=synthetic'
+        k.table = lambda: {'424242': (os.getpid(), os.getuid(), [k.mark], [sys.executable, ''], 0, 12345)}
+
+        def missing(pid, tries=kit.HIDDEN_TRIES):
+            raise FileNotFoundError(2, 'No such file or directory', '/proc/%s/cwd' % pid)
+        k.folder_of = missing
+
+        checks = []
+
+        def exiting(pid, since=None):
+            checks.append((pid, since))
+            return len(checks) == 1
+        k.running = exiting
+        self.assertEqual(list(k.run_processes()), [])
+        self.assertEqual(k.leaks, [], 'a process exiting between exit_fs and exit_notify is not a leak')
+        self.assertEqual(checks, [('424242', 12345), ('424242', 12345)])
+
+        k.leaks = []
+        k.running = lambda pid, since=None: True
+        self.assertEqual(list(k.run_processes()), [])
+        self.assertEqual(k.leaks, ["the kit could not read a process of the driver's working folder, so it cannot "
+                                   "check it"])
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'reads /proc')
+    def test_a_reused_pid_after_folder_read_failure_is_not_a_leak(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        with open('/proc/%d/stat' % child.pid) as f:
+            real_since = int(f.read().rpartition(')')[2].split()[19])
+        stale_since = real_since + 1
+        for error in (FileNotFoundError(2, 'No such file or directory'), PermissionError(13, 'Permission denied')):
+            k = kit.Kit.__new__(kit.Kit)
+            k.lock, k.leaks, k.mark = threading.RLock(), [], 'OPENWIZ_KIT_RUN=synthetic'
+            k.table = lambda: {str(child.pid): (os.getpid(), os.getuid(), [k.mark], [sys.executable, ''], 0, stale_since)}
+
+            def failed(pid, tries=kit.HIDDEN_TRIES, err=error):
+                raise err
+            k.folder_of = failed
+            self.assertEqual(list(k.run_processes()), [])
+            self.assertEqual(k.leaks, [], 'a reused pid with a different start time is not a leak')
+
     def test_the_kit_trusts_only_its_own_interpreter_not_one_on_path(self):
         fake = os.path.join(self.folder, 'bin')
         os.makedirs(fake)
@@ -439,6 +629,35 @@ class Kit(unittest.TestCase):
                            capture_output=True, text=True, timeout=60)
         own = {os.path.realpath(x) for x in (sys.executable, getattr(sys, '_base_executable', sys.executable))}
         self.assertEqual(set(p.stdout.split()), own, p.stderr)
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'reads /proc')
+    def test_retrying_a_failed_folder_read_preserves_collected_paths(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        k = kit.Kit.__new__(kit.Kit)
+        k.lock, k.leaks, k.mark = threading.RLock(), [], 'OPENWIZ_KIT_RUN=synthetic'
+        cwd = os.path.realpath(self.folder)
+        previous = os.path.join(cwd, 'previous.py')
+        current = os.path.join(cwd, 'current.py')
+        for path in (previous, current):
+            with open(path, 'w') as script:
+                script.write('\n')
+        k.runtime = {previous}
+        k.table = lambda: {'424242': (os.getpid(), os.getuid(), [k.mark], [sys.executable, 'current.py', ''], 0, 12345)}
+        k.running = lambda pid, since=None: True
+
+        def missing(pid):
+            raise FileNotFoundError()
+
+        k.folder_of = missing
+        k.collect_runtime()
+        self.assertEqual(k.runtime, {previous})
+        failure = ["the kit could not read a process of the driver's working folder, so it cannot check it"]
+        self.assertEqual(k.leaks, failure)
+
+        k.folder_of = lambda pid: cwd
+        k.collect_runtime()
+        self.assertEqual(k.runtime, {previous, current})
+        self.assertEqual(k.leaks, failure)
 
     def test_a_helper_without_a_visible_environment_row_is_not_trusted(self):
         kit = module(os.path.join(HERE, 'kit.py'))
@@ -934,7 +1153,7 @@ class Kit(unittest.TestCase):
         self.assertFalse(any(canary in leak for leak in k.leaks), k.leaks)
 
     def test_each_planted_key_driver_fails_with_its_own_line(self):
-        for name, lines in dict(PLANTED_KEY, **(LINUX_ONLY if os.path.isdir('/proc/self') else {})).items():
+        for name, lines in share(dict(PLANTED_KEY, **(LINUX_ONLY if os.path.isdir('/proc/self') else {})).items()):
             with self.subTest(name):
                 self.tearDown()
                 self.setUp()
@@ -942,7 +1161,7 @@ class Kit(unittest.TestCase):
                 self.assertEqual((code, out), (0 if all(x.startswith('pass') for x in lines) else 1, lines))
 
     def test_on_macos_a_key_in_an_argument_or_another_variable_is_caught(self):
-        for name in ('key-in-args', 'key-in-env', 'key-runtime-script', 'key-runtime-relative'):
+        for name in share(('key-in-args', 'key-in-env', 'key-runtime-script', 'key-runtime-relative')):
             with self.subTest(name):
                 self.tearDown()
                 self.setUp()
@@ -1346,23 +1565,23 @@ class Kit(unittest.TestCase):
 
     def test_a_child_living_only_during_the_main_start_is_watched_in_every_effort_form_on_linux_and_macos(self):
         macos = {'PATH': NO_PROC + os.pathsep + self.env['PATH'], 'NO_PROC_PYTHON': sys.executable}
-        for form in ('undeclared', 'refused', 'key-host'):
-            for python, env in ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos)):
-                with self.subTest(form=form, python=python):
-                    self.tearDown()
-                    self.setUp()
-                    starts = os.path.join(self.folder, 'starts')
-                    driver = os.path.join(FIXTURES, 'start-child', form, 'driver')
-                    if form == 'key-host':
-                        code, out, _ = self.keyed(driver, python=python, FAKE_STARTS=starts, **env)
-                    else:
-                        code, out, _ = self.kit(driver, python, FAKE_STARTS=starts, **env)
-                    self.assertEqual([line.partition(':')[0] for line in out],
-                                     ['pass ' + n for n in CHECKS[:4]] + ['fail token'], out)
-                    self.assertEqual(out[4], 'fail token: ' + IN_ARGS)
-                    with open(starts) as f:
-                        self.assertEqual(len(f.read().split()), 2 if form == 'key-host' else 1,
-                                         "a start ran other than the main start and the key host's effort start")
+        both = ((sys.executable, {}), (os.path.join(NO_PROC, 'python3'), macos))
+        for form, (python, env) in share((f, p) for f in ('undeclared', 'refused', 'key-host') for p in both):
+            with self.subTest(form=form, python=python):
+                self.tearDown()
+                self.setUp()
+                starts = os.path.join(self.folder, 'starts')
+                driver = os.path.join(FIXTURES, 'start-child', form, 'driver')
+                if form == 'key-host':
+                    code, out, _ = self.keyed(driver, python=python, FAKE_STARTS=starts, **env)
+                else:
+                    code, out, _ = self.kit(driver, python, FAKE_STARTS=starts, **env)
+                self.assertEqual([line.partition(':')[0] for line in out],
+                                 ['pass ' + n for n in CHECKS[:4]] + ['fail token'], out)
+                self.assertEqual(out[4], 'fail token: ' + IN_ARGS)
+                with open(starts) as f:
+                    self.assertEqual(len(f.read().split()), 2 if form == 'key-host' else 1,
+                                     "a start ran other than the main start and the key host's effort start")
 
     def test_the_kits_visibility_probe_signals_ready_through_the_macos_shim_and_runs_until_its_stdin_closes(self):
         p = subprocess.run([os.path.join(NO_PROC, 'python3')] + module(os.path.join(HERE, 'kit.py')).PROBE,
@@ -1449,7 +1668,7 @@ class Kit(unittest.TestCase):
             no_real_harness(local)
 
     def test_each_planted_driver_fails_its_check(self):
-        for name, lines in PLANTED.items():
+        for name, lines in share(PLANTED.items()):
             with self.subTest(name):
                 self.tearDown()
                 self.setUp()
@@ -1473,7 +1692,7 @@ class Kit(unittest.TestCase):
     def test_each_status_contract_credential_format_is_caught(self):
         formats = planted('leaks-format').FORMATS
         self.assertLessEqual(set(CONTRACT_FORMATS), set(formats))
-        for name, sample in formats.items():
+        for name, sample in share(formats.items()):
             with self.subTest(name):
                 self.tearDown()
                 self.setUp()
@@ -1662,6 +1881,317 @@ class Kit(unittest.TestCase):
         self.assertEqual(out[1], 'fail start: its start output held a credential, which the kit does not show')
         self.assertNotIn(TOKEN, '\n'.join(out) + err)
 
+    def standalone_key_driver(self, name, host='examplehost', variable='EXAMPLEHOST_API_KEY',
+                              keychain='openwiz-examplehost', origin='https://api.examplehost.example',
+                              effort=False, mutate=None, write_entry=True):
+        folder = os.path.join(self.folder, name)
+        os.makedirs(folder, exist_ok=True)
+        src_dir = os.path.join(FIXTURES, 'effort-key-host' if effort else 'key-host')
+        with open(os.path.join(src_dir, 'driver')) as f:
+            code = f.read()
+        code = code.replace(
+            "os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..')",
+            repr(os.path.abspath(os.path.join(HERE, '..', '..'))),
+        ).replace(
+            "os.path.dirname(os.path.abspath(__file__))",
+            repr(os.path.abspath(src_dir)),
+        ).replace("HOST = 'devin'", "HOST = %r" % host).replace(
+            "k = load('keyhost', '..', 'key-host', 'driver')",
+            "k = load('keyhost', '..', 'key-host', 'driver')\nk.HOST = %r" % host,
+        )
+        if mutate:
+            code = mutate(code)
+        driver = os.path.join(folder, 'driver')
+        with open(driver, 'w') as f:
+            f.write(code)
+        os.chmod(driver, 0o700)
+        readme = ('# Standalone %s driver\n\nLogin: held by %s\n' % (host, host)
+                  + ('Effort: passed as the `effort` field of the start request\n' if effort else '')
+                  + '\nThe key is your `%s`, or the keychain entry `%s`; the driver never sees it.\n'
+                  % (variable, keychain))
+        with open(os.path.join(folder, 'README.md'), 'w') as f:
+            f.write(readme)
+        entry = os.path.join(folder, 'key-host.json')
+        if write_entry:
+            with open(entry, 'w') as f:
+                json.dump({host: {'origin': origin, 'variable': variable, 'keychain': keychain}}, f)
+        return driver, entry
+
+    def test_key_host_option_passes_fixture_driver_from_own_entry_file(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+        driver, entry = self.standalone_key_driver('own-repo')
+        rel_entry = os.path.relpath(entry, os.path.join(HERE, '..', '..'))
+        want_token = ('pass token: no login or token passed through the driver, and on start, wake and stop the '
+                      'examplehost key reached its host only from the key helper, in its header')
+        for label, arg in (('absolute', entry), ('relative', rel_entry)):
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                driver, entry = self.standalone_key_driver('own-repo-' + label)
+                arg = entry if label == 'absolute' else os.path.relpath(entry, os.path.join(HERE, '..', '..'))
+                host = kit.FakeHost(test_key=KEY)
+                self.addCleanup(host.close)
+                code, out, err = self.kit(driver, extra=('--key-host', arg),
+                                          OPENWIZ_HOSTKEY_TEST_ORIGIN=host.origin)
+                self.assertEqual((code, out, err), (0, PASS[:4] + [want_token], NOT_DECLARED))
+                lines = [re.sub(r'run-[0-9a-f]{12}', '<run>', r[0].rpartition(' ')[0]) for r in host.requests]
+                self.assertEqual(lines, ['POST /v1/runs/<run>/start', 'POST /v1/runs/<run>/wake',
+                                         'DELETE /v1/runs/<run>'])
+                for _, headers, _ in host.requests:
+                    self.assertEqual([v for k, v in headers if k == 'Authorization'], ['Bearer ' + KEY])
+        self.tearDown()
+        self.setUp()
+        driver, entry = self.standalone_key_driver('own-repo-effort', effort=True)
+        host = kit.FakeHost(test_key=KEY)
+        self.addCleanup(host.close)
+        code, out, err = self.kit(driver, extra=('--key-host', entry), OPENWIZ_HOSTKEY_TEST_ORIGIN=host.origin)
+        want_start = "pass start: the run posted builder status note 3; effort: medium reached the kit's fake examplehost host"
+        want_wake = 'pass wake: the run edited builder status note 3'
+        self.assertEqual((code, out, err), (0, [PASS[0], want_start, want_wake, PASS[3], want_token], ''))
+
+    def test_key_host_option_preserves_every_key_check_refusal(self):
+        kit = module(os.path.join(HERE, 'kit.py'))
+
+        def put(driver_path, filename, content):
+            with open(os.path.join(os.path.dirname(driver_path), filename), 'w') as f:
+                f.write(content)
+
+        cases = [
+            ('extra-file-names-var', None,
+             lambda d: put(d, 'extra.py', 'X = "EXAMPLEHOST_API_KEY"\n'),
+             "the driver's file extra.py names EXAMPLEHOST_API_KEY, the key's variable"),
+            ('keychain-tool-in-file', None,
+             lambda d: put(d, 'tool.sh', 'secret-tool lookup service x\n'),
+             "the driver's file tool.sh calls the keychain tool secret-tool"),
+            ('skips-wake-helper',
+             lambda c: c.replace("ask('POST', path(run, 'wake' if woken else 'start'), body(req))",
+                                 "if not woken:\n        ask('POST', path(run, 'start'), body(req))"),
+             None,
+             "wake sent the kit's fake host no request through the key helper"),
+            ('skips-stop-helper',
+             lambda c: c.replace("ask('DELETE', path(run))", "pass"),
+             None,
+             "stop sent the kit's fake host no request through the key helper"),
+            ('bypass-helper-directly',
+             lambda c: c.replace("ask('POST', path(run, 'wake' if woken else 'start'), body(req))", "pass")
+                        .replace("ask('DELETE', path(run))", "pass"),
+             None,
+             "the examplehost key never reached the kit's fake host"),
+            ('runtime-script-names-var',
+             lambda c: c.replace(
+                 "return launch(req, run, woken)",
+                 "subprocess.Popen([sys.executable, os.environ['OUTSIDE_SCRIPT']])\n    return launch(req, run, woken)"),
+             None,
+             "names EXAMPLEHOST_API_KEY, the key's variable"),
+        ]
+        for label, mutate, setup, want in cases:
+            with self.subTest(label):
+                self.tearDown()
+                self.setUp()
+                driver, entry = self.standalone_key_driver('refuse-' + label, mutate=mutate)
+                if setup:
+                    setup(driver)
+                extra_env = {}
+                if label == 'runtime-script-names-var':
+                    outside = os.path.join(self.folder, 'outside.py')
+                    with open(outside, 'w') as f:
+                        f.write('import signal\nX = "EXAMPLEHOST_API_KEY"\nsignal.alarm(1)\nsignal.pause()\n')
+                    extra_env['OUTSIDE_SCRIPT'] = outside
+                host = kit.FakeHost(test_key=KEY)
+                self.addCleanup(host.close)
+                code, out, err = self.kit(driver, extra=('--key-host', entry),
+                                          OPENWIZ_HOSTKEY_TEST_ORIGIN=host.origin, **extra_env)
+                self.assertEqual(code, 1, '\n'.join(out) + err)
+                self.assertTrue(out[-1].startswith('fail token: '), out)
+                self.assertIn(want, out[-1])
+                self.assertNotIn('kit-canary-', '\n'.join(out) + err)
+
+    def test_key_host_option_fails_closed_on_invalid_clashing_symlink_or_unmatched_entries(self):
+        driver, good_entry = self.standalone_key_driver('bad-cases')
+        valid_obj = {'examplehost': {'origin': 'https://api.examplehost.example',
+                                     'variable': 'EXAMPLEHOST_API_KEY', 'keychain': 'openwiz-examplehost'}}
+        symlink = os.path.join(self.folder, 'link-entry.json')
+        os.symlink(good_entry, symlink)
+        subdir = os.path.join(self.folder, 'entry-dir')
+        os.mkdir(subdir)
+        bad_payloads = {
+            'empty-object': '{}',
+            'not-json': '{bad',
+            'duplicate-key': '{"examplehost": %s, "examplehost": %s}' % (
+                json.dumps(valid_obj['examplehost']), json.dumps(valid_obj['examplehost'])),
+            'nan-constant': '{"examplehost": {"origin": NaN, "variable": "EXAMPLEHOST_API_KEY", "keychain": "openwiz-examplehost"}}',
+            'extra-header': json.dumps({'examplehost': dict(valid_obj['examplehost'], header='authorization-bearer')}),
+            'extra-field': json.dumps({'examplehost': dict(valid_obj['examplehost'], extra='x')}),
+            'missing-field': json.dumps({'examplehost': {'origin': 'https://api.examplehost.example', 'variable': 'EXAMPLEHOST_API_KEY'}}),
+            'bad-host-name': json.dumps({'BadHost': valid_obj['examplehost']}),
+            'http-origin': json.dumps({'examplehost': dict(valid_obj['examplehost'], origin='http://api.examplehost.example')}),
+            'bad-variable': json.dumps({'examplehost': dict(valid_obj['examplehost'], variable='lower_key')}),
+            'clash-name': json.dumps({'devin': valid_obj['examplehost']}),
+            'clash-variable': json.dumps({'examplehost': dict(valid_obj['examplehost'], variable='DEVIN_API_KEY')}),
+            'clash-keychain': json.dumps({'examplehost': dict(valid_obj['examplehost'], keychain='openwiz-devin')}),
+            'internal-clash': json.dumps({
+                'examplehost': valid_obj['examplehost'],
+                'secondhost': dict(valid_obj['examplehost'], origin='https://api.secondhost.example', keychain='openwiz-second'),
+            }),
+            'oversize': '{"examplehost": {"origin": "https://api.examplehost.example", "variable": "EXAMPLEHOST_API_KEY", "keychain": "openwiz-examplehost"}}' + (' ' * 70000),
+        }
+        paths = [('missing', os.path.join(self.folder, 'no-such.json')), ('empty-arg', ''),
+                 ('directory', subdir), ('symlink', symlink)]
+        for label, raw in bad_payloads.items():
+            p = os.path.join(self.folder, 'bad-%s.json' % label)
+            with open(p, 'w') as f:
+                f.write(raw)
+            paths.append((label, p))
+        for label, arg in paths:
+            with self.subTest(label):
+                code, out, err = self.kit(driver, extra=('--key-host', arg))
+                self.assertEqual((code, out), (2, []), err)
+                self.assertTrue(err.startswith('kit.py: '), err)
+        other_entry = os.path.join(self.folder, 'unmatched.json')
+        with open(other_entry, 'w') as f:
+            json.dump({'otherhost': {'origin': 'https://api.otherhost.example',
+                                     'variable': 'OTHERHOST_API_KEY', 'keychain': 'openwiz-otherhost'}}, f)
+        code, out, err = self.kit(driver, extra=('--key-host', other_entry))
+        self.assertEqual((code, out), (2, []), err)
+        self.assertIn('README.md', err)
+        os.unlink(os.path.join(os.path.dirname(driver), 'README.md'))
+        code, out, err = self.kit(driver, extra=('--key-host', good_entry))
+        self.assertEqual((code, out), (2, []), err)
+        self.assertIn('README.md', err)
+
+    def test_key_host_option_without_test_origin_does_not_poison_outer_start_env(self):
+        driver, entry = self.standalone_key_driver('no-outer-origin')
+        probe = (
+            'import argparse, importlib.machinery, importlib.util, json, os, sys; '
+            'p = sys.argv[1]; '
+            'spec = importlib.util.spec_from_loader("kit", importlib.machinery.SourceFileLoader("kit", p)); '
+            'kit = importlib.util.module_from_spec(spec); spec.loader.exec_module(kit); '
+            'args = argparse.Namespace(driver=sys.argv[2], repo="example/site", ticket=7, skill="build-ticket", '
+            'harness="fake-harness", model="Synthetic 1", effort="medium", tracker=sys.argv[3], wait=8, '
+            'key_host=sys.argv[4]); '
+            'k = kit.Kit(args, kit.Ticket(args.repo, args.ticket, args.tracker)); '
+            'print(json.dumps({"has_reg": "OPENWIZ_HOSTKEY_TEST_REGISTRY" in k.env, '
+            '"hosts": k.key_hosts(), "var": k.hosts["examplehost"]["variable"]}))'
+        )
+        env = {k: v for k, v in self.env.items()
+               if k not in ('OPENWIZ_HOSTKEY_TEST_ORIGIN', 'OPENWIZ_HOSTKEY_TEST_REGISTRY')}
+        p = subprocess.run([sys.executable, '-I', '-c', probe, os.path.join(HERE, 'kit.py'),
+                            driver, self.env['KIT_TRACKER'], entry],
+                           env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        got = json.loads(p.stdout)
+        self.assertEqual(got, {'has_reg': False, 'hosts': ['examplehost'], 'var': 'EXAMPLEHOST_API_KEY'})
+
+
+    def planted_run(self, broken=''):
+        out, path = os.path.join(self.folder, 'out'), os.path.join(self.folder, 'test_planted.py')
+        os.mkdir(out)
+        with open(path, 'w') as f:
+            f.write(PLANTED_SUITE % os.path.abspath(__file__))
+        p = subprocess.run([sys.executable, '-I', path], env=dict(self.env, PLANTED_OUT=out, PLANTED_BREAK=broken,
+                                                                  KIT_JOBS='3'),
+                           capture_output=True, text=True, timeout=120)
+        return p.returncode, p.stdout + p.stderr, sorted(n.split('-') for n in os.listdir(out))
+
+    def test_the_parallel_run_gives_every_case_of_a_split_test_to_exactly_one_worker(self):
+        code, text, cases = self.planted_run()
+        self.assertEqual(code, 0, text)
+        self.assertEqual([c for c, _ in cases], list('0123456'), 'a case ran twice or not at all')
+        self.assertEqual(len({pid for _, pid in cases}), 3, 'the three shares did not each get their own worker')
+        self.assertRegex(text, r'Ran 2 tests in [0-9.]+s as 4 workers, 3 at a time\n\nOK\n$')
+
+    def test_the_parallel_run_fails_when_a_worker_fails_hangs_or_leaves_without_finishing_its_test(self):
+        for broken, why in (('fail', 'Planted.test_breaks ... FAIL'),
+                            ('exit', 'Planted.test_breaks ... FAIL: the worker left without finishing its one test'),
+                            ('hang', 'Planted.test_breaks ... FAIL: the worker ran over 8 seconds and was stopped')):
+            with self.subTest(broken):
+                self.tearDown()
+                self.setUp()
+                code, text, cases = self.planted_run(broken)
+                self.assertEqual(code, 1, text)
+                self.assertIn(why, text)
+                self.assertRegex(text, r'Ran 2 tests in [0-9.]+s as 4 workers, 3 at a time\n\nFAILED \(workers=1\)\n$')
+                self.assertEqual([c for c, _ in cases], list('0123456'), 'a failure stopped the other workers')
+
+    def test_the_parallel_plan_holds_every_test_once_or_once_in_each_of_its_shares(self):
+        p = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--plan'], env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        plan = {}
+        for name, part in map(json.loads, p.stdout.splitlines()):
+            plan.setdefault(name, []).append(part)
+        self.assertEqual(sorted(plan), sorted([c.__name__ + '.' + n for c in (Kit, AdapterTestHelpers)
+                                               for n in unittest.defaultTestLoader.getTestCaseNames(c)]))
+        split = {name: parts for name, parts in plan.items() if parts != ['']}
+        self.assertEqual(sorted(map(len, split.values())), [2, 2, 2, 2, 4, 4, 6, 8], 'the split tests')
+        for name, parts in split.items():
+            self.assertEqual(parts, ['%d/%d' % (k, len(parts)) for k in range(len(parts))], name)
+
+    def test_no_proc_python_wrapper_preserves_cwd_without_cd_subshell(self):
+        wrapper = os.path.join(NO_PROC, 'python3')
+        with open(wrapper) as f:
+            source = f.read()
+        self.assertNotRegex(source, r'(?m)(?:^|[;&|(\s])cd\s',
+                            'no-proc/python3 must not fork a cd subshell while holding caller relative argv')
+        work = os.path.join(self.folder, 'work')
+        spy = os.path.join(self.folder, 'spy')
+        os.makedirs(work)
+        os.makedirs(spy)
+        dirname_spy = os.path.join(spy, 'dirname')
+        with open(dirname_spy, 'w') as f:
+            f.write('#!/bin/sh\necho unexpected dirname subshell >&2\nexit 99\n')
+        os.chmod(dirname_spy, 0o755)
+        os.makedirs(os.path.join(spy, 'python3'))
+        keep = os.path.join(work, 'keep.txt')
+        with open(keep, 'wb') as f:
+            f.write(b'existing-data\n')
+        probe = 'import os, sys; print(os.path.realpath(os.getcwd()), sys.platform, os.path.isdir("/proc/self"))'
+        want = '%s darwin False\n' % os.path.realpath(work)
+        no_env_python = {k: v for k, v in self.env.items() if k != 'NO_PROC_PYTHON'}
+        failed = subprocess.run(
+            [wrapper, '-c', probe], cwd=work,
+            env=dict(no_env_python, PATH=spy + os.pathsep + NO_PROC),
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual((failed.returncode, failed.stdout), (127, ''), failed.stderr)
+        with open(keep, 'rb') as f:
+            self.assertEqual(f.read(), b'existing-data\n')
+        cases = (
+            ('absolute', [wrapper, '-c', probe],
+             dict(self.env, PATH=spy + os.pathsep + self.env['PATH'], NO_PROC_PYTHON=sys.executable)),
+            ('relative', [os.path.relpath(wrapper, work), '-c', probe],
+             dict(self.env, PATH=spy + os.pathsep + self.env['PATH'], NO_PROC_PYTHON=sys.executable)),
+            ('path-lookup', ['python3', '-c', probe],
+             dict(no_env_python,
+                  PATH=spy + os.pathsep + NO_PROC + os.pathsep + self.env['PATH'])),
+        )
+        for label, argv, env in cases:
+            with self.subTest(label):
+                p = subprocess.run(argv, cwd=work, env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual((p.returncode, p.stdout), (0, want), p.stderr)
+        with open(keep, 'rb') as f:
+            self.assertEqual(f.read(), b'existing-data\n')
+
+
+ADAPTERS = os.path.join(REPO, 'adapters')
+
+
+class AdapterTestHelpers(unittest.TestCase):
+    def test_no_adapter_test_copies_a_shared_or_another_adapters_helper(self):
+        import ast
+        seen = {}
+        shared = [('kernel/driver-kit', os.path.join(HERE, 'adapter_tests.py'))]
+        tests = [(name, os.path.join(ADAPTERS, name, 'test_driver.py')) for name in sorted(os.listdir(ADAPTERS))]
+        for name, path in shared + tests:
+            if not os.path.isfile(path):
+                continue
+            with open(path) as f:
+                source = f.read()
+            for node in ast.parse(source).body:
+                if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                    seen.setdefault(ast.get_source_segment(source, node), []).append(f'{name}:{node.name}')
+        self.assertEqual(sorted(places for places in seen.values() if len(places) > 1), [])
+
 
 if __name__ == '__main__':
-    unittest.main(verbosity=2)
+    sys.exit(run(sys.argv, SPLIT))

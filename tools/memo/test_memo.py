@@ -387,6 +387,70 @@ class MemoTests(unittest.TestCase):
             self.assertIn('--report_to wandb --wandb_run_name openwiz-memo', opt)
             self.assertIn('WANDB_API_KEY=synthetic-wandb-key', opt)
 
+    def test_build_resolves_relative_corpus_against_root_and_omits_unused_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'project'
+            write_docs(root, {'docs/only.md': 'One synthetic doc.\n'})
+            out = Path(folder) / 'staged'
+            code, stdout, err = run_tool(['build', '--root', str(root), '--corpus', 'docs'])
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual(json.loads(stdout)['documents'], 1)
+            code, stdout, err = run_tool(['build', '--root', str(root), '--corpus', 'docs', '--out', str(out), '--execute'])
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual(json.loads(stdout)['documents'], 1)
+            self.assertEqual(json.loads((out / 'corpus.json').read_text(encoding='utf-8'))['files'], ['only.md'])
+            overlap_code, overlap_out, overlap_err = run_tool(
+                ['build', '--root', str(root), '--corpus', 'docs', '--out', str(root / 'docs' / 'out'), '--execute'])
+            self.assertEqual((overlap_code, overlap_err, json.loads(overlap_out)['error']['kind']),
+                             (2, '', 'usage'))
+            help_code, help_out, help_err = run_tool(['build', '--help'])
+            self.assertEqual((help_code, help_err), (0, ''))
+            self.assertNotIn('--settings', help_out)
+
+    def test_missing_or_invalid_root_is_refused_across_commands(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            missing = base / 'does-not-exist'
+            regular = base / 'not-a-dir.txt'
+            regular.write_text('hello\n', encoding='utf-8')
+            target = base / 'real'
+            target.mkdir()
+            link = base / 'link-root'
+            os.symlink(target, link)
+            for bad in (missing, regular, link):
+                for argv in (
+                    ['status', '--root', str(bad)],
+                    ['ask', '--root', str(bad), 'what is here'],
+                    ['build', '--root', str(bad), '--corpus', 'docs'],
+                ):
+                    code, stdout, err = run_tool(argv)
+                    rep = json.loads(stdout)
+                    self.assertEqual((code, err, rep['schema'], rep['error']['kind']),
+                                     (2, '', 'openwiz.cli-error.v1', 'usage'), f'{argv}')
+
+    def test_build_refuses_uncreatable_output_parent_with_cli_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            corpus = base / 'docs'
+            write_docs(corpus, {'page.md': 'Synthetic page.\n'})
+            blocking_file = base / 'blocker'
+            blocking_file.write_text('file\n', encoding='utf-8')
+            code, stdout, err = run_tool(['build', '--corpus', str(corpus), '--out', str(blocking_file / 'sub'), '--execute'])
+            rep = json.loads(stdout)
+            self.assertEqual((code, err, rep['schema'], rep['error']['kind']),
+                             (2, '', 'openwiz.cli-error.v1', 'usage'))
+            if os.geteuid() != 0:
+                ro_parent = base / 'readonly'
+                ro_parent.mkdir()
+                os.chmod(ro_parent, 0o500)
+                try:
+                    code, stdout, err = run_tool(['build', '--corpus', str(corpus), '--out', str(ro_parent / 'sub'), '--execute'])
+                    rep = json.loads(stdout)
+                    self.assertEqual((code, err, rep['schema'], rep['error']['kind']),
+                                     (2, '', 'openwiz.cli-error.v1', 'usage'))
+                finally:
+                    os.chmod(ro_parent, 0o700)
+
 
 if __name__ == '__main__':
     unittest.main()

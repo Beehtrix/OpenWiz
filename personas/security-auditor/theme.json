@@ -1,0 +1,29 @@
+{
+  "schema": "openwiz.persona.v1",
+  "id": "security-auditor",
+  "light": {
+    "background": "#F6F3ED",
+    "surface": "#FFFDF7",
+    "text": "#28241F",
+    "muted": "#605646",
+    "accent": "#78531A",
+    "border": "#B9AB95"
+  },
+  "dark": {
+    "background": "#1D1A17",
+    "surface": "#2C2722",
+    "text": "#F5EBDD",
+    "muted": "#C5B49C",
+    "accent": "#E7B963",
+    "border": "#71634E"
+  },
+  "sounds": {
+    "needs_you": {"waveform": "triangle", "frequency_hz": 392, "duration_ms": 95, "gain": 0.035},
+    "status": {"waveform": "sine", "frequency_hz": 294, "duration_ms": 60, "gain": 0.02}
+  },
+  "room": {
+    "palette": ["#1D1A17", "#71634E", "#E7B963"],
+    "lighting": "Warm desk lighting against a low-glare charcoal backdrop",
+    "mood": ["quiet", "methodical"]
+  }
+}

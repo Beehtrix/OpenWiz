@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "off_driver_dropped",
+  "about": "An overflow whose driver is off is dropped from the list.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": false}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {"local": 2},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": 2, "env": {}}], "start": "wait", "warning": null}
+}

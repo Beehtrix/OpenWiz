@@ -1,0 +1,49 @@
+Red run (#4894), before the customer-loop contract, schema and fixtures existed.
+Command: python3 -I contracts/fixtures/customer-loop/test_fixtures.py
+
+test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule) ... FAIL
+test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted) ... FAIL
+test_no_fixture_or_example_holds_a_real_identifier (__main__.Fixtures.test_no_fixture_or_example_holds_a_real_identifier) ... FAIL
+test_reused_shapes_validate_against_the_context_engines_own_schema (__main__.Fixtures.test_reused_shapes_validate_against_the_context_engines_own_schema) ... FAIL
+
+======================================================================
+FAIL: test_each_broken_record_is_refused_for_its_documented_rule (__main__.Fixtures.test_each_broken_record_is_refused_for_its_documented_rule)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 85, in setUp
+    self.assertTrue(SCHEMA.is_file(), f'{SCHEMA.name} is missing')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : customer-loop.v1.schema.json is missing
+
+======================================================================
+FAIL: test_every_valid_record_and_contract_example_is_accepted (__main__.Fixtures.test_every_valid_record_and_contract_example_is_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 85, in setUp
+    self.assertTrue(SCHEMA.is_file(), f'{SCHEMA.name} is missing')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : customer-loop.v1.schema.json is missing
+
+======================================================================
+FAIL: test_no_fixture_or_example_holds_a_real_identifier (__main__.Fixtures.test_no_fixture_or_example_holds_a_real_identifier)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 85, in setUp
+    self.assertTrue(SCHEMA.is_file(), f'{SCHEMA.name} is missing')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : customer-loop.v1.schema.json is missing
+
+======================================================================
+FAIL: test_reused_shapes_validate_against_the_context_engines_own_schema (__main__.Fixtures.test_reused_shapes_validate_against_the_context_engines_own_schema)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/customer-loop/test_fixtures.py", line 85, in setUp
+    self.assertTrue(SCHEMA.is_file(), f'{SCHEMA.name} is missing')
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : customer-loop.v1.schema.json is missing
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+FAILED (failures=4)
+exit 1

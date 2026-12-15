@@ -38,3 +38,16 @@ python3 -I kernel/driver-kit/kit.py --driver adapters/cloudroom/driver \
 ```
 
 `fixtures/room-cli` is a synthetic `room-cli`: it never reaches Cloudroom, and runs each thread's turns as local processes of the kit's fake harness. The kit sees only processes on its own machine, so on the real host its stop and token checks see `room-cli` itself, not the remote thread; that thread ends when Cloudroom archives it.
+
+## Usage
+
+The optional `usage` command ([usage v1](../../contracts/usage.v1.md), [driver v1](../../kernel/driver.v1.md#optional-usage)) runs only when called; `openwiz usage` calls it only when the owner has turned CloudRoom on. It is read-only: it writes nothing to `$OPENWIZ_CLOUDROOM_STATE`, starts no thread or model turn, and runs `room-cli` with the caller's environment unchanged.
+
+- **Plan lane (`room-cli cloud status --json`):** emits one `cloudroom:plan:<label>` lane with `left` in `credits` equal to `creditsLimit - credits + extraCredits` and `resetsAt` normalized to UTC (`null` when absent). A plan with credits left reports less than 100% used. Cloudroom's credits meter posts in batches rather than continuously, so recent spend may lag until the next batch posts.
+- **Provider lanes (`room-cli settings usage --json`):** maps each requested account in stdin `accounts` (`codex`, `claude`/`claude-code`, `antigravity`/`acp-antigravity`, `cursor`/`acp-cursor`) to the owner's account label with its measured windows (omitting unset epoch-zero placeholder windows). Explicit profiles report `unavailable` (`probe-failed`) because the machine-wide meter cannot identify a profile. Matched providers marked `unauthenticated` report `signed-out`. Harnesses without a Cloudroom meter report `unavailable` (`no-meter`).
+- **Privacy and fail-closed reads:** `accountKey`, emails, account ids and raw `room-cli` diagnostics never reach stdout or stderr. Plan and window labels come from recognized public kinds. Unknown labels, malformed, incomplete, repeated-key or ambiguous responses fail closed as `unavailable` (`probe-failed`) without partial windows.
+
+```sh
+python3 -I adapters/cloudroom/test_usage.py
+PATH="adapters/cloudroom/fixtures/usage:$PATH" python3 -I kernel/driver-kit/usage_check.py --driver adapters/cloudroom/driver
+```

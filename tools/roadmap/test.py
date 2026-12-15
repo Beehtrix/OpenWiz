@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
+import concurrent.futures
+import io
+import itertools
 import json
+import multiprocessing
 import os
 import resource
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -17,7 +22,7 @@ GH = "https://github.com/example-owner/example-repo"
 MILESTONES = ("api --paginate repos/{owner}/{repo}/milestones?state=all&per_page=100"
               " --jq .[] | {number, title, description, html_url}")
 HEADS = "api --paginate repos/{owner}/{repo}/git/matching-refs/heads/release- --jq .[].ref"
-TAGS = "api --paginate repos/jparker2006/OpenWiz/git/matching-refs/tags/v --jq .[].ref"
+TAGS = "api --paginate repos/openwizdev/OpenWiz/git/matching-refs/tags/v --jq .[].ref"
 
 
 def issues(milestone):
@@ -161,7 +166,7 @@ class RepositorySettings(Case):
         r = self.run_roadmap(None, "--public-repo", "synthetic-owner/public-repo",
                              env={"FAKE_GH_PUBLIC": "synthetic-owner/public-repo"})
         self.assertEqual((r.code, r.err), (0, ""))
-        self.assertEqual(r.calls, [TAGS.replace("jparker2006/OpenWiz", "synthetic-owner/public-repo")
+        self.assertEqual(r.calls, [TAGS.replace("openwizdev/OpenWiz", "synthetic-owner/public-repo")
                                    if c == TAGS else c for c in CALLS])
         self.assertEqual(self.read(self.public), PUBLIC)
 
@@ -169,6 +174,9 @@ class RepositorySettings(Case):
         r = self.run_roadmap()
         self.assertEqual((r.code, r.err), (0, ""))
         self.assertIn(TAGS, r.calls)
+        help_out = subprocess.run([sys.executable, "-I", str(SCRIPT), "--help"],
+                                  capture_output=True, text=True, check=True).stdout
+        self.assertIn("default openwizdev/OpenWiz", help_out)
 
     def test_a_bad_public_repo_is_refused_before_any_read(self):
         for bad in ("synthetic-owner", "a/b/c", "{owner}/{repo}", "synthetic owner/repo",
@@ -503,7 +511,7 @@ class FailsClosed(Case):
         for planted, path in (
             ("milestones?state", "repos/{owner}/{repo}/milestones?state=all&per_page=100"),
             ("heads/release-", "repos/{owner}/{repo}/git/matching-refs/heads/release-"),
-            ("tags/v", "repos/jparker2006/OpenWiz/git/matching-refs/tags/v"),
+            ("tags/v", "repos/openwizdev/OpenWiz/git/matching-refs/tags/v"),
             ("issues?milestone=4&", "repos/{owner}/{repo}/issues?milestone=4&state=all&per_page=100"),
             ("issues/31 ", "repos/{owner}/{repo}/issues/31"),
         ):
@@ -666,5 +674,143 @@ class FailsClosed(Case):
         self.assert_root_untouched()
 
 
+class ParallelRunner(unittest.TestCase):
+    def test_parallel_runner_executes_and_fails_closed(self):
+        runner = getattr(sys.modules[__name__], "run_parallel", None)
+        self.assertTrue(callable(runner), "run_parallel must be defined")
+
+        class _SamplePass(unittest.TestCase):
+            def test_one(self):
+                self.assertEqual(1 + 1, 2)
+
+            def test_two(self):
+                self.assertTrue(True)
+
+        class _SampleFail(unittest.TestCase):
+            def test_ok(self):
+                self.assertTrue(True)
+
+            def test_subtest_fail(self):
+                with self.subTest("planted"):
+                    self.fail("planted subtest failure")
+
+        class _SampleError(unittest.TestCase):
+            def test_boom(self):
+                raise RuntimeError("planted error")
+
+        pass_buf = io.StringIO()
+        self.assertEqual(runner(unittest.defaultTestLoader.loadTestsFromTestCase(_SamplePass),
+                                verbosity=2, workers=2, stream=pass_buf), 0)
+        self.assertIn("Ran 2 tests in ", pass_buf.getvalue())
+        self.assertIn("\nOK\n", pass_buf.getvalue())
+
+        fail_buf = io.StringIO()
+        self.assertEqual(runner(unittest.defaultTestLoader.loadTestsFromTestCase(_SampleFail),
+                                verbosity=1, workers=2, stream=fail_buf), 1)
+        self.assertIn("planted subtest failure", fail_buf.getvalue())
+
+        err_buf = io.StringIO()
+        self.assertEqual(runner(unittest.defaultTestLoader.loadTestsFromTestCase(_SampleError),
+                                verbosity=1, workers=2, stream=err_buf), 1)
+        self.assertIn("planted error", err_buf.getvalue())
+
+
+_PARALLEL_RUNS = {}
+_PARALLEL_SEQ = itertools.count(1)
+
+
+def _iter_tests(suite):
+    for item in suite:
+        yield from (_iter_tests(item) if isinstance(item, unittest.TestSuite) else (item,))
+
+
+def _worker_count(task_count, workers=None):
+    if workers is not None:
+        return max(1, min(int(workers), task_count))
+    raw = os.environ.get("OPENWIZ_TEST_WORKERS")
+    if raw:
+        return max(1, min(int(raw), task_count))
+    detected = os.cpu_count() or 1
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        if quota != "max" and int(period) > 0:
+            detected = min(detected, max(1, int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    return max(1, min(detected, 8, task_count))
+
+
+def _run_one_test(run_id, test_id):
+    cls, method = _PARALLEL_RUNS[run_id][test_id]
+    res = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(unittest.TestSuite([cls(method)]))
+    return (test_id, res.testsRun, res.wasSuccessful(),
+            [(str(t), r) for t, r in res.skipped], [(str(t), tb) for t, tb in res.failures],
+            [(str(t), tb) for t, tb in res.errors], [str(t) for t in res.unexpectedSuccesses])
+
+
+def run_parallel(target, *, verbosity=2, workers=None, stream=None):
+    out = stream if stream is not None else sys.stderr
+    suite = target if isinstance(target, unittest.TestSuite) else unittest.defaultTestLoader.loadTestsFromModule(target)
+    cases = {t.id(): (type(t), t._testMethodName) for t in sorted(_iter_tests(suite), key=lambda x: x.id())}
+    ids = list(cases)
+    if not ids:
+        out.write("Ran 0 tests in 0.000s\n\nOK\n")
+        return 0
+    count = _worker_count(len(ids), workers)
+    if count <= 1 or sys.platform != "linux" or "fork" not in multiprocessing.get_all_start_methods():
+        res = unittest.TextTestRunner(stream=out, verbosity=verbosity).run(suite)
+        return 0 if res.wasSuccessful() and res.testsRun == len(ids) else 1
+    started, total_run, completed = time.monotonic(), 0, set()
+    all_failures, all_errors, all_skipped, all_unexpected = [], [], [], []
+    run_id = next(_PARALLEL_SEQ)
+    _PARALLEL_RUNS[run_id] = cases
+    try:
+        ctx = multiprocessing.get_context("fork")
+        with concurrent.futures.ProcessPoolExecutor(max_workers=count, mp_context=ctx) as pool:
+            futures = {pool.submit(_run_one_test, run_id, tid): tid for tid in ids}
+            for fut in concurrent.futures.as_completed(futures):
+                tid = futures[fut]
+                try:
+                    got_id, ran, ok, skipped, failures, errors, unexpected = fut.result()
+                except Exception as exc:
+                    all_errors.append((tid, f"{type(exc).__name__}: {exc}\n"))
+                    continue
+                completed.add(got_id)
+                total_run += ran
+                all_failures.extend(failures)
+                all_errors.extend(errors)
+                all_skipped.extend(skipped)
+                all_unexpected.extend(unexpected)
+                if verbosity >= 2:
+                    status = f"skipped {skipped[0][1]!r}" if (skipped and ok) else ("ok" if ok else ("ERROR" if errors else "FAIL"))
+                    out.write(f"{got_id} ... {status}\n")
+                else:
+                    out.write("." if ok and not skipped else ("s" if ok else ("E" if errors else "F")))
+                out.flush()
+    finally:
+        _PARALLEL_RUNS.pop(run_id, None)
+    if verbosity < 2:
+        out.write("\n")
+    for label, bucket in (("ERROR", all_errors), ("FAIL", all_failures)):
+        for name, tb in bucket:
+            out.write("=" * 70 + f"\n{label}: {name}\n" + "-" * 70 + f"\n{tb}\n")
+    for name in all_unexpected:
+        out.write(f"UNEXPECTED SUCCESS: {name}\n")
+    out.write("-" * 70 + f"\nRan {total_run} tests in {time.monotonic() - started:.3f}s\n\n")
+    ok = (len(completed) == len(ids) and total_run == len(ids)
+          and not all_failures and not all_errors and not all_unexpected)
+    if ok:
+        out.write(f"OK (skipped={len(all_skipped)})\n" if all_skipped else "OK\n")
+        return 0
+    parts = ([f"failures={len(all_failures)}"] if all_failures else []) + \
+            ([f"errors={len(all_errors)}"] if all_errors else []) + \
+            ([f"unexpected successes={len(all_unexpected)}"] if all_unexpected else []) + \
+            ([f"completed={len(completed)}/{len(ids)}"] if len(completed) != len(ids) or total_run != len(ids) else [])
+    out.write(f"FAILED ({', '.join(parts)})\n")
+    return 1
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        sys.exit(run_parallel(sys.modules[__name__], verbosity=2))
     unittest.main(verbosity=2)

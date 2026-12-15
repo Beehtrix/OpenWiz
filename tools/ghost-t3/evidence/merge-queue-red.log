@@ -1,0 +1,10 @@
+$ python3 -I tools/egress-audit/audit.py
+unlisted: tools/ghost-t3/cdp.py:19 socket.create_connection 2dd85ed33d376c18-1
+unlisted: tools/ghost-t3/engine.py:52 urllib.request.OpenerDirector.open 61430347add85cfc-1
+unlisted: tools/ghost-t3/inject.py:277 urllib.request.OpenerDirector.open 35548d1da696614c-1
+exit: 1
+
+$ python3 -I tools/ghost-t3/test_sidecar.py GuardTests.test_debug_discovery_refuses_redirect_and_retries_the_same_port
+FAIL: test_debug_discovery_refuses_redirect_and_retries_the_same_port
+AssertionError: HTTPError not raised
+exit: 1

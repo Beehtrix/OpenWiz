@@ -140,6 +140,25 @@ Row 19 is checked once by `evaluate` and once by `publish`, after row 18 and bef
 
 Before these, `publish` alone reads its own record: a complete publication returns `published`, a recorded incomplete one refuses `publication_incomplete`, and an interrupted attempt is settled by read-back instead of re-checked. No separate check looks for an existing release: one can only be created on the tag, which row 17 requires absent.
 
+## Patch batching
+
+[The release ladder](https://github.com/openwizdev/OpenWiz/issues/3533) proposes the next 0.1.x patch from verified merges. A batch needs a fresh owner grant for that exact run. The first release of a minor series stays with the owner.
+
+Run `python3 -I tools/release/ladder.py grant --file <grant.json>` to check the grant. The file has these fields:
+
+| Field | Value |
+| --- | --- |
+| `pointer` | The owner's unedited private comment, using the [record pointer](../../contracts/open-development.v1.md#the-pointer). |
+| `version` | The exact patch version, such as `0.1.3`. |
+| `head` | The full commit to be tagged. |
+| `heads` | The batch's nonempty array of objects with `pr` (positive pull request number) and `head` (full pull request head SHA), one per pull request, in the order approved. |
+| `run` | The candidate digest for the candidate route, or the digest of the checked export report for the direct export route. |
+| `merge`, `tag`, `ci`, `approval`, `clean_machine`, `changelog` | All must be true. They record permission to merge and tag and the four checks the owner requires. |
+
+The owner record binds the entire grant except `pointer`: put `Release patch grant: <sha256>` on its own line beneath the [release decision header](../../contracts/release-candidate.v1.md#two-actual-decisions-p1). The digest is SHA-256 over UTF-8 JSON with recursively sorted keys, compact separators and no ASCII escaping. Use the same JSON encoding for the checked report's run digest. The grant check reads the owner comment and its history through GitHub. A missing, edited, revoked, ambiguous or unreadable record refuses the run.
+
+Pass the same file as `--grant` to `release candidate evaluate`, `release candidate publish` or `release publish` for a 0.1.x patch. Direct invocation uses the same checks. The two publish routes compare the approved version, release head and run with the exact state or report selected for publication. Existing release approvals and checks still apply.
+
 ## Prebuilt artifacts
 
 The manual `Packages` workflow builds Apple silicon Mac, Intel Mac, Linux x86_64 and Linux arm64 archives at the exact source commit, each with its `openwiz.build-products.v1` inventory (`build_products.py`, `package.py`), manifest, `SHA256SUMS` and stable `openwiz-<target>.manifest.json` and `.sha256` aliases. It never publishes. A release must carry all four targets' exact files. The installer side is in `contracts/install.v1.md` and `contracts/setup.v1.md`.

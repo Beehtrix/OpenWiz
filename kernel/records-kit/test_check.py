@@ -140,6 +140,22 @@ class Kit(unittest.TestCase):
             code, out, err = run(path)
             self.assertEqual((code, out), (2, []), 'a repeated key must be refused, never replaced')
 
+    def test_repo_signed_out_gh_reports_auth_login(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_gh = os.path.join(tmp, 'gh')
+            with open(fake_gh, 'w') as f:
+                f.write('#!/bin/sh\n'
+                        'printf "To get started with GitHub CLI, please run:  gh auth login\\n'
+                        'Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\\n" >&2\n'
+                        'exit 4\n')
+            os.chmod(fake_gh, 0o700)
+            env = {**os.environ, 'PATH': tmp + os.pathsep + os.environ.get('PATH', '')}
+            p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'check.py'), '--repo', 'example/site'],
+                               capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual((p.returncode, p.stdout), (2, ''))
+            self.assertIn('gh auth login', p.stderr)
+            self.assertNotIn('GH_TOKEN', p.stderr)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

@@ -1,0 +1,691 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openwiz.dev/contracts/customer-loop.v1.schema.json",
+  "title": "OpenWiz customer loop v1",
+  "description": "Closed record shapes. It reuses the context engine's shapes by reference and changes none of them. Visibility, ownership, filesystem, GitHub and cross-record checks belong to the consumer.",
+  "oneOf": [
+    {"$ref": "#/$defs/people"},
+    {"$ref": "#/$defs/read-positions"},
+    {"$ref": "#/$defs/customer-file"},
+    {"$ref": "#/$defs/waiting-on-you"},
+    {"$ref": "#/$defs/private-target"},
+    {"$ref": "#/$defs/bug-item"},
+    {"$ref": "#/$defs/privacy-gate"},
+    {"$ref": "#/$defs/security-route"},
+    {"$ref": "#/$defs/filing-result"},
+    {"$ref": "#/$defs/release-closing"},
+    {"$ref": "#/$defs/pass-request"},
+    {"$ref": "#/$defs/pass-report"},
+    {"$ref": "#/$defs/connector-request"},
+    {"$ref": "#/$defs/connector-run"}
+  ],
+  "$defs": {
+    "text": {"$ref": "context-engine.v1.schema.json#/$defs/text"},
+    "nonempty-text": {"$ref": "context-engine.v1.schema.json#/$defs/nonempty-text"},
+    "line": {"$ref": "#/$defs/nonempty-text", "pattern": "^[^\\r\\n]+$(?![\\s\\S])"},
+    "id": {"$ref": "context-engine.v1.schema.json#/$defs/id"},
+    "slug": {"$ref": "context-engine.v1.schema.json#/$defs/slug"},
+    "utc": {"$ref": "context-engine.v1.schema.json#/$defs/utc"},
+    "https-link": {"$ref": "context-engine.v1.schema.json#/$defs/https-link"},
+    "issue-link": {"$ref": "context-engine.v1.schema.json#/$defs/issue-link"},
+    "transcript-ref": {"$ref": "context-engine.v1.schema.json#/$defs/transcript-ref"},
+    "ledger-item": {"$ref": "context-engine.v1.schema.json#/$defs/ledger-item"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"},
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$(?![\\s\\S])"},
+    "repository": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$(?![\\s\\S])"},
+    "login": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$(?![\\s\\S])"},
+    "count": {"type": "integer", "minimum": 0, "maximum": 1000000},
+    "source": {"enum": ["imessage", "x", "linkedin", "email", "phone"]},
+    "connector": {"enum": ["imessage", "x", "linkedin"]},
+    "identity": {
+      "type": "object",
+      "required": ["source", "handle"],
+      "properties": {"source": {"$ref": "#/$defs/source"}, "handle": {"$ref": "#/$defs/id"}},
+      "additionalProperties": false
+    },
+    "identities": {"type": "array", "items": {"$ref": "#/$defs/identity"}, "minItems": 1, "uniqueItems": true},
+    "verified-by-owner": {
+      "type": "object",
+      "required": ["by", "on", "decision"],
+      "properties": {"by": {"const": "owner"}, "on": {"$ref": "#/$defs/utc"}, "decision": {"$ref": "#/$defs/id"}},
+      "additionalProperties": false
+    },
+    "verified-by-payment": {
+      "type": "object",
+      "required": ["by", "on", "provider", "match"],
+      "properties": {
+        "by": {"const": "payment"},
+        "on": {"$ref": "#/$defs/utc"},
+        "provider": {"const": "stripe"},
+        "match": {"enum": ["email", "phone"]}
+      },
+      "additionalProperties": false
+    },
+    "person": {
+      "type": "object",
+      "required": ["id", "name", "identities", "verified"],
+      "properties": {
+        "id": {"$ref": "#/$defs/slug"},
+        "name": {"$ref": "#/$defs/line"},
+        "identities": {"$ref": "#/$defs/identities"},
+        "verified": {"oneOf": [{"$ref": "#/$defs/verified-by-owner"}, {"$ref": "#/$defs/verified-by-payment"}]}
+      },
+      "additionalProperties": false
+    },
+    "listed": {
+      "type": "object",
+      "required": ["identities", "on"],
+      "properties": {"identities": {"$ref": "#/$defs/identities"}, "on": {"$ref": "#/$defs/utc"}},
+      "additionalProperties": false
+    },
+    "position": {
+      "type": "object",
+      "required": ["conversation", "last_message"],
+      "properties": {"conversation": {"$ref": "#/$defs/sha256"}, "last_message": {"$ref": "#/$defs/id"}},
+      "additionalProperties": false
+    },
+    "positions": {"type": "array", "items": {"$ref": "#/$defs/position"}, "uniqueItems": true},
+    "issue-link-entry": {
+      "type": "object",
+      "required": ["rel", "link"],
+      "properties": {"rel": {"const": "issue"}, "link": {"$ref": "#/$defs/issue-link"}},
+      "additionalProperties": false
+    },
+    "release-link-entry": {
+      "type": "object",
+      "required": ["rel", "link"],
+      "properties": {"rel": {"const": "release"}, "link": {"$ref": "#/$defs/https-link"}},
+      "additionalProperties": false
+    },
+    "advisory-entry": {
+      "type": "object",
+      "required": ["rel"],
+      "properties": {"rel": {"const": "advisory"}},
+      "additionalProperties": false
+    },
+    "ordinary-item": {
+      "type": "object",
+      "required": ["type", "asked", "from", "ledger", "links"],
+      "properties": {
+        "type": {"enum": ["bug", "request", "question", "other"]},
+        "asked": {"$ref": "#/$defs/nonempty-text"},
+        "from": {"$ref": "#/$defs/transcript-ref"},
+        "ledger": {"$ref": "#/$defs/ledger-item"},
+        "links": {
+          "type": "array",
+          "items": {"oneOf": [{"$ref": "#/$defs/issue-link-entry"}, {"$ref": "#/$defs/release-link-entry"}]},
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "security-item": {
+      "type": "object",
+      "required": ["type", "asked", "from", "ledger", "links"],
+      "properties": {
+        "type": {"const": "security"},
+        "asked": {"$ref": "#/$defs/nonempty-text"},
+        "from": {"$ref": "#/$defs/transcript-ref"},
+        "ledger": {
+          "allOf": [
+            {"$ref": "#/$defs/ledger-item"},
+            {"properties": {"state": {"not": {"properties": {"kind": {"const": "Ticketed"}}}}}}
+          ]
+        },
+        "links": {"type": "array", "items": {"$ref": "#/$defs/advisory-entry"}, "maxItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "reply-ledger": {
+      "allOf": [
+        {"$ref": "#/$defs/ledger-item"},
+        {"properties": {"state": {"properties": {"kind": {"const": "Reply"}}}}}
+      ]
+    },
+    "pending-reply-ledger": {
+      "allOf": [
+        {"$ref": "#/$defs/reply-ledger"},
+        {"properties": {"state": {"properties": {"approval": {"const": "pending"}}}}}
+      ]
+    },
+    "decide-ledger": {
+      "allOf": [
+        {"$ref": "#/$defs/ledger-item"},
+        {"properties": {"state": {"properties": {"kind": {"const": "Decide"}}}}}
+      ]
+    },
+    "proposal-ledger": {
+      "allOf": [
+        {"$ref": "#/$defs/decide-ledger"},
+        {"properties": {"state": {"properties": {"recommendation": {"$ref": "#/$defs/line"}}}}}
+      ]
+    },
+    "done-ledger": {
+      "allOf": [
+        {"$ref": "#/$defs/ledger-item"},
+        {"properties": {"state": {"properties": {"kind": {"const": "Done"}, "proof": {"required": ["link"]}}}}}
+      ]
+    },
+    "gate-refusal": {
+      "type": "object",
+      "required": ["rule", "field", "line"],
+      "properties": {
+        "rule": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$(?![\\s\\S])", "not": {"const": "literals-unavailable"}},
+        "field": {"enum": ["title", "body"]},
+        "line": {"type": "integer", "minimum": 1, "maximum": 10000}
+      },
+      "additionalProperties": false
+    },
+    "unavailable-refusal": {
+      "type": "object",
+      "required": ["rule"],
+      "properties": {"rule": {"const": "literals-unavailable"}},
+      "additionalProperties": false
+    },
+    "any-refusal": {"oneOf": [{"$ref": "#/$defs/gate-refusal"}, {"$ref": "#/$defs/unavailable-refusal"}]},
+    "pull-request": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}#[1-9][0-9]*$(?![\\s\\S])"},
+    "issue-draft": {
+      "type": "object",
+      "required": ["title", "body", "labels"],
+      "properties": {
+        "title": {"$ref": "#/$defs/line", "maxLength": 256},
+        "body": {"$ref": "#/$defs/nonempty-text", "maxLength": 65536},
+        "labels": {"type": "array", "items": {"const": "from-a-user"}, "minItems": 1, "maxItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "draft-entry": {
+      "type": "object",
+      "required": ["about", "person", "ledger"],
+      "properties": {
+        "about": {"const": "draft"},
+        "person": {"$ref": "#/$defs/slug"},
+        "ledger": {"$ref": "#/$defs/pending-reply-ledger"}
+      },
+      "additionalProperties": false
+    },
+    "verify-entry": {
+      "type": "object",
+      "required": ["about", "identity", "ledger"],
+      "properties": {
+        "about": {"const": "verify"},
+        "identity": {"$ref": "#/$defs/identity"},
+        "ledger": {"$ref": "#/$defs/proposal-ledger"}
+      },
+      "additionalProperties": false
+    },
+    "privacy-refusal-entry": {
+      "type": "object",
+      "required": ["about", "person", "item", "gate", "ledger"],
+      "properties": {
+        "about": {"const": "privacy-refusal"},
+        "person": {"$ref": "#/$defs/slug"},
+        "item": {"$ref": "#/$defs/id"},
+        "gate": {"$ref": "#/$defs/any-refusal"},
+        "ledger": {"$ref": "#/$defs/decide-ledger"}
+      },
+      "additionalProperties": false
+    },
+    "first-issue-entry": {
+      "type": "object",
+      "required": ["about", "person", "item", "draft", "ledger"],
+      "properties": {
+        "about": {"const": "first-issue"},
+        "person": {"$ref": "#/$defs/slug"},
+        "item": {"$ref": "#/$defs/id"},
+        "draft": {"$ref": "#/$defs/issue-draft"},
+        "ledger": {"$ref": "#/$defs/decide-ledger"}
+      },
+      "additionalProperties": false
+    },
+    "app-identity": {
+      "type": "object",
+      "required": ["as", "login"],
+      "properties": {"as": {"const": "app"}, "login": {"const": "openwiz[bot]"}},
+      "additionalProperties": false
+    },
+    "owner-identity": {
+      "type": "object",
+      "required": ["as", "login"],
+      "properties": {"as": {"const": "owner"}, "login": {"$ref": "#/$defs/login"}},
+      "additionalProperties": false
+    },
+    "github-identity": {"oneOf": [{"$ref": "#/$defs/app-identity"}, {"$ref": "#/$defs/owner-identity"}]},
+    "filing-common": {
+      "type": "object",
+      "required": ["schema", "kind", "item", "identity", "outcome"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "filing-result"},
+        "item": {"$ref": "#/$defs/id"},
+        "identity": {"$ref": "#/$defs/github-identity"}
+      }
+    },
+    "filed-issue": {
+      "type": "object",
+      "required": ["outcome", "route", "issue", "label_created"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "filed"},
+        "route": {"const": "issue"},
+        "issue": {"$ref": "#/$defs/issue-link"},
+        "label_created": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "filed-advisory": {
+      "type": "object",
+      "required": ["outcome", "route"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "filed"},
+        "route": {"const": "advisory"}
+      },
+      "additionalProperties": false
+    },
+    "linked": {
+      "type": "object",
+      "required": ["outcome", "issue"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "linked"},
+        "issue": {"$ref": "#/$defs/issue-link"}
+      },
+      "additionalProperties": false
+    },
+    "held": {
+      "type": "object",
+      "required": ["outcome", "decide"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "held"},
+        "decide": {"$ref": "#/$defs/id"}
+      },
+      "additionalProperties": false
+    },
+    "refused": {
+      "type": "object",
+      "required": ["outcome", "gate"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "refused"},
+        "gate": {"$ref": "#/$defs/any-refusal"}
+      },
+      "additionalProperties": false
+    },
+    "uncertain": {
+      "type": "object",
+      "required": ["outcome", "route", "reconcile"],
+      "properties": {
+        "schema": true, "kind": true, "item": true, "identity": true,
+        "outcome": {"const": "uncertain"},
+        "route": {"enum": ["issue", "advisory", "label"]},
+        "reconcile": {"const": "read"}
+      },
+      "additionalProperties": false
+    },
+    "people": {
+      "type": "object",
+      "required": ["schema", "kind", "verified", "team", "excluded", "declined"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "people"},
+        "verified": {"type": "array", "items": {"$ref": "#/$defs/person"}, "uniqueItems": true},
+        "team": {"type": "array", "items": {"$ref": "#/$defs/listed"}, "uniqueItems": true},
+        "excluded": {"type": "array", "items": {"$ref": "#/$defs/listed"}, "uniqueItems": true},
+        "declined": {"type": "array", "items": {"$ref": "#/$defs/listed"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "read-positions": {
+      "type": "object",
+      "required": ["schema", "kind", "connector", "positions"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "read-positions"},
+        "connector": {"$ref": "#/$defs/connector"},
+        "positions": {"$ref": "#/$defs/positions"}
+      },
+      "additionalProperties": false
+    },
+    "customer-file": {
+      "type": "object",
+      "required": ["schema", "kind", "person", "waiting", "items"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "customer-file"},
+        "person": {"$ref": "#/$defs/slug"},
+        "waiting": {"type": "boolean"},
+        "items": {
+          "type": "array",
+          "items": {"oneOf": [{"$ref": "#/$defs/ordinary-item"}, {"$ref": "#/$defs/security-item"}]},
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "waiting-on-you": {
+      "type": "object",
+      "required": ["schema", "kind", "entries"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "waiting-on-you"},
+        "entries": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "#/$defs/draft-entry"},
+              {"$ref": "#/$defs/verify-entry"},
+              {"$ref": "#/$defs/privacy-refusal-entry"},
+              {"$ref": "#/$defs/first-issue-entry"}
+            ]
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "private-target": {
+      "type": "object",
+      "required": ["schema", "kind", "repository", "visibility", "owner", "owner_matches", "default_branch", "write"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "private-target"},
+        "repository": {"$ref": "#/$defs/repository"},
+        "visibility": {"const": "private"},
+        "owner": {
+          "type": "object",
+          "required": ["login", "type"],
+          "properties": {"login": {"$ref": "#/$defs/login"}, "type": {"enum": ["User", "Organization"]}},
+          "additionalProperties": false
+        },
+        "owner_matches": {"type": "boolean", "const": true},
+        "default_branch": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$(?![\\s\\S])"},
+        "write": {"const": "commit-to-default-branch"}
+      },
+      "additionalProperties": false
+    },
+    "bug-item": {
+      "type": "object",
+      "required": ["schema", "kind", "item", "person", "project", "asked", "security", "draft", "hold", "verified_literals", "people_file"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "bug-item"},
+        "item": {"$ref": "#/$defs/id"},
+        "person": {"$ref": "#/$defs/slug"},
+        "project": {"$ref": "#/$defs/repository"},
+        "asked": {"$ref": "#/$defs/nonempty-text"},
+        "security": {"enum": ["no", "yes", "unsure"]},
+        "draft": {"$ref": "#/$defs/issue-draft"},
+        "hold": {
+          "type": "object",
+          "required": ["first", "owner_yes"],
+          "properties": {
+            "first": {"type": "boolean"},
+            "owner_yes": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]}
+          },
+          "additionalProperties": false
+        },
+        "people_file": {
+          "type": "object",
+          "required": ["repository", "path", "blob", "verified"],
+          "properties": {
+            "repository": {"$ref": "#/$defs/repository"},
+            "path": {"const": "people.json"},
+            "blob": {"type": "string", "pattern": "^[0-9a-f]{40}$(?![\\s\\S])"},
+            "verified": {"$ref": "#/$defs/count", "minimum": 1}
+          },
+          "additionalProperties": false
+        },
+        "verified_literals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["person", "literals"],
+            "properties": {
+              "person": {"$ref": "#/$defs/slug"},
+              "literals": {"type": "array", "items": {"$ref": "#/$defs/line"}, "minItems": 1, "uniqueItems": true}
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "privacy-gate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["schema", "kind", "item", "literals", "result"],
+          "properties": {
+            "schema": {"const": "openwiz.customer-loop.v1"},
+            "kind": {"const": "privacy-gate"},
+            "item": {"$ref": "#/$defs/id"},
+            "literals": {
+              "type": "object",
+              "required": ["owner_list", "people"],
+              "properties": {"owner_list": {"const": true}, "people": {"$ref": "#/$defs/count", "minimum": 1}},
+              "additionalProperties": false
+            },
+            "result": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["outcome"],
+                  "properties": {"outcome": {"const": "passed"}},
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": ["outcome", "refusal"],
+                  "properties": {"outcome": {"const": "refused"}, "refusal": {"$ref": "#/$defs/gate-refusal"}},
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["schema", "kind", "item", "literals", "result"],
+          "properties": {
+            "schema": {"const": "openwiz.customer-loop.v1"},
+            "kind": {"const": "privacy-gate"},
+            "item": {"$ref": "#/$defs/id"},
+            "literals": {"type": "null"},
+            "result": {
+              "type": "object",
+              "required": ["outcome", "refusal"],
+              "properties": {"outcome": {"const": "refused"}, "refusal": {"$ref": "#/$defs/unavailable-refusal"}},
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "security-route": {
+      "type": "object",
+      "required": ["schema", "kind", "item", "project", "route", "report"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "security-route"},
+        "item": {"$ref": "#/$defs/id"},
+        "project": {"$ref": "#/$defs/repository"},
+        "route": {"const": "advisory"},
+        "report": {
+          "type": "object",
+          "required": ["summary", "description"],
+          "properties": {
+            "summary": {"$ref": "#/$defs/line", "maxLength": 1024},
+            "description": {"$ref": "#/$defs/nonempty-text", "maxLength": 65536}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "filing-result": {
+      "allOf": [
+        {"$ref": "#/$defs/filing-common"},
+        {
+          "oneOf": [
+            {"$ref": "#/$defs/filed-issue"},
+            {"$ref": "#/$defs/filed-advisory"},
+            {"$ref": "#/$defs/linked"},
+            {"$ref": "#/$defs/held"},
+            {"$ref": "#/$defs/refused"},
+            {"$ref": "#/$defs/uncertain"}
+          ]
+        }
+      ]
+    },
+    "release-closing": {
+      "type": "object",
+      "required": ["schema", "kind", "version", "published", "identity", "closed", "drafts", "done"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "release-closing"},
+        "version": {"$ref": "#/$defs/version"},
+        "published": {"type": "boolean", "const": true},
+        "identity": {"$ref": "#/$defs/github-identity"},
+        "closed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["issue", "fix", "comment", "public"],
+            "properties": {
+              "issue": {"$ref": "#/$defs/issue-link"},
+              "fix": {"$ref": "#/$defs/pull-request"},
+              "public": {"enum": ["posted", "found"]},
+              "comment": {"type": "string", "pattern": "^Fixed in (0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.$(?![\\s\\S])"}
+            },
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "drafts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["person", "item", "issue", "ledger"],
+            "properties": {
+              "person": {"$ref": "#/$defs/slug"},
+              "item": {"$ref": "#/$defs/id"},
+              "issue": {"$ref": "#/$defs/issue-link"},
+              "ledger": {
+                "allOf": [
+                  {"$ref": "#/$defs/pending-reply-ledger"},
+                  {"properties": {"id": {"type": "string", "pattern": "-shipped-(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$(?![\\s\\S])"}}}
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "done": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["person", "ledger"],
+            "properties": {"person": {"$ref": "#/$defs/slug"}, "ledger": {"$ref": "#/$defs/done-ledger"}},
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "pass-request": {
+      "type": "object",
+      "required": ["schema", "kind", "repository", "project", "connectors", "sweep", "stripe"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "pass-request"},
+        "repository": {"$ref": "#/$defs/repository"},
+        "project": {"$ref": "#/$defs/repository"},
+        "connectors": {"type": "array", "items": {"$ref": "#/$defs/connector"}, "uniqueItems": true},
+        "sweep": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["days"],
+              "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 365}},
+              "additionalProperties": false
+            }
+          ]
+        },
+        "stripe": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "required": ["store", "entry"],
+              "properties": {
+                "store": {"enum": ["macos-keychain", "linux-secret-service"]},
+                "entry": {"const": "openwiz-customer-loop-stripe"}
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "pass-report": {
+      "type": "object",
+      "required": [
+        "schema", "kind", "identity", "target", "read", "proposed", "verified", "filed", "linked",
+        "advisories", "held", "refused", "uncertain", "drafts", "sent"
+      ],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "pass-report"},
+        "identity": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/github-identity"}]},
+        "target": {"enum": ["written", "unchanged", "refused"]},
+        "read": {"$ref": "#/$defs/count"},
+        "proposed": {"$ref": "#/$defs/count"},
+        "verified": {"$ref": "#/$defs/count"},
+        "filed": {"$ref": "#/$defs/count"},
+        "linked": {"$ref": "#/$defs/count"},
+        "advisories": {"$ref": "#/$defs/count"},
+        "held": {"$ref": "#/$defs/count"},
+        "refused": {"$ref": "#/$defs/count"},
+        "uncertain": {"$ref": "#/$defs/count"},
+        "drafts": {"$ref": "#/$defs/count"},
+        "sent": {"type": "integer", "const": 0}
+      },
+      "additionalProperties": false
+    },
+    "connector-request": {
+      "type": "object",
+      "required": ["schema", "kind", "connector", "verified", "positions"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "connector-request"},
+        "connector": {"$ref": "#/$defs/connector"},
+        "verified": {"type": "array", "items": {"$ref": "#/$defs/identity"}, "uniqueItems": true},
+        "positions": {"$ref": "#/$defs/positions"}
+      },
+      "additionalProperties": false
+    },
+    "connector-run": {
+      "type": "object",
+      "required": ["schema", "kind", "connector", "outcome", "records", "positions"],
+      "properties": {
+        "schema": {"const": "openwiz.customer-loop.v1"},
+        "kind": {"const": "connector-run"},
+        "connector": {"$ref": "#/$defs/connector"},
+        "outcome": {"enum": ["read", "unavailable", "needs-access", "waiting-for-owner"]},
+        "records": {"$ref": "#/$defs/count"},
+        "positions": {"$ref": "#/$defs/positions"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

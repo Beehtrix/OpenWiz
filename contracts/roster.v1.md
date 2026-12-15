@@ -165,6 +165,26 @@ For a start with role R and choice C:
    shell takes the first match on its `PATH`. A picked entry whose start
    fails is retried and reported as any failed driver start is (KN11); the
    next candidate is never tried in its place.
+   - **A full host moves on.** A picked entry whose driver refuses `start`
+     with driver v1's full refusal (#3029), its `next` exactly
+     `this host is full: start on the next host, or wait for a free place`,
+     has not failed: the next candidate in table order is tried, and the
+     first that doesn't answer full is the pick. Only that exact `next`
+     moves on. Any other refusal, after full answers or not, is a failed
+     start of the entry that gave it, retried and reported as above, and the
+     next candidate is never tried in its place.
+   - **Every candidate full:** the start isn't a failed start and burns no
+     retry. It waits, and the fleet's next wake tries it again from the
+     first candidate. The fleet says, exactly:
+
+     ```text
+     roster: every entry for the builder role is full; the start waits
+     ```
+
+     `roster: every entry for the <R> role is full; the start waits`.
+   - **Only `start` answers full.** A run is still woken and stopped
+     through the driver that started it (records v1, H2), even when its
+     host has filled since.
 5. **No candidate:** the start waits, never swapped for an entry that may not
    take R, and the fleet says, exactly:
 
@@ -250,6 +270,12 @@ driver `start` harness and model, its status `note`'s `harness` and `model`,
 `writes_as` and its `token`: the `service` that mints it, named by its
 person, and the request's `requester` and `repositories`), or `waits`:
 `models`, `driver` or `roster`, with the `look` line of the last two. `no-roster/case.json` is `{"roster": null, "starts": "today"}`.
+A pick may also carry `full`: a list of one or more names of the entries
+whose driver answers that start with the full refusal (rule 4), each an
+entry's Name exactly as the Roster writes it, at most once. Every other
+entry answers otherwise, and a failed start there stays with that entry. A pick without `full` has no entry answering full;
+the cases before it carry none. When every candidate answers full, the pick
+`waits` on `roster` with rule 4's `look` line.
 
 | Case | Shows |
 | --- | --- |
@@ -260,6 +286,9 @@ person, and the request's `requester` and `repositories`), or `waits`:
 | `long-model/` | Model names of 45 characters (shown whole: a 60-character note) and 46 (cut to `...`) |
 | `starting/` | KN22's starting Roster |
 | `no-roster/` | No Roster: starts as today |
+| `full/` | The first host entry answers full and the second is picked; full entries of another role change nothing |
+| `all-full/` | Every candidate answers full: the start waits with rule 4's line; a role nobody may take still waits as rule 5 says |
+| `full-then-failed/` | After a full answer, the next entry is picked and its failed start stays its own: the entry after it is never tried |
 
 `invalid/` holds one Markdown file per refusal code (and
 `heading-form-underlined.md` beside `heading-form.md`), and

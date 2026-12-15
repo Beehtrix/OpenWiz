@@ -11,6 +11,9 @@ USAGE = """  check.py --pr N [--repo OWNER/NAME]           a pull request's chan
 REPO_NAME = re.compile(r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+')
 LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?')
 GRANT = re.compile(r'F4 supporting edits? granted', re.I)
+STANDALONE_APPROVAL = re.compile(r'^\s*\*\*Approved on its own by\b', re.I)
+OWNED_PATHS_LINE = re.compile(r'^\s*Owned paths:\s*(.+)$', re.I)
+REPO_IN = re.compile(r'\bin\s+(`?)([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)\1(?=$|[\s,;.)])')
 LINK = re.compile(r'\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|part of)\b:?\s+'
                   r'(?:https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b'
                   r'|([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)?#(\d+)\b)', re.I)
@@ -181,21 +184,64 @@ def author(comment):
     return {login, login + '[bot]'} if a.get('__typename') == 'Bot' else {login}
 
 
-def grant_paths(body, repo):
-    m = GRANT.search(body)
-    if not m:
+def _strip_parens(text):
+    out, depth = [], 0
+    for ch in text:
+        if ch == '(':
+            depth += 1
+        elif ch == ')' and depth:
+            depth -= 1
+        elif depth == 0:
+            out.append(ch)
+    return ''.join(out)
+
+
+def _standalone_owned_paths(body, repo):
+    if not STANDALONE_APPROVAL.match(body):
         return []
-    text = body[m.end():]
     owner = repo.split('/')[0]
-    repos, paths = set(), []
-    for t in re.finditer(r'`([^`]*)`', text):
-        token = t.group(1)
-        if (REPO_NAME.fullmatch(token) and text[:t.start()].endswith('in ')
-                and (token.split('/')[0].lower() == owner or '.' not in token.split('/')[1])):
-            repos.add(token.lower())
-        elif is_path(token):
-            paths.append(token)
-    return paths if not repos or repo in repos else []
+    found = []
+    for line in body.splitlines():
+        m = OWNED_PATHS_LINE.match(line)
+        if not m:
+            continue
+        text = _strip_parens(m.group(1))
+        repos, repo_spans = set(), []
+        for rm in REPO_IN.finditer(text):
+            cand = rm.group(2)
+            if cand.split('/')[0].lower() == owner or '.' not in cand.split('/')[1]:
+                repos.add(cand.lower())
+                if rm.group(1):
+                    repo_spans.append((rm.start(2) - 1, rm.end(2) + 1))
+        if len(repos) > 1 or (repos and repo not in repos):
+            continue
+        for t in re.finditer(r'`([^`]*)`', text):
+            if any(start <= t.start() and t.end() <= end for start, end in repo_spans):
+                continue
+            token = t.group(1)
+            if is_path(token) and not token.startswith('-'):
+                found.append(token)
+    return found
+
+
+def grant_paths(body, repo):
+    granted = []
+    m = GRANT.search(body)
+    if m:
+        text = body[m.end():]
+        owner = repo.split('/')[0]
+        repos, paths = set(), []
+        for t in re.finditer(r'`([^`]*)`', text):
+            token = t.group(1)
+            if (REPO_NAME.fullmatch(token) and text[:t.start()].endswith('in ')
+                    and (token.split('/')[0].lower() == owner or '.' not in token.split('/')[1])):
+                repos.add(token.lower())
+            elif is_path(token):
+                paths.append(token)
+        if not repos or repo in repos:
+            granted += paths
+    granted += _standalone_owned_paths(body, repo)
+    return granted
 
 
 def linked(repo, body, closing):

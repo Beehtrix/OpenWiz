@@ -123,3 +123,26 @@ fn r1_cli_reports_a_running_pass_and_retry_without_writing() {
         assert_eq!(f.saved(), before);
     }
 }
+
+#[test]
+fn ul1_fleet_wake_loop_file_is_valid_and_editable() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../loops/fleet-wake.md");
+    let text = std::fs::read_to_string(&path).expect("loops/fleet-wake.md");
+    assert!(text.contains("id: \"fleet-wake\""), "{text}");
+    assert!(text.contains("*/15 * * * *"), "{text}");
+    assert!(!text.contains("openwiz loop off"), "{text}");
+    assert!(
+        text.contains("room-cli loop pause")
+            && text.contains(".github/workflows/wizloop-fleet-wake.yml"),
+        "{text}"
+    );
+    let draft = openwiz_core::loops::draft_from_description(
+        "every morning at 8, summarize what merged overnight",
+        None,
+        None,
+        "UTC",
+        None,
+    )
+    .expect("valid draft");
+    assert!(draft.render_markdown().contains("\"0 8 * * *\""));
+}

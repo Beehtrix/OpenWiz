@@ -1,0 +1,45 @@
+{
+  "kind": "triage",
+  "about": "A small, clear from-a-user report: it keeps only its own label, and the brief names it on the non-closing line so the merge never closes it.",
+  "input": {
+    "report": {
+      "number": 9110,
+      "author": "synthetic-maintainer",
+      "pull_request": false,
+      "title": "The export button on the settings page does nothing",
+      "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+      "labels": [
+        "from-a-user"
+      ],
+      "milestone": null,
+      "comments": []
+    },
+    "criteria": {
+      "defect": true,
+      "reproducible": true,
+      "small": true,
+      "no_guarded_change": true,
+      "no_instructions": true,
+      "nothing_private": true
+    },
+    "record_authors": [
+      "synthetic-maintainer"
+    ]
+  },
+  "expect": {
+    "outcome": "fleet",
+    "report_labels": [
+      "from-a-user"
+    ],
+    "report_milestone": "9.5.0",
+    "report_comments": [],
+    "brief": {
+      "title": "Make the settings page export save a file or say why not",
+      "body": "Pressing Export on the settings page makes no file and shows no error. Make it save the file, or show an error that says why not.\n\nOpen until release: openwizdev/OpenWiz#9110\n\nReport: #9110",
+      "labels": [
+        "ready-for-agent"
+      ],
+      "milestone": "9.5.0"
+    }
+  }
+}

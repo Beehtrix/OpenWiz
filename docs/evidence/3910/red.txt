@@ -1,0 +1,46 @@
+FFFFF
+======================================================================
+FAIL: test_broken_and_partial_packs_are_refused_and_left_alone (__main__.FunPacks.test_broken_and_partial_packs_are_refused_and_left_alone)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "docs/evidence/3910/test_packs.py", line 107, in test_broken_and_partial_packs_are_refused_and_left_alone
+    self.assertTrue(source.is_dir(), "personas/gen-z-intern/ is missing")
+AssertionError: False is not true : personas/gen-z-intern/ is missing
+
+======================================================================
+FAIL: test_each_pack_passes_the_contract (__main__.FunPacks.test_each_pack_passes_the_contract) (pack='gen-z-intern')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "docs/evidence/3910/test_packs.py", line 87, in test_each_pack_passes_the_contract
+    self.assertTrue((folder / "persona.json").is_file(),
+AssertionError: False is not true : personas/gen-z-intern/persona.json is missing
+
+======================================================================
+FAIL: test_each_pack_passes_the_contract (__main__.FunPacks.test_each_pack_passes_the_contract) (pack='shakespearean')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "docs/evidence/3910/test_packs.py", line 87, in test_each_pack_passes_the_contract
+    self.assertTrue((folder / "persona.json").is_file(),
+AssertionError: False is not true : personas/shakespearean/persona.json is missing
+
+======================================================================
+FAIL: test_each_pack_passes_the_contract (__main__.FunPacks.test_each_pack_passes_the_contract) (pack='sports-play-by-play')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "docs/evidence/3910/test_packs.py", line 87, in test_each_pack_passes_the_contract
+    self.assertTrue((folder / "persona.json").is_file(),
+AssertionError: False is not true : personas/sports-play-by-play/persona.json is missing
+
+======================================================================
+FAIL: test_names_are_distinct_and_listed (__main__.FunPacks.test_names_are_distinct_and_listed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "docs/evidence/3910/test_packs.py", line 93, in test_names_are_distinct_and_listed
+    self.assertTrue(readme.is_file(), "personas/README.md is missing")
+AssertionError: False is not true : personas/README.md is missing
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=5)
+exit 1

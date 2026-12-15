@@ -1,0 +1,827 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/openwizdev/OpenWiz/blob/main/contracts/context-window.v1.schema.json",
+  "title": "openwiz.context-window.v1",
+  "description": "What each coding agent loads before the user types, with estimated tokens, skill triggers and recommendations; plus apply and undo answers and the margin file. See context-window.v1.md.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/report"
+    },
+    {
+      "$ref": "#/$defs/apply_answer"
+    },
+    {
+      "$ref": "#/$defs/undo_answer"
+    },
+    {
+      "$ref": "#/$defs/margin_file"
+    }
+  ],
+  "$defs": {
+    "agent_name": {
+      "enum": [
+        "claude-code",
+        "codex"
+      ]
+    },
+    "skill_name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "maxLength": 200
+    },
+    "item_name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._][A-Za-z0-9._:/ -]*$",
+      "maxLength": 300
+    },
+    "rec_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^ctx-[0-9a-f]{16}$"
+    },
+    "undo_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^undo-[0-9a-f]{16}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "margin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "unmeasured"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "low_percent",
+            "high_percent",
+            "measured_on",
+            "counter"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "measured"
+            },
+            "low_percent": {
+              "type": "integer"
+            },
+            "high_percent": {
+              "type": "integer"
+            },
+            "measured_on": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "counter": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "margins": {
+      "type": "object",
+      "required": [
+        "claude",
+        "gpt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "claude": {
+          "$ref": "#/$defs/margin"
+        },
+        "gpt": {
+          "$ref": "#/$defs/margin"
+        }
+      }
+    },
+    "tokens": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "estimate"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "reason": {
+              "enum": [
+                "not-started",
+                "unreadable",
+                "not-read"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "triggers": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "count"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "reason": {
+              "enum": [
+                "unparseable-log",
+                "unreadable",
+                "not-read"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "origin": {
+      "enum": [
+        "user",
+        "project",
+        "plugin",
+        "openwiz"
+      ]
+    },
+    "loads": {
+      "enum": [
+        "launch",
+        "on-demand"
+      ]
+    },
+    "item": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "origin",
+            "loads",
+            "tokens",
+            "triggers"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "skill"
+            },
+            "name": {
+              "$ref": "#/$defs/skill_name"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "loads": {
+              "$ref": "#/$defs/loads"
+            },
+            "tokens": {
+              "$ref": "#/$defs/tokens"
+            },
+            "triggers": {
+              "$ref": "#/$defs/triggers"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "origin",
+            "loads",
+            "tokens"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "instruction-file",
+                "tool-server"
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/item_name"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "loads": {
+              "$ref": "#/$defs/loads"
+            },
+            "tokens": {
+              "$ref": "#/$defs/tokens"
+            }
+          }
+        }
+      ]
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "known_tokens",
+        "unknown_items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "known_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_items": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "agent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "agent",
+            "status",
+            "config_folder",
+            "items",
+            "totals"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "status": {
+              "const": "installed"
+            },
+            "config_folder": {
+              "enum": [
+                "default",
+                "moved"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/item"
+              }
+            },
+            "totals": {
+              "$ref": "#/$defs/totals"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "agent",
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "status": {
+              "const": "not-installed"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "agent",
+            "status",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "status": {
+              "const": "unknown"
+            },
+            "reason": {
+              "enum": [
+                "not-read",
+                "unreadable"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "file",
+        "key"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "enum": [
+            ".claude/settings.local.json"
+          ]
+        },
+        "key": {
+          "enum": [
+            "skillOverrides"
+          ]
+        }
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": [
+        "id",
+        "agent",
+        "action",
+        "skills",
+        "tokens_saved",
+        "reason",
+        "apply"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/rec_id"
+        },
+        "agent": {
+          "$ref": "#/$defs/agent_name"
+        },
+        "action": {
+          "const": "turn-off-for-project"
+        },
+        "skills": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/skill_name"
+          }
+        },
+        "tokens_saved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "apply": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "state",
+                "setting"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "state": {
+                  "const": "can-apply"
+                },
+                "setting": {
+                  "$ref": "#/$defs/setting"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "state",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "state": {
+                  "const": "cant-apply"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "schema",
+        "kind",
+        "read_at",
+        "project",
+        "window",
+        "estimate",
+        "agents",
+        "recommendations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.context-window.v1"
+        },
+        "kind": {
+          "const": "report"
+        },
+        "read_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "project": {
+          "type": "object",
+          "required": [
+            "folder"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "folder": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/][^/]*$",
+              "maxLength": 255
+            }
+          }
+        },
+        "window": {
+          "type": "object",
+          "required": [
+            "days",
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "days": {
+              "const": 14
+            },
+            "from": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "to": {
+              "$ref": "#/$defs/timestamp"
+            }
+          }
+        },
+        "estimate": {
+          "type": "object",
+          "required": [
+            "method",
+            "label",
+            "margins"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "utf8-bytes-div-4-ceil"
+            },
+            "label": {
+              "const": "estimate"
+            },
+            "margins": {
+              "$ref": "#/$defs/margins"
+            }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/agent"
+          }
+        },
+        "recommendations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/recommendation"
+          }
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "skill",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "skill": {
+          "$ref": "#/$defs/skill_name"
+        },
+        "from": {
+          "enum": [
+            "absent",
+            "on",
+            "name-only",
+            "user-invocable-only",
+            "off"
+          ]
+        },
+        "to": {
+          "enum": [
+            "absent",
+            "on",
+            "name-only",
+            "user-invocable-only",
+            "off"
+          ]
+        }
+      }
+    },
+    "apply_answer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "schema",
+            "kind",
+            "id",
+            "outcome",
+            "agent",
+            "setting",
+            "changes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "openwiz.context-window.v1"
+            },
+            "kind": {
+              "const": "apply"
+            },
+            "id": {
+              "$ref": "#/$defs/rec_id"
+            },
+            "outcome": {
+              "const": "preview"
+            },
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "setting": {
+              "$ref": "#/$defs/setting"
+            },
+            "changes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/change"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "schema",
+            "kind",
+            "id",
+            "outcome",
+            "agent",
+            "setting",
+            "changes",
+            "undo_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "openwiz.context-window.v1"
+            },
+            "kind": {
+              "const": "apply"
+            },
+            "id": {
+              "$ref": "#/$defs/rec_id"
+            },
+            "outcome": {
+              "const": "applied"
+            },
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "setting": {
+              "$ref": "#/$defs/setting"
+            },
+            "changes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/change"
+              }
+            },
+            "undo_id": {
+              "$ref": "#/$defs/undo_id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "schema",
+            "kind",
+            "id",
+            "outcome",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "openwiz.context-window.v1"
+            },
+            "kind": {
+              "const": "apply"
+            },
+            "id": {
+              "$ref": "#/$defs/rec_id"
+            },
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "enum": [
+                "not-built",
+                "unknown-id",
+                "cant-apply",
+                "unreadable-setting"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "undo_answer": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "schema",
+            "kind",
+            "id",
+            "outcome",
+            "agent",
+            "setting",
+            "changes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "openwiz.context-window.v1"
+            },
+            "kind": {
+              "const": "undo"
+            },
+            "id": {
+              "$ref": "#/$defs/undo_id"
+            },
+            "outcome": {
+              "const": "restored"
+            },
+            "agent": {
+              "$ref": "#/$defs/agent_name"
+            },
+            "setting": {
+              "$ref": "#/$defs/setting"
+            },
+            "changes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/change"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "schema",
+            "kind",
+            "id",
+            "outcome",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "const": "openwiz.context-window.v1"
+            },
+            "kind": {
+              "const": "undo"
+            },
+            "id": {
+              "$ref": "#/$defs/undo_id"
+            },
+            "outcome": {
+              "const": "refused"
+            },
+            "reason": {
+              "enum": [
+                "not-built",
+                "unknown-id",
+                "changed-since-apply",
+                "unreadable-setting"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "margin_file": {
+      "type": "object",
+      "required": [
+        "schema",
+        "families"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "openwiz.context-window-margin.v1"
+        },
+        "families": {
+          "$ref": "#/$defs/margins"
+        }
+      }
+    }
+  }
+}

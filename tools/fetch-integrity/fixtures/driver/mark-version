@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] && [ "$1" = version ] || exit 1
+printf 'ran\n' > @RUN_MARKER@
+printf '%s\n' '{"driver":"synthetic-host","records":["openwiz:records v1"],"can":["start","wake","stop"]}'

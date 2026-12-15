@@ -1,0 +1,205 @@
+{
+  "fleet": "settings/fleet.md",
+  "show_settings": "settings/show.json",
+  "show_fleet": "settings/fleet-show.json",
+  "settings": {
+    "schema": "openwiz.settings.v1",
+    "roles": {
+      "orchestrator": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "builder": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "fixer": {
+        "harness": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "account": "claude-work",
+        "fallback": []
+      },
+      "reviewer": {
+        "harness": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "account": "claude-work",
+        "fallback": []
+      },
+      "small_builder": "follows builder"
+    },
+    "accounts": {
+      "codex-work": {
+        "harness": "codex",
+        "host": "local",
+        "reserved": false
+      },
+      "claude-work": {
+        "harness": "claude-code",
+        "host": "local",
+        "reserved": false
+      }
+    },
+    "hosts": {
+      "home": {
+        "orchestrator": "local",
+        "builder": "local",
+        "reviewer": "local"
+      },
+      "overflow": null,
+      "max_agents": null,
+      "projects": {}
+    },
+    "drivers": {
+      "local": true
+    },
+    "budgets": {},
+    "keys": {},
+    "channels": {
+      "t3": true
+    },
+    "telemetry": false,
+    "updates": "ask",
+    "version": 1,
+    "changed_at": "2026-11-28T08:00:00Z",
+    "changed_by": "fill",
+    "history": []
+  },
+  "same_family": {
+    "schema": "openwiz.settings.v1",
+    "roles": {
+      "orchestrator": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "builder": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "fixer": "follows builder",
+      "reviewer": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "small_builder": "follows builder"
+    },
+    "accounts": {
+      "codex-work": {
+        "harness": "codex",
+        "host": "local",
+        "reserved": false
+      }
+    },
+    "hosts": {
+      "home": {
+        "orchestrator": "local",
+        "builder": "local",
+        "reviewer": "local"
+      },
+      "overflow": null,
+      "max_agents": null,
+      "projects": {}
+    },
+    "drivers": {
+      "local": true
+    },
+    "budgets": {},
+    "keys": {},
+    "channels": {
+      "t3": true
+    },
+    "telemetry": false,
+    "updates": "ask",
+    "version": 1,
+    "changed_at": "2026-11-28T08:00:00Z",
+    "changed_by": "fill",
+    "history": []
+  },
+  "same_family_fallback": {
+    "schema": "openwiz.settings.v1",
+    "roles": {
+      "orchestrator": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "high",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "builder": {
+        "harness": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "account": "codex-work",
+        "fallback": []
+      },
+      "fixer": "follows builder",
+      "reviewer": {
+        "harness": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "high",
+        "account": "claude-work",
+        "fallback": [
+          {
+            "harness": "codex",
+            "model": "gpt-6.2-sol",
+            "effort": "high",
+            "account": "codex-work"
+          }
+        ]
+      },
+      "small_builder": "follows builder"
+    },
+    "accounts": {
+      "codex-work": {
+        "harness": "codex",
+        "host": "local",
+        "reserved": false
+      },
+      "claude-work": {
+        "harness": "claude-code",
+        "host": "local",
+        "reserved": false
+      }
+    },
+    "hosts": {
+      "home": {
+        "orchestrator": "local",
+        "builder": "local",
+        "reviewer": "local"
+      },
+      "overflow": null,
+      "max_agents": null,
+      "projects": {}
+    },
+    "drivers": {
+      "local": true
+    },
+    "budgets": {},
+    "keys": {},
+    "channels": {
+      "t3": true
+    },
+    "telemetry": false,
+    "updates": "ask",
+    "version": 1,
+    "changed_at": "2026-11-28T08:00:00Z",
+    "changed_by": "fill",
+    "history": []
+  }
+}

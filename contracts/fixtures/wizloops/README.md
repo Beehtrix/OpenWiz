@@ -14,12 +14,32 @@ commit, and replaces this record in the same change.
 | [`contracts/wizloops-loop.v1.schema.json`](../../wizloops-loop.v1.schema.json) | `format/loop.v1.schema.json` |
 | [`contracts/wizloops-cloudroom.v1.md`](../../wizloops-cloudroom.v1.md) | `adapters/cloudroom.v1.md` |
 | `contracts/fixtures/wizloops/` (everything but this README) | `format/fixtures/` |
+| [`contracts/wizloops-github-actions.v1.md`](../../wizloops-github-actions.v1.md) | `adapters/github-actions.v1.md` (at `16482007286b6bc34697fc380130d834f4731f79`) |
+| `contracts/fixtures/wizloops/github-actions/` | `adapters/fixtures/github-actions/` (at `16482007286b6bc34697fc380130d834f4731f79`) |
 
 The pinned files keep their relative links as WizLoops wrote them. In
 `wizloops-loop.v1.md`, `loop.v1.schema.json` means
 `wizloops-loop.v1.schema.json` here, and `fixtures/` means this folder. In
 `wizloops-cloudroom.v1.md`, `../format/loop.v1.md` means
 `wizloops-loop.v1.md`, and `../format/fixtures/valid/` means `valid/` here.
+
+The T3 runner contract, rules and fixtures are pinned from `openwizdev/WizLoops`
+at commit `8bd97456d8da3cd188ef35fceac39ba1c4979959` (pull request 62):
+
+| Pinned here | WizLoops path at that commit |
+| --- | --- |
+| [`contracts/wizloops-runner.v1.md`](../../wizloops-runner.v1.md) | `adapters/runner.v1.md` |
+| [`contracts/wizloops-t3.v1.md`](../../wizloops-t3.v1.md) | `adapters/t3.v1.md` |
+| `contracts/fixtures/wizloops/t3/` | `adapters/fixtures/t3/` |
+
+The cron and systemd runner rules and fixtures are pinned from `openwizdev/WizLoops`
+at commit `24c4b419f746c9c1b1d0142d15c6aba8b69620c9`:
+
+| Pinned here | WizLoops path at that commit |
+| --- | --- |
+| [`contracts/wizloops-cron.v1.md`](../../wizloops-cron.v1.md) | `adapters/cron.v1.md` |
+| `contracts/fixtures/wizloops/cron/` | `adapters/fixtures/cron/` (`cases.json` and `example.md`) |
+
 The check scripts keep their executable mode. `invalid/crlf.md` keeps its
 carriage returns: it is the format's `encoding` fixture.
 
@@ -110,4 +130,64 @@ b5cd05aa5e70b48604f872fddedeaf14416f245158a28c6c94fccb13d0981eca  contracts/fixt
 1ba6b804d14a45799f4c69233b55b5f2b9788cb574759bedcab75258330ba546  contracts/fixtures/wizloops/valid/short-check.md
 3c632f8ba31411dcf35c53d8aeb402e649bb76b00ec5d9eb05f3976edca9d3bb  contracts/fixtures/wizloops/valid/short-check/check.sh
 b4852d94b416aa69647f18f513eb616ad9d2d62009773ebc04cbbd2373f8ad96  contracts/fixtures/wizloops/valid/webhook-new.md
+04503e194e530ac97077294ccbcdd05d39237fad6e6dd9204cf54320467b2342  contracts/wizloops-runner.v1.md
+ed3474e0cd86c4b0f6ed329569431ce64725fb16787767cbb62beb897a90baeb  contracts/wizloops-t3.v1.md
+3ca75482f6c9934a41912a657f0c2faf304a02622ba7c00180f0a7ad7e2c91d8  contracts/fixtures/wizloops/t3/at-past.json
+d87f56212bdb7bc7ad84debb38da74a4bdcd3cd348f44edca74538e478d533e2  contracts/fixtures/wizloops/t3/at-past.md
+28d3b9e880a77975493dc7e359144c0295a4f694cfe0af4f928c22307bc5c320  contracts/fixtures/wizloops/t3/check-start/check.sh
+3b73ae73bdc47db352716184a7e7cf1c9241a6875fa44c617c42a3fcf0195c73  contracts/fixtures/wizloops/t3/check-start.json
+711da5c64fd7d71c2eb47e2d8e4aba7d67ed31b75b0f5ee203a3412096ebea65  contracts/fixtures/wizloops/t3/check-start.md
+c778475d4a13be06c3ee29c36d1256e4b9758fd0c7f8064d58bb11da6e689c9c  contracts/fixtures/wizloops/t3/cron-monthly.json
+d5b1b6654ed36fbc6dc591027ad4582a7d9b458a6ad905fae244b2625fa87522  contracts/fixtures/wizloops/t3/cron-monthly.md
+c778475d4a13be06c3ee29c36d1256e4b9758fd0c7f8064d58bb11da6e689c9c  contracts/fixtures/wizloops/t3/cron-uneven-step.json
+73a95492634dcc7d021a10733cd65ccb60e0b1ab8e02de8c13f6c0d7ec8be44a  contracts/fixtures/wizloops/t3/cron-uneven-step.md
+2971e566f28525eceacf2024680daa8f4516561bd763e8700d6916a50f929e0d  contracts/fixtures/wizloops/t3/duplicate-marker.json
+3c78ebea4adcf4cb63ad0ec74b37b7fb8a4054badc56a9f9568479a3cb08ed70  contracts/fixtures/wizloops/t3/duplicate-marker.md
+548f07d4365edc5592df802b5b8218e4f5f5499b51709b4775c749da4de24f9a  contracts/fixtures/wizloops/t3/export-hand-edited.json
+d927c100335356b03adee7d8dc710dc9955c324749ae804116eda6d8b2044921  contracts/fixtures/wizloops/t3/fixed-time-daily/check.sh
+772c737875a75a3f6952420850ce8cdc4a209cae53f20ef659709470480eb994  contracts/fixtures/wizloops/t3/fixed-time-daily.json
+4bb22d2e3e41b32fb3a554c804bb84f3b05757c327da6792746eafaf956c01b8  contracts/fixtures/wizloops/t3/fixed-time-daily.md
+11767ffac0ee2378dea2d5f1223da75065e4cf1d11752c4b058b57fe260759e1  contracts/fixtures/wizloops/t3/fixed-time-weekdays.json
+956dc6f57074ab92995435ef686802e299d2d9e8030689b6831de648b1efc741  contracts/fixtures/wizloops/t3/fixed-time-weekdays.md
+dee229aca461dfd7a169e27497151726eb5d987e632e69a43b19b9f3443f2715  contracts/fixtures/wizloops/t3/interval-hours.json
+13c2942f5c2ddc5ffc4592e21362b795c12f0f2fb0d6157527deeb889091fa50  contracts/fixtures/wizloops/t3/interval-hours.md
+d4af5b6c156c082a5a9bc0cafe7d00c99be51d459699d8d5dd303d9463935295  contracts/fixtures/wizloops/t3/interval-minutes/check.sh
+92b271a2ab2820ea9a118c3dfb8ac5280bb468a1a88e3bf8df93d7fc322932b6  contracts/fixtures/wizloops/t3/interval-minutes.json
+2fd8c098e47d0f2087853c8aeb72b11cb5c63cd3215382ea3907d2ee9f907be9  contracts/fixtures/wizloops/t3/interval-minutes.md
+068dc145893c6d833e2d557068e0d5043bb1ac41b9a99745e75fb0988bd52c10  contracts/fixtures/wizloops/t3/once-at.json
+5ef3c959a907cb6ea10721ae3fee74a24e1e0e7e904c5b11c0db679e26950617  contracts/fixtures/wizloops/t3/once-at.md
+45309c1749705698450d84491ca7126fdb5267c274b7a3973f22d231845aacda  contracts/fixtures/wizloops/t3/once-in.json
+e18748363edc4ec123173e381e32c44f9808b875262f7a7de2f552d7ec596f23  contracts/fixtures/wizloops/t3/once-in.md
+56c11ae648d26f53ee9ebb2aad9ca4625fd0f23e9511568eb046674c1c7207dd  contracts/fixtures/wizloops/t3/provider-other.json
+a87e6242a0f25ec1afd999927cffc63fb2944f82995708678e02e0873c24f82b  contracts/fixtures/wizloops/t3/provider-other.md
+87880d7133fd866137864f445350039fd1fe367591780b99e271c786a0227611  contracts/fixtures/wizloops/t3/secrets-env.json
+592e18c7612acf5150b930f935470349a0b1a8170c702f56fc23ff8ec69c6bec  contracts/fixtures/wizloops/t3/secrets-env.md
+87880d7133fd866137864f445350039fd1fe367591780b99e271c786a0227611  contracts/fixtures/wizloops/t3/secrets-named.json
+010f69933ec5c3880289f4bbcd3274b00bcaa521042a3b70eec6863f666cf8be  contracts/fixtures/wizloops/t3/secrets-named.md
+4d4d579cd9e4af5dd659352cd23c91b193d3a05b603290e518f48b1a6aec2667  contracts/fixtures/wizloops/t3/server.json
+c0188646469f34812615b255155b00b8424ed713a174786800bac53f54ca1042  contracts/fixtures/wizloops/t3/timezone-other.json
+2d8afaf286d47f8a73ae0e05b5303d8f3ca26d781a9fc59889256b1a49c3841a  contracts/fixtures/wizloops/t3/timezone-other.md
+816790b743dafbc1b450b60b2d290192050758cca70b93061e8f1e7a4047b19f  contracts/fixtures/wizloops/t3/unchanged.json
+86e3ffff43f3fefcbf0d9799785d97c5ff535f72a850dd632d0fcd9b1c765148  contracts/fixtures/wizloops/t3/unchanged.md
+aed9a73b2352c9667a6789effa3edb10e9c6bc5be71e90f9202be8fff5c095b2  contracts/fixtures/wizloops/t3/unmarked-match.json
+020e74d23a1bf5b6416f7494bd56e1667d2aea542001e4a9278566e67902d368  contracts/fixtures/wizloops/t3/unmarked-match.md
+08bc7d1ba7aa83fd6a6a476e55f0ec7aa8dc87817dd514fd9e9199ee497350aa  contracts/fixtures/wizloops/t3/update-managed.json
+581f844f0ad851abdec8fd9e84894c57a276554e96fd3433160bd81f8b9dee31  contracts/fixtures/wizloops/t3/update-managed.md
+19096ee6877b1be126862213d2e3c0440c5ecb3ceaef37af87453512b41551d8  contracts/fixtures/wizloops/t3/update-thread.json
+504e31aa857bff178410d6a8d1c54aa441d413a4340db1ee73037c7b56bd36f6  contracts/fixtures/wizloops/t3/update-thread.md
+cdd267c5c691f57e6c7f9685e42a860a6afadc497a7173177896541488218b05  contracts/fixtures/wizloops/t3/webhook-prompt.json
+07f0256a63a30edb3b59502b02290745c8e899e51705db21b34f6e6d3e60bbf1  contracts/fixtures/wizloops/t3/webhook-prompt.md
+e9ec93757780b0977f4e56b04f39b8eb5cdcaf12ffb677d59e0778f3e059b7e4  contracts/fixtures/wizloops/t3/webhook.json
+fbd65dedd2aecf58958eb77bdd0989cde9ae0d639f797485a7f66f90631f6b53  contracts/fixtures/wizloops/t3/webhook.md
+9ef447fea825117f5835ddebc50053415841b41d7d1638a8fdf87c35f6dc30c6  contracts/wizloops-github-actions.v1.md
+75bcb75fcb2d0a1f327057c4fd7bf3d9baf6dc2880a0534ba22faa20513b4af0  contracts/fixtures/wizloops/github-actions/cases.json
+8242baf61761f8886b40cd3af58d9825b949a34052d27e46fc1a9cbb6cf28ad3  contracts/fixtures/wizloops/github-actions/cron-check.yml
+c934bbb07915b98014657d1e742722aec66c2a2a45ca5d0349487472572277a6  contracts/fixtures/wizloops/github-actions/example.md
+678eee8928ab3ea5626a421e009512f75382ffbd5a749d459cabf5d856252476  contracts/fixtures/wizloops/github-actions/no-check.yml
+f668b1c3e2f1c02f1f3fa249bb183172fc6cf72f878af48cdd3cd1d9602c2dc2  contracts/fixtures/wizloops/github-actions/single-number-step.yml
+b88e998481d6878a7dafefa1150121497686771a6e10a7314d934a77888c16fa  contracts/fixtures/wizloops/github-actions/syn-digest/check.sh
+1eb0d4b533e116f4dc0f54553a093d0482378d68ebca8f75a7c69655e31f6cd3  contracts/fixtures/wizloops/github-actions/wildcard-step-or.yml
+a915d2f7419d1bc4a8d2cd780e56fee4b1ff483e3ddaf64e5549057671b35da8  contracts/wizloops-cron.v1.md
+0e79812e7b1496fb0e3d9d5a37b9d3d5afde8da2e62e26fd7c357f3e693f2df2  contracts/fixtures/wizloops/cron/cases.json
+2ea60270b4350da73449868b4f8cd9c19e020ccfceaef3f7989db7169105c451  contracts/fixtures/wizloops/cron/example.md
 ```

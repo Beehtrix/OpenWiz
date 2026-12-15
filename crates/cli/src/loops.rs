@@ -2,6 +2,9 @@ use crate::state::loops::{Context, SwitchError};
 use openwiz_core::ops::Clock;
 use std::{ffi::OsString, io::Write};
 
+#[path = "loop_fire.rs"]
+mod loop_fire;
+
 pub const USAGE: &str = "  openwiz loop off <name> [--json]\n  openwiz loop on <name> [--json]\n";
 pub const HELP: &str = "loop off/on <name>\n  Switch one OpenWiz loop by its exact name or ID, recording the trusted operator\n  and time. Off admits no new check or agent; existing effects are kept. Requires\n  verified local repository/project and operator context; otherwise refuses.\n  Waits up to 30 seconds for a running pass; if still busy, retry the command.\n";
 
@@ -81,6 +84,9 @@ pub fn run_local(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> i32 {
+    if args.first().is_some_and(|a| a == "fire") {
+        return loop_fire::run(&args[1..], stdout, stderr);
+    }
     if help_requested(args) || parse(args).is_none() {
         return run(args, None, clock, stdout, stderr);
     }

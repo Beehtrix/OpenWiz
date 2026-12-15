@@ -15,10 +15,13 @@ any engine or tick call fails. No live call is possible: the fakes refuse
 everything else. Fixtures prove the onboarding's gating and its single start,
 never live behaviour.
 """
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import fcntl
 import hashlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -30,6 +33,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -172,7 +176,11 @@ class Journey:
         self.openwiz = self.dir / 'bin/openwiz'
         self.openwiz.write_text('#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (sys.executable, HERE / 'fake_openwiz.py'))
         gh = self.dir / 'bin/gh'
-        gh.write_text('#!/bin/sh\nexec "%s" -I -S "%s" "$@"\n' % (sys.executable, FAKE_GH))
+        if not any(ch.isspace() for ch in sys.executable):
+            gh.write_text('#!%s -ISB\nimport sys\nsys.path.insert(0, %r)\nimport fake_gh\nsys.exit(fake_gh.main(sys.argv[1:]))\n'
+                          % (sys.executable, str(HERE)))
+        else:
+            gh.write_text('#!/bin/sh\nexec "%s" -I -S "%s" "$@"\n' % (sys.executable, FAKE_GH))
         room = self.dir / 'bin/room-cli'
         room.write_text('#!/bin/sh\nexec "%s" -I "%s" "$@"\n' % (sys.executable, HERE / 'fake_room_cli.py'))
         self.repos = self.dir / 'repos.json'
@@ -182,10 +190,19 @@ class Journey:
             path.chmod(0o755)
         self.world = {'repo': JOURNEY['repo'], 'default': 'main', 'files': dict(FILES), 'issues': [], 'pulls': []}
         self.origin = self.dir / 'origin.git'
-        self.git('init', '-q', '--bare', '-b', 'main', str(self.origin))
-        self.git('init', '-q', '-b', 'main', str(self.dir))
-        self.git('-C', str(self.dir), 'remote', 'add', 'origin', str(self.origin))
-        self.origin_write({'README.md': '# synthetic\n'})
+        base_tpl = os.environ.get('ONBOARD_BASE_TEMPLATE')
+        git_overrides = ('GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR')
+        if base_tpl and not any(k in os.environ for k in git_overrides) and Path(base_tpl, 'origin.git').is_dir():
+            shutil.copytree(Path(base_tpl, 'origin.git'), self.origin)
+            shutil.copytree(Path(base_tpl, '.git'), self.dir / '.git')
+            old_origin = Path(base_tpl, 'origin_url.txt').read_text()
+            cfg = self.dir / '.git/config'
+            cfg.write_text(cfg.read_text().replace(old_origin, str(self.origin)))
+        else:
+            self.git('init', '-q', '--bare', '-b', 'main', str(self.origin))
+            self.git('init', '-q', '-b', 'main', str(self.dir))
+            self.git('-C', str(self.dir), 'remote', 'add', 'origin', str(self.origin))
+            self.origin_write({'README.md': '# synthetic\n'})
         self.checkout = self.dir / 'docs/agents/fleet.md'
         self.checkout.parent.mkdir(parents=True)
         self.checkout.write_text(FILES['docs/agents/fleet.md'])
@@ -198,8 +215,12 @@ class Journey:
         self.settings = {k: said[k] for k in ('harness', 'model', 'effort')}
 
     def git(self, *args):
-        return subprocess.run(['git', '-c', 'user.name=Synthetic', '-c', 'user.email=synthetic@example.invalid', *args],
-                              check=True, capture_output=True, timeout=60)
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+        return subprocess.run(
+            ['git', '-c', 'core.hooksPath=' + os.devnull, '-c', 'user.name=Synthetic',
+             '-c', 'user.email=synthetic@example.invalid', *args],
+            check=True, capture_output=True, env=env, timeout=60)
 
     def origin_write(self, files):
         work = Path(tempfile.mkdtemp(prefix='origin-', dir=self.dir))
@@ -359,6 +380,11 @@ class Journey:
 
     def replay(self, until=None):
         """Every turn of the recorded journey, in order, up to step `until` (exclusive)."""
+        launch_tpl = os.environ.get('ONBOARD_LAUNCH_TEMPLATE')
+        if (until == 'launch' and launch_tpl and Path(launch_tpl, 'meta.json').is_file()
+                and not self.calls and not self.extra_env and not self.state.exists()
+                and self.world['files'] == FILES and not self.world['issues'] and not self.world['pulls']):
+            return self._restore_prelaunch(Path(launch_tpl))
         results = []
         for turn in JOURNEY['turns']:
             if until is not None and turn['step'] == until:
@@ -374,6 +400,41 @@ class Journey:
                                              settings=tuple(self.settings[k] for k in ('harness', 'model', 'effort'))))
             elif 'tool' in turn:
                 results.append((turn, self.tool(turn)))
+        return results
+
+    def _restore_prelaunch(self, template):
+        meta = json.loads((template / 'meta.json').read_text())
+        old_setup = meta['setup_dir']
+        state_text = (template / 'onboard.json').read_text().replace(old_setup, str(self.setup_dir))
+        self.state.write_text(state_text)
+        self.state.chmod(0o600)
+        for name in ('world.json', 'repos.json', 'gh.log', 'gh-create.log'):
+            src = template / name
+            if src.is_file():
+                shutil.copy2(src, self.dir / name)
+        setup_folder = self.setup_dir / 'setup'
+        setup_folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.setup_dir.chmod(0o700)
+        setup_state_path = setup_folder / 'state.json'
+        shutil.copy2(template / 'setup_state.json', setup_state_path)
+        setup_state_path.chmod(0o600)
+        self.world = json.loads(self.world_path.read_text())
+        self.spec = meta['spec']
+        self.tickets = json.loads(json.dumps(meta['tickets']))
+        self.approval = dict(meta['approval'])
+        results = []
+        tool_turns = []
+        for turn in JOURNEY['turns']:
+            if turn['step'] == 'launch':
+                break
+            if 'tool' in turn:
+                tool_turns.append(turn)
+        for turn, entry in zip(tool_turns, meta['calls']):
+            proc = subprocess.CompletedProcess(
+                entry['args'], entry['returncode'], entry['stdout'], entry['stderr']
+            )
+            self.calls.append((list(entry['args']), proc))
+            results.append((turn, proc))
         return results
 
 
@@ -1064,5 +1125,300 @@ class DemoToInit(unittest.TestCase):
         self.assertEqual(self.world(j)['repos'], world['repos'], 'a repeat only reads')
         self.assertEqual(self.writes(j), [['POST', 'user/repos'], *SEED_WRITES])
 
+    def test_git_helper_ignores_host_pre_push_hook(self):
+        with tempfile.TemporaryDirectory(prefix='onboard-hook-') as raw:
+            root = Path(raw)
+            hooks = root / 'hooks'
+            hooks.mkdir()
+            hook = hooks / 'pre-push'
+            hook.write_text('#!/bin/sh\necho blocked-by-host-hook >&2\nexit 1\n')
+            hook.chmod(0o755)
+            gitconfig = root / 'gitconfig'
+            gitconfig.write_text('[core]\n\thooksPath = %s\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent\n' % hooks)
+            overrides = {
+                'GIT_CONFIG_GLOBAL': str(gitconfig),
+                'GIT_CONFIG_COUNT': '2',
+                'GIT_CONFIG_KEY_0': 'core.hooksPath',
+                'GIT_CONFIG_VALUE_0': str(hooks),
+                'GIT_CONFIG_KEY_1': 'commit.gpgsign',
+                'GIT_CONFIG_VALUE_1': 'true',
+            }
+            prior = {k: os.environ.get(k) for k in overrides}
+            os.environ.update(overrides)
+            try:
+                j = Journey(self)
+                j.origin_write({'probe.txt': 'ok\n'})
+                pushed = j.git('--git-dir', str(j.origin), 'show', 'main:probe.txt').stdout
+                self.assertEqual(pushed, b'ok\n')
+            finally:
+                for k, v in prior.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    def test_git_helper_keeps_caller_repository_untouched(self):
+        def snapshot(root):
+            return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob('*')) if p.is_file()}
+
+        with tempfile.TemporaryDirectory(prefix='onboard-caller-') as raw:
+            caller = Path(raw) / 'caller'
+            caller.mkdir()
+            base = ['git', '-c', 'core.hooksPath=' + os.devnull, '-c', 'user.name=Synthetic',
+                    '-c', 'user.email=synthetic@example.invalid']
+            clean = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+            clean.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+            subprocess.run([*base, 'init', '-q', '-b', 'main', str(caller)], check=True, capture_output=True, env=clean)
+            (caller / 'existing.txt').write_text('staged by the caller\n')
+            subprocess.run([*base, '-C', str(caller), 'add', 'existing.txt'], check=True, capture_output=True, env=clean)
+            git_dir = caller / '.git'
+            variants = {
+                'GIT_INDEX_FILE': {'GIT_INDEX_FILE': str(git_dir / 'index')},
+                'GIT_DIR': {'GIT_DIR': str(git_dir)},
+                'GIT_WORK_TREE': {'GIT_WORK_TREE': str(caller)},
+                'GIT_OBJECT_DIRECTORY': {'GIT_OBJECT_DIRECTORY': str(git_dir / 'objects')},
+                'GIT_COMMON_DIR': {'GIT_COMMON_DIR': str(git_dir)},
+            }
+            for name, overrides in variants.items():
+                with self.subTest(variable=name):
+                    before = snapshot(caller)
+                    pushed = None
+                    with mock.patch.dict(os.environ, overrides):
+                        try:
+                            j = Journey(self)
+                            j.origin_write({'probe.txt': 'ok\n'})
+                        except subprocess.CalledProcessError as error:
+                            pushed = error
+                    self.assertEqual(snapshot(caller), before, '%s let the fixture write the caller repository' % name)
+                    self.assertIsNone(pushed, '%s broke the fixture git call' % name)
+                    tree = j.git('--git-dir', str(j.origin), 'ls-tree', '--name-only', 'main').stdout
+                    self.assertEqual(tree, b'README.md\nprobe.txt\n', name)
+            staged = subprocess.run([*base, '-C', str(caller), 'ls-files', '--stage'],
+                                    check=True, capture_output=True, env=clean).stdout
+            self.assertEqual(staged.split(b'\t')[-1], b'existing.txt\n')
+            self.assertEqual(staged.count(b'\n'), 1)
+
+
+def journey_jobs():
+    raw = os.environ.get('JOURNEY_JOBS')
+    if raw:
+        try:
+            return max(1, int(raw))
+        except ValueError:
+            pass
+    quota = None
+    try:
+        parts = Path('/sys/fs/cgroup/cpu.max').read_text().split()
+        if len(parts) == 2 and parts[0] != 'max':
+            quota = max(1, int(parts[0]) // int(parts[1]))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass
+    avail = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else (os.cpu_count() or 1)
+    return max(1, min(4, min(avail, quota) if quota is not None else avail))
+
+
+def journey_plan(module=None):
+    ids = []
+    def collect(suite):
+        for item in suite:
+            if isinstance(item, unittest.TestSuite):
+                collect(item)
+            else:
+                ids.append('.'.join(item.id().split('.')[-2:]))
+    collect(unittest.defaultTestLoader.loadTestsFromModule(module or sys.modules[__name__]))
+    return ids
+
+
+def prioritize_journey_plan(ids):
+    heaviest = (
+        'Launch.test_every_builder_profile_the_fleet_can_use_is_the_users_choice',
+        'Launch.test_the_yes_binds_the_preview_the_user_saw',
+    )
+    rank = {tid: i for i, tid in enumerate(heaviest)}
+    return sorted(ids, key=lambda tid: (0 if tid in rank else 1 if tid.startswith('Launch.') else 2, rank.get(tid, 0)))
+
+
+@contextlib.contextmanager
+def build_journey_templates():
+    class _TemplateCase:
+        def __init__(self):
+            self.cleanups = []
+
+        def addCleanup(self, fn, *args):
+            self.cleanups.append((fn, args))
+
+        def cleanup(self):
+            for fn, args in reversed(self.cleanups):
+                fn(*args)
+
+    with tempfile.TemporaryDirectory(prefix='onboard-template-') as raw:
+        root = Path(raw)
+        base_dir = root / 'base'
+        launch_dir = root / 'launch'
+        base_dir.mkdir()
+        launch_dir.mkdir()
+        holder = _TemplateCase()
+        saved = {k: os.environ.pop(k, None) for k in ('ONBOARD_BASE_TEMPLATE', 'ONBOARD_LAUNCH_TEMPLATE')}
+        try:
+            j = Journey(holder)
+            shutil.copytree(j.origin, base_dir / 'origin.git')
+            shutil.copytree(j.dir / '.git', base_dir / '.git')
+            (base_dir / 'origin_url.txt').write_text(str(j.origin))
+            j.replay(until='launch')
+            shutil.copy2(j.state, launch_dir / 'onboard.json')
+            for name in ('world.json', 'repos.json', 'gh.log', 'gh-create.log'):
+                src = j.dir / name
+                if src.is_file():
+                    shutil.copy2(src, launch_dir / name)
+            shutil.copy2(j.setup_dir / 'setup/state.json', launch_dir / 'setup_state.json')
+            meta = {
+                'setup_dir': str(j.setup_dir),
+                'spec': j.spec,
+                'tickets': j.tickets,
+                'approval': j.approval,
+                'calls': [
+                    {'args': args, 'returncode': proc.returncode, 'stdout': proc.stdout, 'stderr': proc.stderr}
+                    for args, proc in j.calls
+                ],
+            }
+            (launch_dir / 'meta.json').write_text(json.dumps(meta))
+        finally:
+            holder.cleanup()
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+        yield {'ONBOARD_BASE_TEMPLATE': str(base_dir), 'ONBOARD_LAUNCH_TEMPLATE': str(launch_dir)}
+
+
+def run_journey_parallel(plan=None, runner=None, jobs=None, timeout=180, stream=None):
+    ids = list(journey_plan() if plan is None else plan)
+    if not ids or len(set(ids)) != len(ids):
+        return 1
+    ordered = prioritize_journey_plan(ids)
+    out = sys.stderr if stream is None else stream
+    workers = max(1, min(len(ids), journey_jobs() if jobs is None else jobs))
+    template_ctx = build_journey_templates() if runner is None else contextlib.nullcontext({})
+    with template_ctx as template_env:
+        env = {**os.environ, **template_env, 'JOURNEY_SERIAL': '1'}
+        run_one = runner or (lambda tid: subprocess.run(
+            [sys.executable, '-I', str(Path(__file__).resolve()), tid],
+            env=env, capture_output=True, text=True, timeout=timeout,
+        ))
+        completed, failures = {}, []
+        def execute(tid):
+            try:
+                res = run_one(tid)
+            except subprocess.TimeoutExpired as err:
+                return tid, False, f'TIMEOUT {tid}: {err}\n'
+            output = (res.stdout or '') + (res.stderr or '')
+            ok = (res.returncode == 0 and bool(re.search(r'^Ran 1 test in ', output, re.M))
+                  and bool(re.search(r'^OK$', output, re.M)))
+            return tid, ok, output
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for tid, ok, output in pool.map(execute, ordered):
+                completed[tid] = ok
+                if not ok:
+                    failures.append((tid, output))
+    if len(completed) != len(ids) or failures:
+        for tid, output in failures:
+            out.write(f'FAIL: {tid}\n{output}\n')
+        return 1
+    out.write(f'Ran {len(ids)} tests in parallel ({workers} workers)\n\nOK\n')
+    return 0
+
+
+class ParallelRunner(unittest.TestCase):
+
+    def test_parallel_plan_covers_every_test_method_once(self):
+        expected = []
+        def walk(suite):
+            for item in suite:
+                if isinstance(item, unittest.TestSuite):
+                    walk(item)
+                else:
+                    expected.append('.'.join(item.id().split('.')[-2:]))
+        walk(unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]))
+        plan = journey_plan()
+        self.assertEqual(len(plan), len(set(plan)))
+        self.assertEqual(plan, expected)
+        self.assertGreaterEqual(len(plan), 34)
+
+    def test_parallel_run_fails_closed_on_worker_failure_or_early_exit(self):
+        ok = lambda tid: subprocess.CompletedProcess([tid], 0, '', '.\nRan 1 test in 0.01s\n\nOK\n')
+        buf = io.StringIO()
+        self.assertEqual(run_journey_parallel(['A.test_a', 'B.test_b'], runner=ok, jobs=2, stream=buf), 0)
+        self.assertIn('OK', buf.getvalue())
+
+        for label, bad, needle in [
+            ('failure', lambda tid: subprocess.CompletedProcess([tid], 1, '', 'FAIL: planted\n') if tid == 'B.test_b' else ok(tid), 'FAIL: planted'),
+            ('early-exit', lambda tid: subprocess.CompletedProcess([tid], 0, '', '') if tid == 'B.test_b' else ok(tid), 'FAIL: B.test_b'),
+            ('timeout', lambda tid: (_ for _ in ()).throw(subprocess.TimeoutExpired([tid], 1)) if tid == 'B.test_b' else ok(tid), 'TIMEOUT B.test_b'),
+        ]:
+            with self.subTest(case=label):
+                out = io.StringIO()
+                self.assertEqual(run_journey_parallel(['A.test_a', 'B.test_b'], runner=bad, jobs=2, stream=out), 1)
+                self.assertIn(needle, out.getvalue())
+
+    def test_fake_gh_dispatches_in_process_without_execv(self):
+        j = Journey(self)
+        j.repos.write_text(github([demo_repository()]))
+        if not any(ch.isspace() for ch in sys.executable):
+            first_line = (j.dir / 'bin/gh').read_text().splitlines()[0]
+            self.assertTrue(first_line.startswith('#!' + sys.executable), first_line)
+        fake_gh = module('onboard_fake_gh_under_test', FAKE_GH)
+        env = j.env()
+        cases = (
+            ('fleet', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], 0, REPO),
+            ('install', ['api', 'user', '--jq', '.login'], 0, 'synthetic-owner'),
+            ('init', ['api', '--include', '-X', 'GET', 'repos/' + REPO], 0, '"full_name"'),
+        )
+        for name, argv, expected_rc, needle in cases:
+            with self.subTest(dispatch=name):
+                buf = io.StringIO()
+                with mock.patch.dict(os.environ, env, clear=False), \
+                        mock.patch('os.execv', side_effect=AssertionError('must not execv')), \
+                        mock.patch('subprocess.run', side_effect=AssertionError('must not spawn subprocess')), \
+                        mock.patch('sys.stdout', buf):
+                    rc = fake_gh.main(argv)
+                self.assertEqual(rc, expected_rc)
+                self.assertIn(needle, buf.getvalue())
+
+    def test_parallel_runner_shares_prelaunch_template_and_prioritizes_launch(self):
+        self.assertTrue(hasattr(sys.modules[__name__], 'prioritize_journey_plan'))
+        self.assertTrue(hasattr(sys.modules[__name__], 'build_journey_templates'))
+        ordered = prioritize_journey_plan(['DemoToInit.test_a', 'Launch.test_b', 'SetupCarry.test_c'])
+        self.assertEqual(ordered[0], 'Launch.test_b')
+        self.assertEqual(sorted(ordered), ['DemoToInit.test_a', 'Launch.test_b', 'SetupCarry.test_c'])
+        with build_journey_templates() as template_env:
+            with mock.patch.dict(os.environ, template_env, clear=False), \
+                    mock.patch.object(Journey, 'git', side_effect=AssertionError('must use base template')), \
+                    mock.patch.object(Journey, 'helper', side_effect=AssertionError('must use prelaunch template')):
+                cloned = Journey(self)
+                cloned.replay(until='launch')
+            self.assertEqual(cloned.spec, 900)
+            self.assertEqual(len(cloned.tickets), 5)
+            self.assertIsNotNone(cloned.approval)
+            self.assertEqual(
+                json.loads(cloned.state.read_text())['setup']['setup_state'],
+                str(cloned.setup_dir),
+            )
+            self.assertIn(str(cloned.origin), (cloned.dir / '.git/config').read_text())
+            self.assertTrue((cloned.setup_dir / 'setup/state.json').is_file())
+            nxt = cloned.helper(['next'])
+            self.assertEqual(nxt.returncode, 0, nxt.stdout + nxt.stderr)
+            self.assertIn(REPO, nxt.stdout)
+            with mock.patch.dict(os.environ, {**template_env, 'GIT_DIR': str(cloned.dir / '.git')}, clear=False):
+                calls = []
+                orig_git = Journey.git
+                def spy_git(inst, *args):
+                    calls.append(args)
+                    return orig_git(inst, *args)
+                with mock.patch.object(Journey, 'git', spy_git):
+                    Journey(self)
+                self.assertGreater(len(calls), 0)
+
+
 if __name__ == '__main__':
+    if len(sys.argv) == 1 and os.environ.get('JOURNEY_SERIAL') != '1':
+        sys.exit(run_journey_parallel())
     unittest.main()

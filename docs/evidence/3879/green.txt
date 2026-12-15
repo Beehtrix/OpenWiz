@@ -1,0 +1,12 @@
+$ python3 -I docs/evidence/3879/check_runbook.py docs/launch/0.2.0
+post files: 6 (6 named, 0 in video/)
+result: green (exit=0)
+$ python3 -I docs/evidence/3879/test_runbook.py
+......
+Ran 6 tests: OK (exit=0)
+$ python3 -I tools/launch/check_posts.py docs/launch/0.2.0 --changelog CHANGELOG.md
+Checked 6 launch post(s). (exit=0)
+$ python3 -I tools/docs-commands/docs_commands.py docs/launch/0.2.0/runbook.md
+SKIP docs/launch/0.2.0/runbook.md:13 (needs network and the published 0.2.0 release)
+SKIP docs/launch/0.2.0/runbook.md:20 (needs the published v0.2.0 release tag on origin)
+exit=0

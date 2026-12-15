@@ -1,0 +1,399 @@
+test_claude_rows_and_state_are_unchanged_beside_codex (__main__.CodexUsageTests.test_claude_rows_and_state_are_unchanged_beside_codex) ... ok
+test_each_profile_reads_its_own_codex_home (__main__.CodexUsageTests.test_each_profile_reads_its_own_codex_home) ... ok
+test_fake_fails_on_any_write_method (__main__.CodexUsageTests.test_fake_fails_on_any_write_method) ... ok
+test_hang_is_bounded_and_leaves_no_process (__main__.CodexUsageTests.test_hang_is_bounded_and_leaves_no_process) ... ok
+test_malformed_window_duration_fails_only_the_codex_lane (__main__.CodexUsageTests.test_malformed_window_duration_fails_only_the_codex_lane) ... ok
+test_partial_and_null_reset_windows (__main__.CodexUsageTests.test_partial_and_null_reset_windows) ... ok
+test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) ... 
+  test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='signed-out') ... FAIL
+test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs (__main__.CodexUsageTests.test_profile_that_cannot_be_selected_is_probe_failed_and_never_runs) ... ok
+test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) ... 
+  test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) (mode='') ... FAIL
+  test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) (mode='signed-out') ... FAIL
+test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) ... FAIL
+test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth (__main__.CodexUsageTests.test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth) ... FAIL
+test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) ... 
+  test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='expired') ... FAIL
+  test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='due-in-a-minute') ... FAIL
+  test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='no-exp') ... FAIL
+test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) ... 
+  test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'link', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex-link'}}], extra={}) ... FAIL
+  test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'same', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex'}}], extra={'CODEX_HOME': '<tmp><home>'}) ... FAIL
+  test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'out', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex-out'}}], extra={}) ... FAIL
+test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) ... 
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='"cli_auth_credentials_store" = "keyring"\n') ... FAIL
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config="'cli_auth_credentials_store' = 'keyring'\n") ... FAIL
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = """keyring"""\n') ... FAIL
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = "auto"\n') ... FAIL
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = "file\n') ... FAIL
+  test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='model = "synthetic"\n[profiles.alt]\ncli_auth_credentials_store = "keyring"\n') ... FAIL
+test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) ... 
+  test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'{not json') ... FAIL
+  test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'[]') ... FAIL
+  test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'\xff\xfe') ... FAIL
+test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) ... FAIL
+test_signed_in_lane_comes_from_rate_limits_read_only (__main__.CodexUsageTests.test_signed_in_lane_comes_from_rate_limits_read_only) ... ok
+test_signed_out_home_and_keyring_store (__main__.CodexUsageTests.test_signed_out_home_and_keyring_store) ... ok
+test_signed_out_is_signed_out_with_no_message (__main__.CodexUsageTests.test_signed_out_is_signed_out_with_no_message) ... ok
+test_unmappable_answers_are_probe_failed_never_zero (__main__.CodexUsageTests.test_unmappable_answers_are_probe_failed_never_zero) ... ok
+test_usage_check_passes_on_the_fakes (__main__.CodexUsageTests.test_usage_check_passes_on_the_fakes) ... ok
+
+======================================================================
+FAIL: test_probe_never_writes_the_codex_home_and_a_retry_keeps_it (__main__.CodexUsageTests.test_probe_never_writes_the_codex_home_and_a_retry_keeps_it) (mode='signed-out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 207, in test_probe_never_writes_the_codex_home_and_a_retry_keeps_it
+    self.assertEqual(out['lanes'][0]['status'], 'signed-in' if mode == '' else 'unavailable')
+AssertionError: 'signed-out' != 'unavailable'
+- signed-out
++ unavailable
+
+
+======================================================================
+FAIL: test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) (mode='')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 237, in test_r1_probe_never_writes_the_configured_sqlite_home
+    self.assertEqual(os.listdir(sqlite_home), [])
+AssertionError: Lists differ: ['state_5.sqlite'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state_5.sqlite'
+
+- ['state_5.sqlite']
++ []
+
+======================================================================
+FAIL: test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home) (mode='signed-out')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 237, in test_r1_probe_never_writes_the_configured_sqlite_home
+    self.assertEqual(os.listdir(sqlite_home), [])
+AssertionError: Lists differ: ['state_5.sqlite'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'state_5.sqlite'
+
+- ['state_5.sqlite']
++ []
+
+======================================================================
+FAIL: test_r1_probe_never_writes_the_configured_sqlite_home (__main__.CodexUsageTests.test_r1_probe_never_writes_the_configured_sqlite_home)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 238, in test_r1_probe_never_writes_the_configured_sqlite_home
+    self.assertEqual([r['codex_env'] for r in self.starts()], [['CODEX_HOME'], ['CODEX_HOME']])
+AssertionError: Lists differ: [['CODEX_HOME', 'CODEX_LOG_DIR', 'CODEX_SQLITE_HOME'], [48 chars]ME']] != [['CODEX_HOME'], ['CODEX_HOME']]
+
+First differing element 0:
+['CODEX_HOME', 'CODEX_LOG_DIR', 'CODEX_SQLITE_HOME']
+['CODEX_HOME']
+
++ [['CODEX_HOME'], ['CODEX_HOME']]
+- [['CODEX_HOME', 'CODEX_LOG_DIR', 'CODEX_SQLITE_HOME'],
+-  ['CODEX_HOME', 'CODEX_LOG_DIR', 'CODEX_SQLITE_HOME']]
+
+======================================================================
+FAIL: test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth (__main__.CodexUsageTests.test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 261, in test_r2_a_refresh_inside_the_probe_never_replaces_the_account_auth
+    self.assertEqual(self.snapshot(self.home), before)
+AssertionError: {'.co[20 chars]6812385382516, None), '.codex/auth.json': (331[91 chars]}}')} != {'.co[20 chars]6812315382824, None), '.codex/auth.json': (331[130 chars]}}')}
+Diff is 933 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='expired')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 250, in test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='due-in-a-minute')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 250, in test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth (__main__.CodexUsageTests.test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth) (case='no-exp')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 250, in test_r2_login_due_for_refresh_never_reaches_codex_and_keeps_auth
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'link', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex-link'}}], extra={})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 277, in test_r3_an_alias_of_one_codex_home_is_one_home
+    self.assert_probe_failed_without_start(out, len(accounts))
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None), ('signed-in', None)] != [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None), ('signed-in', None)]
++ [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'main', 'harness': 'codex'}, {'label': 'same', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex'}}], extra={'CODEX_HOME': '<tmp><home>'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 277, in test_r3_an_alias_of_one_codex_home_is_one_home
+    self.assert_probe_failed_without_start(out, len(accounts))
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None), ('signed-in', None)] != [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None), ('signed-in', None)]
++ [('unavailable', 'probe-failed'), ('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r3_an_alias_of_one_codex_home_is_one_home (__main__.CodexUsageTests.test_r3_an_alias_of_one_codex_home_is_one_home) (accounts=[{'label': 'out', 'harness': 'codex', 'profile': {'variable': 'CODEX_HOME', 'folder': '~/.codex-out'}}], extra={})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 277, in test_r3_an_alias_of_one_codex_home_is_one_home
+    self.assert_probe_failed_without_start(out, len(accounts))
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-in', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-in', None)
+('unavailable', 'probe-failed')
+
+- [('signed-in', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='"cli_auth_credentials_store" = "keyring"\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-out', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-out', None)
+('unavailable', 'probe-failed')
+
+- [('signed-out', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config="'cli_auth_credentials_store' = 'keyring'\n")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-out', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-out', None)
+('unavailable', 'probe-failed')
+
+- [('signed-out', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = """keyring"""\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 229, in assert_probe_failed_without_start
+    self.assertEqual(self.starts(), [])
+AssertionError: Lists differ: [{'start': True, 'cwd': '<tmp>[231 chars]E']}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'start': True, 'cwd': '<tmp>/work', 'home': '<tmp>/codex-home', 'codex_env': ['CODEX_HOME']}
+
++ []
+- [{'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True},
+-  {'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True}]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = "auto"\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 229, in assert_probe_failed_without_start
+    self.assertEqual(self.starts(), [])
+AssertionError: Lists differ: [{'start': True, 'cwd': '<tmp>[231 chars]E']}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'start': True, 'cwd': '<tmp>/work', 'home': '<tmp>/codex-home', 'codex_env': ['CODEX_HOME']}
+
++ []
+- [{'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True},
+-  {'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True}]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='cli_auth_credentials_store = "file\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 227, in assert_probe_failed_without_start
+    self.assertEqual([(l['status'], l.get('reason')) for l in out['lanes']],
+AssertionError: Lists differ: [('signed-out', None)] != [('unavailable', 'probe-failed')]
+
+First differing element 0:
+('signed-out', None)
+('unavailable', 'probe-failed')
+
+- [('signed-out', None)]
++ [('unavailable', 'probe-failed')]
+
+======================================================================
+FAIL: test_r4_a_keyring_store_in_any_toml_spelling_fails_closed (__main__.CodexUsageTests.test_r4_a_keyring_store_in_any_toml_spelling_fails_closed) (config='model = "synthetic"\n[profiles.alt]\ncli_auth_credentials_store = "keyring"\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 292, in test_r4_a_keyring_store_in_any_toml_spelling_fails_closed
+    self.assert_probe_failed_without_start(out)
+  File "<repo>/adapters/local/test_usage_codex.py", line 229, in assert_probe_failed_without_start
+    self.assertEqual(self.starts(), [])
+AssertionError: Lists differ: [{'start': True, 'cwd': '<tmp>[370 chars]E']}] != []
+
+First list contains 3 additional elements.
+First extra element 0:
+{'start': True, 'cwd': '<tmp>/work', 'home': '<tmp>/codex-home', 'codex_env': ['CODEX_HOME']}
+
++ []
+- [{'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True},
+-  {'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True},
+-  {'codex_env': ['CODEX_HOME'],
+-   'cwd': '<tmp>/work',
+-   'home': '<tmp>/codex-home',
+-   'start': True}]
+
+======================================================================
+FAIL: test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'{not json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 304, in test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out
+    self.assertEqual((out['lanes'][0]['status'], out['lanes'][0].get('reason')),
+AssertionError: Tuples differ: ('signed-out', None) != ('unavailable', 'probe-failed')
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None)
++ ('unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'[]')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 304, in test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out
+    self.assertEqual((out['lanes'][0]['status'], out['lanes'][0].get('reason')),
+AssertionError: Tuples differ: ('signed-out', None) != ('unavailable', 'probe-failed')
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None)
++ ('unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out) (body=b'\xff\xfe')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 304, in test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out
+    self.assertEqual((out['lanes'][0]['status'], out['lanes'][0].get('reason')),
+AssertionError: Tuples differ: ('signed-out', None) != ('unavailable', 'probe-failed')
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None)
++ ('unavailable', 'probe-failed')
+
+======================================================================
+FAIL: test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out (__main__.CodexUsageTests.test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/adapters/local/test_usage_codex.py", line 308, in test_r5_an_auth_file_codex_cannot_use_is_probe_failed_never_signed_out
+    self.assertEqual((out['lanes'][0]['status'], out['lanes'][0].get('reason')), ('unavailable', 'probe-failed'))
+AssertionError: Tuples differ: ('signed-out', None) != ('unavailable', 'probe-failed')
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None)
++ ('unavailable', 'probe-failed')
+
+----------------------------------------------------------------------
+Ran 19 tests in 23.735s
+
+FAILED (failures=21)

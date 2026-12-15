@@ -1,0 +1,9 @@
+{
+  "schema": "openwiz.hosts.v1.snapshot-case",
+  "rule": "snapshot_stale",
+  "about": "Read 21 minutes ago with a 10-minute tick: older than two ticks, so unavailable, never zero.",
+  "tick_minutes": 10,
+  "now": "2030-01-01T12:21:00Z",
+  "file": {"schema": "openwiz.hosts.v1", "read_at": "2030-01-01T12:00:00Z", "hosts": [{"driver": "local", "home_for": ["orchestrator", "builder", "reviewer"], "overflow": false, "running": 2, "max_agents": 2, "full": true}, {"driver": "boat", "home_for": [], "overflow": true, "running": 1, "max_agents": null, "full": false}]},
+  "expect": {"available": false}
+}

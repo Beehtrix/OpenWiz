@@ -1,0 +1,112 @@
+Reviewed driver: 449c344
+Command: python3 -I adapters/cloudroom/test_usage.py -v
+Exit status: 1
+
+test_failures_and_ambiguous_data_fail_closed_without_writing_state (__main__.CloudroomUsage.test_failures_and_ambiguous_data_fail_closed_without_writing_state) ... ok
+test_invalid_usage_stdin_is_refused (__main__.CloudroomUsage.test_invalid_usage_stdin_is_refused) ... ok
+test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) ...
+  test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team'], settings_exit='0') ... FAIL
+  test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team', 'work'], settings_exit='0') ... FAIL
+  test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team', 'work'], settings_exit='1') ... FAIL
+test_no_identifiers_or_diagnostics_leak (__main__.CloudroomUsage.test_no_identifiers_or_diagnostics_leak) ... ok
+test_percent_reaches_100_only_when_exhausted (__main__.CloudroomUsage.test_percent_reaches_100_only_when_exhausted) ...
+  test_percent_reaches_100_only_when_exhausted (__main__.CloudroomUsage.test_percent_reaches_100_only_when_exhausted) (lane='cloudroom:plan:pro', expected=99.998) ... FAIL
+  test_percent_reaches_100_only_when_exhausted (__main__.CloudroomUsage.test_percent_reaches_100_only_when_exhausted) (lane='cloudroom:codex:work', expected=99.9999999) ... FAIL
+test_plain_meter_identifiers_cannot_be_display_labels (__main__.CloudroomUsage.test_plain_meter_identifiers_cannot_be_display_labels) ...
+  test_plain_meter_identifiers_cannot_be_display_labels (__main__.CloudroomUsage.test_plain_meter_identifiers_cannot_be_display_labels) (meter='plan') ... FAIL
+  test_plain_meter_identifiers_cannot_be_display_labels (__main__.CloudroomUsage.test_plain_meter_identifiers_cannot_be_display_labels) (meter='provider') ... FAIL
+test_plan_credits_left_and_schema_end_to_end (__main__.CloudroomUsage.test_plan_credits_left_and_schema_end_to_end) ... ok
+test_provider_lanes_and_unauthenticated_signed_out (__main__.CloudroomUsage.test_provider_lanes_and_unauthenticated_signed_out) ... ok
+test_usage_check_passes (__main__.CloudroomUsage.test_usage_check_passes) ... ok
+
+======================================================================
+FAIL: test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team'], settings_exit='0')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 233, in test_machine_meter_cannot_identify_explicit_profile
+    self.assertEqual((team["status"], team.get("reason"), team["windows"]), ("unavailable", "probe-failed", []))
+AssertionError: Tuples differ: ('signed-in', None, [{'label': 'Session', '[132 chars]Z'}]) != ('unavailable', 'probe-failed', [])
+
+First differing element 0:
+'signed-in'
+'unavailable'
+
++ ('unavailable', 'probe-failed', [])
+- ('signed-in',
+-  None,
+-  [{'label': 'Session',
+-    'resets_at': '2030-01-10T17:00:00Z',
+-    'used_percent': 24.5},
+-   {'label': 'Weekly', 'resets_at': '2030-01-16T23:00:00Z', 'used_percent': 33}])
+
+======================================================================
+FAIL: test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team', 'work'], settings_exit='0')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 233, in test_machine_meter_cannot_identify_explicit_profile
+    self.assertEqual((team["status"], team.get("reason"), team["windows"]), ("unavailable", "probe-failed", []))
+AssertionError: Tuples differ: ('signed-in', None, [{'label': 'Session', '[132 chars]Z'}]) != ('unavailable', 'probe-failed', [])
+
+First differing element 0:
+'signed-in'
+'unavailable'
+
++ ('unavailable', 'probe-failed', [])
+- ('signed-in',
+-  None,
+-  [{'label': 'Session',
+-    'resets_at': '2030-01-10T17:00:00Z',
+-    'used_percent': 24.5},
+-   {'label': 'Weekly', 'resets_at': '2030-01-16T23:00:00Z', 'used_percent': 33}])
+
+======================================================================
+FAIL: test_machine_meter_cannot_identify_explicit_profile (__main__.CloudroomUsage.test_machine_meter_cannot_identify_explicit_profile) (accounts=['team', 'work'], settings_exit='1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 233, in test_machine_meter_cannot_identify_explicit_profile
+    self.assertEqual((team["status"], team.get("reason"), team["windows"]), ("unavailable", "probe-failed", []))
+AssertionError: Tuples differ: ('signed-out', None, []) != ('unavailable', 'probe-failed', [])
+
+First differing element 0:
+'signed-out'
+'unavailable'
+
+- ('signed-out', None, [])
++ ('unavailable', 'probe-failed', [])
+
+======================================================================
+FAIL: test_percent_reaches_100_only_when_exhausted (__main__.CloudroomUsage.test_percent_reaches_100_only_when_exhausted) (lane='cloudroom:plan:pro', expected=99.998)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 145, in test_percent_reaches_100_only_when_exhausted
+    self.assertEqual(lane["windows"][0]["used_percent"], pct)
+AssertionError: 100 != 99.998
+
+======================================================================
+FAIL: test_percent_reaches_100_only_when_exhausted (__main__.CloudroomUsage.test_percent_reaches_100_only_when_exhausted) (lane='cloudroom:codex:work', expected=99.9999999)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 145, in test_percent_reaches_100_only_when_exhausted
+    self.assertEqual(lane["windows"][0]["used_percent"], pct)
+AssertionError: 100 != 99.9999999
+
+======================================================================
+FAIL: test_plain_meter_identifiers_cannot_be_display_labels (__main__.CloudroomUsage.test_plain_meter_identifiers_cannot_be_display_labels) (meter='plan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 250, in test_plain_meter_identifiers_cannot_be_display_labels
+    self.assertNotIn(value, proc.stdout + proc.stderr)
+AssertionError: 'syn-plan-owner' unexpectedly found in '{"schema": "openwiz.usage.v1", "lanes": [{"lane": "cloudroom:plan:syn-plan-owner", "label": "syn-plan-owner", "driver": "cloudroom", "source": "room-cli cloud status", "status": "signed-in", "windows": [{"label": "Plan period", "used_percent": 10, "resets_at": null}], "checked_at": "2026-11-29T11:45:36Z", "left": {"amount": 9, "unit": "credits"}}, {"lane": "cloudroom:codex:work", "label": "work", "driver": "cloudroom", "source": "room-cli settings usage", "status": "signed-in", "windows": [{"label": "Weekly", "used_percent": 17, "resets_at": "2030-01-17T08:16:00Z"}], "checked_at": "2026-11-29T11:45:36Z"}]}\n'
+
+======================================================================
+FAIL: test_plain_meter_identifiers_cannot_be_display_labels (__main__.CloudroomUsage.test_plain_meter_identifiers_cannot_be_display_labels) (meter='provider')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/cloudroom/test_usage.py", line 250, in test_plain_meter_identifiers_cannot_be_display_labels
+    self.assertNotIn(value, proc.stdout + proc.stderr)
+AssertionError: 'syn-window-owner' unexpectedly found in '{"schema": "openwiz.usage.v1", "lanes": [{"lane": "cloudroom:plan:pro", "label": "pro", "driver": "cloudroom", "source": "room-cli cloud status", "status": "signed-in", "windows": [{"label": "Plan period", "used_percent": 29.33, "resets_at": "2030-01-19T00:00:00Z"}], "checked_at": "2026-11-29T11:45:36Z", "left": {"amount": 53000, "unit": "credits"}}, {"lane": "cloudroom:codex:work", "label": "work", "driver": "cloudroom", "source": "room-cli settings usage", "status": "signed-in", "windows": [{"label": "Weekly", "used_percent": 5, "resets_at": null}, {"label": "syn-window-owner", "used_percent": 5, "resets_at": null}], "checked_at": "2026-11-29T11:45:36Z"}]}\n'
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.388s
+
+FAILED (failures=7)

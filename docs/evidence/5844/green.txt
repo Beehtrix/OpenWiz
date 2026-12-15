@@ -1,0 +1,52 @@
+# Green: the same check and the same command, built from this branch. Synthetic fixtures only:
+# spec 412 is the fake gh fleet of tests/cli-agent/receipt.rs; "no gh" means an empty PATH.
+
+$ python3 -I docs/evidence/5844/check.py
+check: ok, 3 texts state 5 facts each
+exit 0
+
+$ openwiz --help | grep -A1 "  1  receipt:"
+  1  receipt: the spec, its ticket list or the record authors couldn't be read;
+     stdout is empty, or with --json holds one openwiz.cli-error.v1 document
+  1  receipt: the receipt could not be written; some of it may already be on
+     stdout, and no JSON error follows
+
+$ openwiz help --agent   # the receipt entry, exit 1 meaning
+The spec, its ticket list or the record authors could not be read: stdout is empty in text mode, and with --json holds one openwiz.cli-error.v1 document. Or the receipt could not be written: some of it may already be on stdout, and no JSON error follows.
+
+# A failed read (no gh): unchanged behaviour, now what the three texts say.
+$ openwiz receipt 412
+exit 1
+stdout: 
+stderr lines: 1
+$ openwiz receipt 412 --json
+exit 1
+stdout: {"command":"unknown","error":{"kind":"read_failed","message":"The command could not read its required source or local context."},"exit_code":1,"schema":"openwiz.cli-error.v1"}
+stderr lines: 1
+
+# A failed write of the receipt (fake gh, so every read succeeds).
+whole receipt: text 1369 bytes, --json 6850 bytes
+$ openwiz receipt 412 > /dev/full
+exit 1; stderr bytes 0
+$ openwiz receipt 412 --json > /dev/full
+exit 1; stderr bytes 0
+$ openwiz receipt --json 412 > /dev/full
+exit 1; stderr bytes 0
+$ openwiz receipt 412 --json > a file that may hold 1024 bytes
+exit 1; stdout bytes 1024; cli-error documents on stdout 0; stderr bytes 0
+$ openwiz receipt 412 --json > a file that may hold 6144 bytes
+exit 0; stdout bytes 6144; cli-error documents on stdout 0; stderr bytes 0
+$ openwiz receipt 412 > a file that may hold 1024 bytes
+exit 0; stdout bytes 1024; cli-error documents on stdout 0; stderr bytes 0
+
+# The last two runs are the write the command does not see: the first part is written, the rest
+# waits in the buffer and is lost at exit, so the exit stays 0 and the receipt is cut short.
+
+$ cargo test -p openwiz-tests --test cli-agent
+receipt:: tests ok: 12 of 12
+test cp1_catalogue_covers_the_public_command_flag_and_schema_matrix ... ok
+test cp1_catalogue_is_discoverable_without_sources_or_state ... ok
+test cp1_schema_refuses_broken_catalogues_and_pins_additive_result_shapes ... ok
+test receipt::receipt_prints_nothing_when_the_spec_or_the_record_authors_cannot_be_read ... ok
+test results::cp2_json_help_is_one_document_with_no_reads_or_state ... ok
+test result: ok. 219 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.55s

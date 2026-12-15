@@ -1,0 +1,122 @@
+{
+  "repository": "syn-owner/site",
+  "person": "syn-owner",
+  "roster": [
+    {
+      "name": "Own computer",
+      "kind": "host",
+      "driver": "local",
+      "roles": [
+        "builder"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Own computer via syn-owner"
+    },
+    {
+      "name": "Cloud sandbox",
+      "kind": "host",
+      "driver": "boat",
+      "roles": [
+        "builder"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Cloud sandbox via syn-owner"
+    },
+    {
+      "name": "Codex",
+      "kind": "harness",
+      "driver": "cloudroom",
+      "roles": [
+        "reviewer"
+      ],
+      "writes_as": "syn-owner's App",
+      "label": "Codex via syn-owner"
+    }
+  ],
+  "picks": [
+    {
+      "ticket": 3201,
+      "role": "builder",
+      "start": {
+        "kind": "build",
+        "labels": []
+      },
+      "choice": {
+        "harness": "Claude Code",
+        "provider": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "model_name": "Opus 5.5"
+      },
+      "full": [
+        "Own computer",
+        "Cloud sandbox"
+      ],
+      "pick": null,
+      "waits": "roster",
+      "look": "roster: every entry for the builder role is full; the start waits"
+    },
+    {
+      "ticket": 3202,
+      "role": "reviewer",
+      "start": {
+        "kind": "review",
+        "builder_family": "claude"
+      },
+      "choice": {
+        "harness": "Codex",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "model_name": "Sol 6.2"
+      },
+      "full": [
+        "Own computer",
+        "Cloud sandbox"
+      ],
+      "pick": {
+        "name": "Codex",
+        "kind": "harness",
+        "driver": "cloudroom",
+        "start": {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        "note": {
+          "harness": "Codex via syn-owner",
+          "model": "Sol 6.2 default effort"
+        },
+        "writes_as": "syn-owner's App",
+        "token": {
+          "service": "syn-owner",
+          "requester": "reviewer-3202",
+          "repositories": [
+            "syn-owner/site"
+          ]
+        }
+      },
+      "waits": null,
+      "look": null
+    },
+    {
+      "ticket": 3203,
+      "role": "helper",
+      "start": {
+        "kind": "helper"
+      },
+      "choice": {
+        "harness": "Claude Code",
+        "provider": "claude-code",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "model_name": "Opus 5.5"
+      },
+      "full": [
+        "Own computer"
+      ],
+      "pick": null,
+      "waits": "roster",
+      "look": "roster: no entry may take the helper role with Claude Code"
+    }
+  ]
+}

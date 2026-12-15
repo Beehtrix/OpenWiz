@@ -8,6 +8,9 @@ on:
     types: [checks_requested]
 permissions:
   contents: read
+concurrency:
+  group: privacy-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   privacy:
     name: privacy
@@ -31,9 +34,33 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select privacy self-tests
+        id: select
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run=true
+          list=$(mktemp)
+          if [ "$EVENT" = pull_request ] && [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$HEAD" =~ ^[0-9a-f]{40}$ ]] &&
+              git diff --name-only --no-renames -z "$BASE...$HEAD" -- > "$list" && [ -s "$list" ]; then
+            run=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                tools/privacy-check/* | .githooks/* | .github/workflows/* | contracts/open-development.v1.md) run=true ;;
+              esac
+            done < "$list"
+          fi
+          rm -f "$list"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "privacy self-tests: run=$run"
       - name: Synthetic privacy proofs
+        if: ${{ steps.select.outputs.run == 'true' }}
         run: python3 -I tools/privacy-check/test_check.py
       - name: Synthetic hook proofs
+        if: ${{ steps.select.outputs.run == 'true' }}
         run: sh .githooks/test.sh --fixtures-only
       - name: Public event privacy gate
         run: python3 -I tools/privacy-check/ci.py

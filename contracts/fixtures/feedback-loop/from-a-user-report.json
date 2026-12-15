@@ -1,0 +1,24 @@
+{
+  "kind": "from-a-user",
+  "about": "The customer loop filed it as a record author with exactly the from-a-user label: a report.",
+  "input": {
+    "issue": {
+      "number": 9110,
+      "author": "synthetic-maintainer",
+      "pull_request": false,
+      "title": "The export button on the settings page does nothing",
+      "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+      "labels": [
+        "from-a-user"
+      ],
+      "milestone": null,
+      "comments": []
+    },
+    "record_authors": [
+      "synthetic-maintainer"
+    ]
+  },
+  "expect": {
+    "is_report": true
+  }
+}

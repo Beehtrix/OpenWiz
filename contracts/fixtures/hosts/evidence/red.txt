@@ -1,0 +1,55 @@
+$ python3 -I contracts/fixtures/hosts/test_fixtures.py   (red: the fixtures before the schema; the schema is a placeholder and the contract is not written yet)
+.EFF...E
+======================================================================
+ERROR: test_every_example_is_synthetic (__main__.HostsFixtures.test_every_example_is_synthetic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/hosts/test_fixtures.py", line 188, in test_every_example_is_synthetic
+    text = path.read_text(encoding="utf-8")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'contracts/hosts.v1.md'
+
+======================================================================
+ERROR: test_the_contract_cites_the_exact_texts (__main__.HostsFixtures.test_the_contract_cites_the_exact_texts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/hosts/test_fixtures.py", line 177, in test_the_contract_cites_the_exact_texts
+    doc, driver, settings = (p.read_text(encoding="utf-8") for p in (DOC, DRIVER_DOC, SETTINGS_DOC))
+    ^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/hosts/test_fixtures.py", line 177, in <genexpr>
+    doc, driver, settings = (p.read_text(encoding="utf-8") for p in (DOC, DRIVER_DOC, SETTINGS_DOC))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'contracts/hosts.v1.md'
+
+======================================================================
+FAIL: test_every_invalid_fixture_is_refused_at_its_field (__main__.HostsFixtures.test_every_invalid_fixture_is_refused_at_its_field) (fixture='negative-max-agents.json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/hosts/test_fixtures.py", line 150, in test_every_invalid_fixture_is_refused_at_its_field
+    self.assertTrue(any(error.startswith(want["at"] + ":") for error in found),
+AssertionError: False is not true : negative-max-agents.json accepted at $.settings.hosts.max_agents: []
+
+======================================================================
+FAIL: test_every_invalid_fixture_is_refused_at_its_field (__main__.HostsFixtures.test_every_invalid_fixture_is_refused_at_its_field) (fixture='snapshot-no-read-at.json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/hosts/test_fixtures.py", line 150, in test_every_invalid_fixture_is_refused_at_its_field
+    self.assertTrue(any(error.startswith(want["at"] + ":") for error in found),
+AssertionError: False is not true : snapshot-no-read-at.json accepted at $: []
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.008s
+
+FAILED (failures=2, errors=2)

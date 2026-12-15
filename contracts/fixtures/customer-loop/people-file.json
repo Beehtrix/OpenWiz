@@ -1,0 +1,74 @@
+{
+  "schema": "openwiz.customer-loop.v1",
+  "kind": "people",
+  "verified": [
+    {
+      "id": "person-ada",
+      "name": "Synthetic Ada",
+      "identities": [
+        {
+          "source": "imessage",
+          "handle": "+1 555 0100"
+        }
+      ],
+      "verified": {
+        "by": "owner",
+        "on": "2031-01-02T03:04:05Z",
+        "decision": "item-verify-1"
+      }
+    },
+    {
+      "id": "person-bo",
+      "name": "Synthetic Bo",
+      "identities": [
+        {
+          "source": "email",
+          "handle": "bo@example.com"
+        },
+        {
+          "source": "x",
+          "handle": "synthetic_bo"
+        }
+      ],
+      "verified": {
+        "by": "payment",
+        "on": "2031-01-03T00:00:00Z",
+        "provider": "stripe",
+        "match": "email"
+      }
+    }
+  ],
+  "team": [
+    {
+      "identities": [
+        {
+          "source": "linkedin",
+          "handle": "synthetic-teammate"
+        }
+      ],
+      "on": "2031-01-01T00:00:00Z"
+    }
+  ],
+  "excluded": [
+    {
+      "identities": [
+        {
+          "source": "imessage",
+          "handle": "+1 555 0101"
+        }
+      ],
+      "on": "2031-01-01T00:00:00Z"
+    }
+  ],
+  "declined": [
+    {
+      "identities": [
+        {
+          "source": "x",
+          "handle": "synthetic_stranger"
+        }
+      ],
+      "on": "2031-01-02T00:00:00Z"
+    }
+  ]
+}

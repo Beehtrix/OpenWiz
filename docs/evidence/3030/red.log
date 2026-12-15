@@ -1,0 +1,29 @@
+$ cargo test -p openwiz-tests --test cli-agent roster_contract   # the old reader, with only the three new cases registered
+
+running 4 tests
+... 3/4
+roster_contract::every_case_reads_and_picks_as_its_fixture_says --- FAILED
+
+failures:
+
+---- roster_contract::every_case_reads_and_picks_as_its_fixture_says stdout ----
+
+thread 'roster_contract::every_case_reads_and_picks_as_its_fixture_says' (11277) panicked at tests/cli-agent/../../contracts/fixtures/roster/roster_contract.rs:521:5:
+picks that differ:
+full: ticket 3101 "builder": pick: got {"driver":"local","kind":"host","name":"Own computer","note":{"harness":"Own computer via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"builder-3101","service":"syn-owner"},"writes_as":"syn-owner's App"} want {"driver":"boat","kind":"host","name":"Cloud sandbox","note":{"harness":"Cloud sandbox via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"builder-3101","service":"syn-owner"},"writes_as":"syn-owner's App"}
+full: ticket 3103 "helper": pick: got {"driver":"local","kind":"host","name":"Own computer","note":{"harness":"Own computer via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"helper-3103","service":"syn-owner"},"writes_as":"syn-owner's App"} want {"driver":"boat","kind":"host","name":"Cloud sandbox","note":{"harness":"Cloud sandbox via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"helper-3103","service":"syn-owner"},"writes_as":"syn-owner's App"}
+full: ticket 3104 "reviewer": 
+all-full: ticket 3201 "builder": pick: got {"driver":"local","kind":"host","name":"Own computer","note":{"harness":"Own computer via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"builder-3201","service":"syn-owner"},"writes_as":"syn-owner's App"} want null; waits: got null want "roster"; look: got null want "roster: every entry for the builder role is full; the start waits"
+all-full: ticket 3202 "reviewer": 
+all-full: ticket 3203 "helper": 
+full-then-failed: ticket 3301 "builder": pick: got {"driver":"local","kind":"host","name":"Own computer","note":{"harness":"Own computer via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"builder-3301","service":"syn-owner"},"writes_as":"syn-owner's App"} want {"driver":"boat","kind":"host","name":"Cloud sandbox","note":{"harness":"Cloud sandbox via syn-owner","model":"Opus 5.5 default effort"},"start":{"harness":"claude","model":"claude-opus-5-5"},"token":{"repositories":["syn-owner/site"],"requester":"builder-3301","service":"syn-owner"},"writes_as":"syn-owner's App"}
+full-then-failed: ticket 3302 "reviewer": 
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    roster_contract::every_case_reads_and_picks_as_its_fixture_says
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 171 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p openwiz-tests --test cli-agent`

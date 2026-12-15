@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "reviewer_no_spill",
+  "about": "A reviewer gets the reviewer home only: home full means the start waits, never the overflow.",
+  "role": "reviewer",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": {"serves": "builder", "host": "boat"}, "max_agents": 2, "projects": {}}, "drivers": {"local": true, "boat": true}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {"local": 2},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": 2, "env": {}}], "start": "wait", "warning": null}
+}

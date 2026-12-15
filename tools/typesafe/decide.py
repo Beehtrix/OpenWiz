@@ -40,13 +40,6 @@ def signal(response, site, root=None):
     raise client.TypeSafeError('shape')
 
 
-def choice_ready(response, name, confidence_at):
-    picked, probability, confidence = client.choice(response, name)
-    if confidence < confidence_at:
-        return None
-    return picked, probability, confidence
-
-
 def score_ready(response, name, confidence_at):
     value, confidence, probabilities, legend = client.score(response, name)
     if confidence < confidence_at:

@@ -1,8 +1,27 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import sys
+
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+HELP = """usage: release [-h] {check,candidate,publish} ...
+
+Check and stage a public release branch in isolation, manage a release candidate, or publish a checked export.
+
+positional arguments:
+  {check,candidate,publish}
+    check      stage and check a release branch in isolation; never push, tag or publish
+    candidate  prepare, gate and publish one checked public candidate
+    publish    publish an exact checked export on the maintainer's approval
+
+options:
+  -h, --help   show this help message and exit
+"""
+
+if len(sys.argv) == 2 and sys.argv[1] in ("-h", "--help"):
+    sys.stdout.write(HELP)
+    sys.exit(0)
 if len(sys.argv) > 1 and sys.argv[1] == "publish":
     from publish import main
 elif len(sys.argv) > 1 and sys.argv[1] == "candidate":

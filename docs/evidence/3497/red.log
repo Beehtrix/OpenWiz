@@ -1,0 +1,453 @@
+test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box (__main__.BoatUsageTests.test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box) ... FAIL
+test_plan_included_fallback_and_real_zero_reading (__main__.BoatUsageTests.test_plan_included_fallback_and_real_zero_reading) ... FAIL
+test_plan_lane_from_limits (__main__.BoatUsageTests.test_plan_lane_from_limits) ... FAIL
+test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) ... 
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='not_json') ... FAIL
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='unknown_field') ... FAIL
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='duplicate_key') ... FAIL
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='duplicate_account') ... FAIL
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='credential_label') ... FAIL
+  test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='credential_folder') ... FAIL
+test_signed_out_and_never_prints_identifiers_or_diagnostics (__main__.BoatUsageTests.test_signed_out_and_never_prints_identifiers_or_diagnostics) ... FAIL
+test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) ... 
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='command_fail') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='unknown_code') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_boat') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='empty_stdout') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='truncated_json') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='duplicate_keys') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='ambiguous_objects') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='non_finite') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_plan') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='negative_remaining') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='remaining_above_quota') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bool_quota') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_period_end') ... FAIL
+  test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_plan_included_type') ... FAIL
+test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) ... FAIL
+test_usage_check_passes (__main__.BoatUsageTests.test_usage_check_passes) ... FAIL
+
+======================================================================
+FAIL: test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box (__main__.BoatUsageTests.test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 262, in test_failed_read_and_safe_retry_keep_existing_state_without_starting_a_box
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_plan_included_fallback_and_real_zero_reading (__main__.BoatUsageTests.test_plan_included_fallback_and_real_zero_reading)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 125, in test_plan_included_fallback_and_real_zero_reading
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_plan_lane_from_limits (__main__.BoatUsageTests.test_plan_lane_from_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 95, in test_plan_lane_from_limits
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='not_json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='unknown_field')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='duplicate_key')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='duplicate_account')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='credential_label')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_refuses_invalid_or_credential_stdin_without_calling_boat (__main__.BoatUsageTests.test_refuses_invalid_or_credential_stdin_without_calling_boat) (case='credential_folder')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 305, in test_refuses_invalid_or_credential_stdin_without_calling_boat
+    self.assertNotEqual(err['error'], 'unknown command')
+AssertionError: 'unknown command' == 'unknown command'
+
+======================================================================
+FAIL: test_signed_out_and_never_prints_identifiers_or_diagnostics (__main__.BoatUsageTests.test_signed_out_and_never_prints_identifiers_or_diagnostics)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 166, in test_signed_out_and_never_prints_identifiers_or_diagnostics
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='command_fail')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='unknown_code')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_boat')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='empty_stdout')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='truncated_json')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='duplicate_keys')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='ambiguous_objects')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='non_finite')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='missing_plan')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='negative_remaining')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='remaining_above_quota')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bool_quota')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_period_end')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero) (case='bad_plan_included_type')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 219, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_unreadable_limits_are_unavailable_never_zero (__main__.BoatUsageTests.test_unreadable_limits_are_unavailable_never_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 239, in test_unreadable_limits_are_unavailable_never_zero
+    self.assertEqual((code, stderr), (0, ''))
+AssertionError: Tuples differ: (1, '') != (0, '')
+
+First differing element 0:
+1
+0
+
+- (1, '')
+?  ^
+
++ (0, '')
+?  ^
+
+
+======================================================================
+FAIL: test_usage_check_passes (__main__.BoatUsageTests.test_usage_check_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "adapters/boat/test_usage.py", line 320, in test_usage_check_passes
+    self.assertEqual(proc.stdout.strip(), 'usage: pass')
+AssertionError: 'usage: none' != 'usage: pass'
+- usage: none
++ usage: pass
+
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.958s
+
+FAILED (failures=26)

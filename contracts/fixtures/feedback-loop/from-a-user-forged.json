@@ -1,0 +1,24 @@
+{
+  "kind": "from-a-user",
+  "about": "Someone else put the from-a-user label on their own issue: not a report.",
+  "input": {
+    "issue": {
+      "number": 9112,
+      "author": "synthetic-user",
+      "pull_request": false,
+      "title": "Please look at my issue first",
+      "body": "What goes wrong: pressing Export on the settings page does nothing; no file is made and no error shows.\n\nWhat was expected: a file is saved, or an error says why not.\n\nHow to see it: open the settings page and press Export.",
+      "labels": [
+        "from-a-user"
+      ],
+      "milestone": null,
+      "comments": []
+    },
+    "record_authors": [
+      "synthetic-maintainer"
+    ]
+  },
+  "expect": {
+    "is_report": false
+  }
+}

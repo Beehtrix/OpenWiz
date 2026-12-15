@@ -1,17 +1,23 @@
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fmt;
-use std::fs::{self, File, OpenOptions};
+use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use rustix::fs::{self as at, AtFlags, CWD, FileType, Mode, OFlags};
+use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
 
 pub const RELATIVE_PATH: &str = ".openwiz/usage/history.v1.jsonl";
 pub const RETENTION_DAYS: i64 = 14;
 pub const RETENTION_SECS: i64 = RETENTION_DAYS * 86_400;
 
+const MAX_HISTORY_BYTES: usize = 16 * 1024 * 1024;
+const SAFE_OPEN: OFlags = OFlags::NOFOLLOW
+    .union(OFlags::NONBLOCK)
+    .union(OFlags::CLOEXEC);
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 pub fn history_path(home_checkout: &Path) -> PathBuf {
@@ -137,53 +143,57 @@ pub struct LaneReading {
 }
 
 pub fn load(path: &Path) -> Result<Vec<LaneReading>, HistoryError> {
-    let nonblock = if cfg!(target_vendor = "apple") {
-        0x0004
-    } else {
-        0o4000
-    };
-    let mut file = match OpenOptions::new()
-        .read(true)
-        .custom_flags(nonblock)
-        .open(path)
-    {
-        Ok(file) => file,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(io_error("read", path, &e)),
-    };
-    let metadata = file.metadata().map_err(|e| io_error("read", path, &e))?;
-    if !metadata.is_file() {
-        return Err(HistoryError(format!(
-            "{} is not a regular history file",
-            path.display()
-        )));
+    let name = history_name(path)?;
+    match history_directory(path, false)? {
+        Some(directory) => load_at(&directory, name),
+        None => Ok(Vec::new()),
     }
-    let mut text = String::new();
-    file.read_to_string(&mut text)
-        .map_err(|e| io_error("read", path, &e))?;
+}
+
+fn load_at(directory: &File, name: &OsStr) -> Result<Vec<LaneReading>, HistoryError> {
+    if !history_exists(directory, name)? {
+        return Ok(Vec::new());
+    }
+    let fd = match at::openat(directory, name, SAFE_OPEN | OFlags::RDONLY, Mode::empty()) {
+        Ok(fd) => fd,
+        Err(Errno::NOENT) => return Ok(Vec::new()),
+        Err(err) => return Err(io_error("open", err.into())),
+    };
+    let file = File::from(fd);
+    let metadata = file.metadata().map_err(|e| io_error("inspect", e))?;
+    if !metadata.is_file() {
+        return Err(not_regular());
+    }
+    if metadata.len() > MAX_HISTORY_BYTES as u64 {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_HISTORY_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| io_error("read", e))?;
+    if bytes.len() > MAX_HISTORY_BYTES {
+        return Err(too_large());
+    }
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| HistoryError("Usage history is not UTF-8.".to_owned()))?;
     if text.is_empty() {
         return Ok(Vec::new());
     }
-    let trimmed = text.strip_suffix('\n').unwrap_or(&text);
+    let trimmed = text.strip_suffix('\n').unwrap_or(text);
     let mut entries = Vec::new();
     for (idx, line) in trimmed.split('\n').enumerate() {
         let line = line.strip_suffix('\r').unwrap_or(line);
-        let value = crate::json_once::parse(line.as_bytes(), false).map_err(|e| {
-            HistoryError(format!(
-                "{} line {} is not valid JSON: {e}",
-                path.display(),
-                idx + 1
-            ))
+        let value = crate::json_once::parse(line.as_bytes(), false).map_err(|_| {
+            HistoryError(format!("Usage history line {} is not valid JSON.", idx + 1))
         })?;
-        let reading: LaneReading = serde_json::from_value(value).map_err(|e| {
+        let reading: LaneReading = serde_json::from_value(value).map_err(|_| {
             HistoryError(format!(
-                "{} line {} does not match usage v1 lane shape: {e}",
-                path.display(),
+                "Usage history line {} does not match usage v1 lane shape.",
                 idx + 1
             ))
         })?;
         validate_reading(&reading)
-            .map_err(|e| HistoryError(format!("{} line {}: {}", path.display(), idx + 1, e.0)))?;
+            .map_err(|e| HistoryError(format!("Usage history line {}: {}", idx + 1, e.0)))?;
         entries.push(reading);
     }
     Ok(entries)
@@ -201,7 +211,14 @@ pub fn record(
     for reading in readings {
         validate_reading(reading)?;
     }
-    let existing = load(path)?;
+    let name = history_name(path)?;
+    let directory = history_directory(path, true)?
+        .ok_or_else(|| HistoryError("Usage history directory is missing.".to_owned()))?;
+    // DATA LOSS: Lock across the read and replacement so concurrent writers keep both updates.
+    directory
+        .lock()
+        .map_err(|e| io_error("lock directory for", e))?;
+    let existing = load_at(&directory, name)?;
     let mut kept = Vec::with_capacity(existing.len() + readings.len());
     for entry in existing.into_iter().chain(readings.iter().cloned()) {
         if parse_utc(&entry.checked_at)? >= cutoff {
@@ -210,12 +227,15 @@ pub fn record(
     }
     let mut body = Vec::new();
     for entry in &kept {
-        let line = serde_json::to_string(entry)
-            .map_err(|e| HistoryError(format!("could not serialize lane reading: {e}")))?;
-        body.extend_from_slice(line.as_bytes());
+        let line = serde_json::to_vec(entry)
+            .map_err(|_| HistoryError("Could not serialize usage history.".to_owned()))?;
+        if body.len() + line.len() + 1 > MAX_HISTORY_BYTES {
+            return Err(too_large());
+        }
+        body.extend_from_slice(&line);
         body.push(b'\n');
     }
-    write_atomic(path, &body)?;
+    write_atomic(&directory, name, &body)?;
     Ok(kept)
 }
 
@@ -525,41 +545,84 @@ fn is_public_text(text: &str) -> bool {
     true
 }
 
-fn write_atomic(path: &Path, body: &[u8]) -> Result<(), HistoryError> {
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(parent).map_err(|e| io_error("make", parent, &e))?;
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or_else(|| HistoryError(format!("{} has no file name", path.display())))?;
-    let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let temp = parent.join(format!(".{name}.{}.{seq}.tmp", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&temp)
-        .map_err(|e| io_error("make", &temp, &e))?;
-    if let Err(e) = file.write_all(body).and_then(|()| file.sync_all()) {
-        drop(file);
-        let _ = fs::remove_file(&temp);
-        return Err(io_error("write", &temp, &e));
+fn history_name(path: &Path) -> Result<&OsStr, HistoryError> {
+    if path.components().any(|part| part == Component::ParentDir) {
+        return Err(HistoryError("Usage history path contains '..'.".to_owned()));
     }
-    drop(file);
-    if let Err(e) = fs::rename(&temp, path) {
-        let _ = fs::remove_file(&temp);
-        return Err(io_error("replace", path, &e));
-    }
-    File::open(parent)
-        .and_then(|dir| dir.sync_all())
-        .map_err(|e| io_error("sync", parent, &e))
+    path.file_name()
+        .ok_or_else(|| HistoryError("Usage history path has no file name.".to_owned()))
 }
 
-fn io_error(what: &str, path: &Path, e: &io::Error) -> HistoryError {
-    HistoryError(format!("could not {what} {}: {e}", path.display()))
+fn history_directory(path: &Path, create: bool) -> Result<Option<File>, HistoryError> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let flags = SAFE_OPEN | OFlags::RDONLY | OFlags::DIRECTORY;
+    let start = if parent.is_absolute() { "/" } else { "." };
+    let mut dir = at::openat(CWD, start, flags, Mode::empty())
+        .map_err(|e| io_error("open directory for", e.into()))?;
+    for part in parent.components() {
+        let Component::Normal(name) = part else {
+            continue;
+        };
+        let next = match at::openat(&dir, name, flags, Mode::empty()) {
+            Err(Errno::NOENT) if !create => return Ok(None),
+            Err(Errno::NOENT) => {
+                match at::mkdirat(&dir, name, Mode::RWXU) {
+                    Ok(()) | Err(Errno::EXIST) => {}
+                    Err(e) => return Err(io_error("create directory for", e.into())),
+                }
+                at::openat(&dir, name, flags, Mode::empty())
+            }
+            result => result,
+        };
+        dir = next.map_err(|e| io_error("open directory for", e.into()))?;
+    }
+    Ok(Some(File::from(dir)))
+}
+
+fn history_exists(directory: &File, name: &OsStr) -> Result<bool, HistoryError> {
+    match at::statat(directory, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(stat) if FileType::from_raw_mode(stat.st_mode).is_file() => Ok(true),
+        Ok(_) => Err(not_regular()),
+        Err(Errno::NOENT) => Ok(false),
+        Err(e) => Err(io_error("inspect", e.into())),
+    }
+}
+
+fn write_atomic(directory: &File, name: &OsStr, body: &[u8]) -> Result<(), HistoryError> {
+    let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let temp = format!(".history.{}.{seq}.tmp", std::process::id());
+    let fd = at::openat(
+        directory,
+        temp.as_str(),
+        SAFE_OPEN | OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL,
+        Mode::RUSR | Mode::WUSR,
+    )
+    .map_err(|e| io_error("create temporary file for", e.into()))?;
+    let mut file = File::from(fd);
+    let synced = file.write_all(body).and_then(|()| file.sync_all());
+    drop(file);
+    let replacement = synced.map_err(|e| io_error("write", e)).and_then(|()| {
+        history_exists(directory, name)?;
+        at::renameat(directory, temp.as_str(), directory, name)
+            .map_err(|e| io_error("replace", e.into()))
+    });
+    if let Err(error) = replacement {
+        let _ = at::unlinkat(directory, temp.as_str(), AtFlags::empty());
+        return Err(error);
+    }
+    directory.sync_all().map_err(|e| io_error("sync", e))
+}
+
+fn not_regular() -> HistoryError {
+    HistoryError("Usage history must be a regular file and must not be a symlink.".to_owned())
+}
+
+fn too_large() -> HistoryError {
+    HistoryError(format!("Usage history exceeds {MAX_HISTORY_BYTES} bytes."))
+}
+
+fn io_error(what: &str, e: io::Error) -> HistoryError {
+    HistoryError(format!("Could not {what} usage history ({}).", e.kind()))
 }
 
 #[cfg(test)]
@@ -574,7 +637,7 @@ mod tests {
     fn temp_dir(tag: &str) -> PathBuf {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
+        let dir = std::env::temp_dir().canonicalize().unwrap().join(format!(
             "openwiz-usage-history-{tag}-{}-{id}",
             std::process::id()
         ));
@@ -637,6 +700,31 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).expect("re-read"), initial);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn history_read_accepts_the_byte_limit_and_refuses_one_byte_over() {
+        let dir = temp_dir("size-boundary");
+        let path = history_path(&dir);
+        let reading = signed_in("local:claude:demo", "demo", 15.0, "2030-01-20T00:00:00Z");
+        record(
+            &path,
+            "2030-01-20T00:00:00Z",
+            std::slice::from_ref(&reading),
+        )
+        .unwrap();
+        let mut line = fs::read(&path).unwrap();
+        assert_eq!(line.pop(), Some(b'\n'));
+        line.resize(MAX_HISTORY_BYTES - 1, b' ');
+        line.push(b'\n');
+        fs::write(&path, &line).unwrap();
+        assert_eq!(load(&path).unwrap(), vec![reading]);
+        line.push(b'\n');
+        fs::write(&path, &line).unwrap();
+        assert_eq!(load(&path), Err(too_large()));
+        assert_eq!(record(&path, "2030-01-20T00:00:00Z", &[]), Err(too_large()));
+        assert_eq!(fs::read(&path).unwrap(), line);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

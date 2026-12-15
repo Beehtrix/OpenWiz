@@ -1,0 +1,67 @@
+test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) ... 
+  test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) [absolute] ... FAIL
+  test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) [relative] ... FAIL
+test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) ... FAIL
+test_key_host_option_without_test_origin_does_not_poison_outer_start_env (__main__.Kit.test_key_host_option_without_test_origin_does_not_poison_outer_start_env) ... FAIL
+
+======================================================================
+FAIL: test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) [absolute]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/build-3840-ow/kernel/driver-kit/test_kit.py", line 1790, in test_key_host_option_passes_fixture_driver_from_own_entry_file
+    self.assertEqual((code, out, err), (0, PASS[:4] + [want_token], NOT_DECLARED))
+AssertionError: Tuples differ: (2, [], 'usage: kit.py [-h] --driver DRIVE[258 chars]n\n') != (0, ['pass version: openwiz:records v1, an[413 chars]4\n')
+
+First differing element 0:
+2
+0
+
+Diff is 843 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file) [relative]
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/build-3840-ow/kernel/driver-kit/test_kit.py", line 1790, in test_key_host_option_passes_fixture_driver_from_own_entry_file
+    self.assertEqual((code, out, err), (0, PASS[:4] + [want_token], NOT_DECLARED))
+AssertionError: Tuples differ: (2, [], 'usage: kit.py [-h] --driver DRIVE[256 chars]n\n') != (0, ['pass version: openwiz:records v1, an[413 chars]4\n')
+
+First differing element 0:
+2
+0
+
+Diff is 841 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_key_host_option_passes_fixture_driver_from_own_entry_file (__main__.Kit.test_key_host_option_passes_fixture_driver_from_own_entry_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/build-3840-ow/kernel/driver-kit/test_kit.py", line 1804, in test_key_host_option_passes_fixture_driver_from_own_entry_file
+    self.assertEqual((code, out, err), (0, [PASS[0], want_start, PASS[2], PASS[3], want_token], ''))
+AssertionError: Tuples differ: (2, [], 'usage: kit.py [-h] --driver DRIVE[256 chars]n\n') != (0, ['pass version: openwiz:records v1, an[411 chars], '')
+
+First differing element 0:
+2
+0
+
+Diff is 846 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_key_host_option_without_test_origin_does_not_poison_outer_start_env (__main__.Kit.test_key_host_option_without_test_origin_does_not_poison_outer_start_env)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/build-3840-ow/kernel/driver-kit/test_kit.py", line 1931, in test_key_host_option_without_test_origin_does_not_poison_outer_start_env
+    self.assertEqual(k.key_hosts(), ['examplehost'])
+AssertionError: Lists differ: [] != ['examplehost']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'examplehost'
+
+- []
++ ['examplehost']
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.564s
+
+FAILED (failures=4)

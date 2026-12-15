@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "project_override",
+  "about": "Refused: the project override names a driver that is off.",
+  "role": "builder",
+  "project": "example/app",
+  "settings": {"hosts": {"home": {"orchestrator": "local", "builder": "local", "reviewer": "local"}, "overflow": null, "max_agents": null, "projects": {"example/app": ["boat"]}}, "drivers": {"local": true, "boat": false}},
+  "host_md": null,
+  "roster_drivers": null,
+  "caps": {},
+  "running": {},
+  "answers_full": [],
+  "expect": {"hosts": [{"driver": "local", "max_agents": null, "env": {}}], "start": "local", "warning": null}
+}

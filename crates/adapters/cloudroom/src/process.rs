@@ -374,6 +374,10 @@ mod scrub_tests {
             use std::io::Write as _;
             use std::os::unix::fs::OpenOptionsExt;
             let path = self.0.join(name);
+            if mode & 0o111 != 0 {
+                super::tests::place_script_mode(&path, text, mode);
+                return path;
+            }
             std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -461,6 +465,51 @@ exec /usr/bin/env -i \
             Instant::now() + Duration::from_secs(10),
         )
         .unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn concurrent_spawns_never_hit_etxtbsy_on_private_dir_script() {
+        let dir = PrivateDir::new("etxtbsy");
+        let done = std::sync::Arc::new(AtomicBool::new(false));
+        let workers: Vec<_> = (0..4)
+            .map(|_| {
+                let done = std::sync::Arc::clone(&done);
+                thread::spawn(move || {
+                    while !done.load(Ordering::Relaxed) {
+                        let _ = Command::new("/bin/true")
+                            .stdin(Stdio::null())
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                    }
+                })
+            })
+            .collect();
+        let mut failure = None;
+        for i in 0..80 {
+            let script = dir.file(&format!("probe-{i}"), "#!/bin/sh\nexit 0\n", 0o700);
+            match Command::new(&script).stdin(Stdio::null()).output() {
+                Ok(out) if out.status.success() => {}
+                Ok(out) => {
+                    failure = Some(format!(
+                        "probe-{i} exited {:?}: {}",
+                        out.status.code(),
+                        String::from_utf8_lossy(&out.stderr)
+                    ));
+                    break;
+                }
+                Err(error) => {
+                    failure = Some(format!("probe-{i}: {error:?}"));
+                    break;
+                }
+            }
+        }
+        done.store(true, Ordering::Relaxed);
+        for worker in workers {
+            worker.join().unwrap();
+        }
+        assert!(failure.is_none(), "{}", failure.unwrap());
     }
 
     #[test]

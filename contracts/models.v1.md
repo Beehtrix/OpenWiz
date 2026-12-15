@@ -32,8 +32,9 @@ Sol 6.2 Medium; Jake, 2026-11-19, recorded in `docs/agents/fleet.md`).
 | Word | Means |
 | --- | --- |
 | Role | One of five: Orchestrator, Builder, Reviewer (each always has its own row), Small builder and Fixer (each may follow the Builder) |
-| Choice | One harness, model and effort: the `--provider`, `--model` and `--reasoning-level` ids `room-cli thread spawn` takes, with the names people read |
-| Family | A provider's model family: `claude-code` is `claude`, `codex` is `gpt`; any other provider's family is unknown |
+| Choice | One harness, model and effort: the `--provider`, `--model` and `--reasoning-level` ids `room-cli thread spawn` takes, with the names people read. A harness that takes no model has no `--model` id |
+| Fall-back | A choice that reviews, in order, when the Reviewer, and each fall-back before it, is refused on a usage limit. It is a row of the table, not a role |
+| Family | A provider's model family: `claude-code` is `claude`, `codex` is `gpt`, `antigravity` is `gemini`; any other provider's family is unknown |
 | Follow | An optional role that follows takes the Builder's choice, whatever it is now |
 
 JSON spells the roles `orchestrator`, `builder`, `reviewer`,
@@ -60,14 +61,27 @@ table; the section's first table is the Models table and must be exactly:
 
 - **Header:** the five column names above, in that order, then `| --- |` for
   each. Cells are read trimmed of spaces.
+- **Line ends:** the heading line is exactly `## Models`, and every line of
+  the table ends at its closing `|`: no space, tab or other character
+  follows either, but the line's end (one carriage return before it is
+  read as part of the end).
 - **Rows,** in this order: Orchestrator, Builder and Reviewer, all three
-  required; then optionally Small builder, then optionally Fixer. No other
+  required; then optionally Small builder, then optionally Fixer; then
+  optionally the fall-back rows, `Reviewer fall-back 1`,
+  `Reviewer fall-back 2` and so on, counting up from 1 with no gap. No other
   row, no repeat, no other order.
 - **A choice row:** Harness, Model and Effort are non-empty names, and the
   flags cell is one code span, exactly
   `--provider <id> --model <model id> --reasoning-level <id>` with single
-  spaces. The flags are what spawns;
+  spaces, or, for a harness that takes no model (such as Antigravity),
+  `--provider <id> --reasoning-level <id>`. Any choice row but the
+  Orchestrator's may leave `--model` out; readers don't know which
+  harnesses take none. The Orchestrator's row always has its `--model`:
+  the fleet's loop is set to that row's provider, model and effort. The Model
+  cell still names the model people read. The flags are what spawns;
   the names are what people read. Readers take both as written.
+- **A fall-back row** is a choice row; it never follows, and it changes
+  nothing in the follow, fixer and cross-family rules below.
 - **Ids, one rule** (the schema's `id` and `model_id`, `set`, and every
   table reader alike): a provider or effort id is letters, digits, `.`, `_`
   or `-`; a **model id** is one or more such segments joined by `/`, with no
@@ -85,12 +99,26 @@ table; the section's first table is the Models table and must be exactly:
   `| Small builder | follows Builder | | | |`, and change nothing outside
   the rows they set.
 
-**Names `set` writes.** The Harness cell is `Claude Code` for `claude-code`
-and `Codex` for `codex`; the Model cell is `Opus 5.5` for
+**Names `set` writes.** The Harness cell is `Claude Code` for `claude-code`,
+`Codex` for `codex` and `Antigravity` for `antigravity`; the Model cell is `Opus 5.5` for
 `claude-opus-5-5`, `Sonnet 5.5` for `claude-sonnet-5-5` and `Sol 6.2` for
 `gpt-6.2-sol`; any other id is written as the id itself. The Effort cell is
 the level with its first letter upper-cased (`medium` is `Medium`, `xhigh`
 is `Xhigh`).
+
+For example, a Builder with no `--model` and two fall-backs:
+
+```md
+| Role | Harness | Model | Effort | `room-cli thread spawn` flags |
+| --- | --- | --- | --- | --- |
+| Orchestrator | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |
+| Builder | Antigravity | Gemini 4 Neon | Medium | `--provider antigravity --reasoning-level medium` |
+| Reviewer | Claude Code | Opus 5.5 | Medium | `--provider claude-code --model claude-opus-5-5 --reasoning-level medium` |
+| Small builder | follows Builder | | | |
+| Fixer | follows Builder | | | |
+| Reviewer fall-back 1 | Antigravity | Gemini 4 Neon | High | `--provider antigravity --reasoning-level high` |
+| Reviewer fall-back 2 | Codex | Sol 6.2 | Medium | `--provider codex --model gpt-6.2-sol --reasoning-level medium` |
+```
 
 ## The follow rule
 
@@ -130,7 +158,7 @@ A pull request is reviewed by a model of the other family than its builder
 The builder's family comes from the ticket's branch-matching
 `launch-fleet: start checked` record and that exact thread's provider, as
 today. When the Reviewer and the Builder share a known family, `show` and
-`set` warn, with exactly (for `Claude`, or `GPT`):
+`set` warn, with exactly (for `Claude`, `GPT` or `Gemini`):
 
 ```text
 The Reviewer and the Builder are both Claude models, so reviews of Claude-built work wait (ADR 0008).
@@ -145,12 +173,13 @@ the warning).
 
 A `fleet.md` without a `## Models` heading is read from the older tables, as
 today: `## Builder`, `## Builder for small tickets`,
-`## Reviewer for Claude-built` and `## Reviewer for GPT-built`, each a
+`## Reviewer for Claude-built` and `## Reviewer for GPT-built` (and
+optionally `## Reviewer for Gemini-built`), each a
 `| Setting | Value | \`room-cli thread spawn\` flag |` table of exactly the
 Harness, Model and Effort rows, with the flag cells `` `--provider <id>` ``,
 `` `--model <model id>` `` and `` `--reasoning-level <id>` ``; and `## Fixer`, a
 `| Builder family | Harness | Model | Effort | \`room-cli thread spawn\` flags |`
-table with a `Claude` and a `GPT` row. All five must be present and whole,
+table with a `Claude` and a `GPT` row (and optionally a `Gemini` row). All five base tables must be present and whole,
 and the Builder's family known, or the reader refuses.
 
 | Role or rule | Read from the older tables |
@@ -277,7 +306,7 @@ effect.
 
 | Form | Effects | Sources |
 | --- | --- | --- |
-| `models.show` | `source_read` (`docs/agents/fleet.md` only) | none |
+| `models.show` | `source_read` (`.openwiz/settings.json` when present, else `docs/agents/fleet.md`) | none |
 | `models.list` | `source_read`; with `--save`, `project_write` (`docs/agents/models-offered.json`) | `room-cli` |
 | `models.set` | `source_read`, `project_write` (`docs/agents/fleet.md`, `docs/agents/models-offered.json`) | `room-cli`, except `follows-builder` |
 
@@ -289,14 +318,18 @@ reads no stdin. `--help`/`-h` prints the form's help and exits 0.
 
 ### `openwiz models show [--json]`
 
-Reads `fleet.md` only: no `cloud status` read, no write. The report
-(`show_report`, `openwiz.models-show.v1`) has `read` (`models_table` or
+Reads the home `.openwiz/settings.json` when it exists, else `fleet.md`
+only: no `cloud status` read, no write. The report (`show_report`,
+`openwiz.models-show.v1`) has optional `source` (`settings` when read from
+`.openwiz/settings.json`, or `fleet.md` when read from
+`docs/agents/fleet.md`), `file` (`.openwiz/settings.json` or
+`docs/agents/fleet.md`), `read` (`settings`, `models_table` or
 `older_tables`), `older_tables_present` (true only when the Models table was
-read and older tables are also present), `roles` (each role's `follows`,
-`builder` or null, and its `choice`; a following role's choice is the
-Builder's), `reviews` and `fixers` (for each builder family, `from` the
-role or older table that serves it, with its choice, or `waits` with a null
-choice) and `warnings` (the same-family warning, then one
+read and older tables are also present; false for `settings`), `roles` (each
+role's `follows`, `builder` or null, and its `choice`; a following role's
+choice is the Builder's), `reviews` and `fixers` (for each builder family,
+`from` the role or older table that serves it, with its choice, or `waits`
+with a null choice) and `warnings` (the same-family warning, then one
 `older_table_kept` line per older row that differs, or none).
 
 Text, one line per role, then each family's review and fix round, then
@@ -309,9 +342,11 @@ Review of Claude-built work: Reviewer: Sol 6.2 Medium on Codex (codex gpt-6.2-so
 Fix round for a GPT builder: waits
 ```
 
-Exits: 0 shown; 1 `fleet.md` missing, unreadable or refused (no model
-settings, a broken Models table, broken older tables) or an output failure;
-2 usage. Fixtures: every `*/show.json` beside its `fleet.md` (`set-namespaced/show.json` reads its `after.md`).
+Exits: 0 shown; 1 the home settings file unreadable or invalid, or
+`fleet.md` missing, unreadable or refused (no model settings, a broken
+Models table, broken older tables) or an output failure; 2 usage. Fixtures:
+every `*/show.json` beside its `fleet.md` (`set-namespaced/show.json` reads
+its `after.md`).
 
 ### `openwiz models list [--save] [--json]`
 
@@ -415,5 +450,15 @@ their model. Nothing restarts.
   they prove no reader. Each reader's own tests must run them.
 - The text forms are pinned by the lines above; only the JSON reports have
   fixtures.
+- The reports have no field for the fall-back rows and no form of their own
+  for a choice with no `--model`; no fixture has either.
+- Install's first-fleet reader still refuses a table with a fall-back row or
+  a choice with no `--model`, because its `choose` rewrites the table to five
+  rows with a model each.
+- Launch-fleet's reader still takes an Orchestrator row with no `--model`,
+  and its loop check then has no model id to write; the setup check refuses
+  that row, so a checked project never reaches it.
+- The setup check also refuses an id starting with `--` in flags with no
+  `--model`, which the ids rule allows, so a flag is never read as a value.
 - No live read is in this contract: the snapshot is only as fresh as its
   `read_at`, and CloudRoom may answer from a saved copy.

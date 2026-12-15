@@ -1,0 +1,14 @@
+$ cargo test -p openwiz-core --lib loops::binding   (green)
+test loops::binding::tests::a_changed_loop_file_is_refused_by_name ... ok
+test loops::binding::tests::a_harness_starter_finds_exactly_its_local_row ... ok
+test loops::binding::tests::a_large_or_non_utf8_file_is_refused ... ok
+test loops::binding::tests::apply_and_fire_get_one_binding_path_and_one_state_folder ... ok
+test loops::binding::tests::fixture_fields_are_the_exact_values_written ... ok
+test loops::binding::tests::every_fixture_reads_back_or_is_refused_by_name ... ok
+test loops::binding::tests::new_refuses_values_it_could_not_read_back ... ok
+test loops::binding::tests::locate_refuses_bad_ids_relative_projects_and_a_home_that_is_no_folder ... ok
+test loops::binding::tests::the_module_touches_no_scheduler_agent_start_or_secret_value ... ok
+test loops::binding::tests::writes_that_cannot_start_change_nothing ... ok
+test loops::binding::tests::a_written_binding_reads_back_equal_and_replaces_only_the_binding ... ok
+test loops::binding::tests::an_interrupted_write_leaves_the_old_file_and_a_retry_succeeds ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.01s

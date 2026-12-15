@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 import hashlib
 import json
+from pathlib import Path
 import shlex
 import sys
 import unittest
 
 sys.dont_write_bytecode = True
+_RELEASE_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_RELEASE_DIR]:
+    sys.path.insert(0, _RELEASE_DIR)
 import test as base
 from test_open import OpenRelease
 from test_entry import EntryCheck

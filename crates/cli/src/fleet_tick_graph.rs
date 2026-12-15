@@ -17,25 +17,12 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
-#[derive(Clone, Copy)]
-enum PlanningDeadline {
-    Initial(Instant),
-}
-impl PlanningDeadline {
-    fn at(self) -> Instant {
-        match self {
-            Self::Initial(deadline) => deadline,
-        }
-    }
-    fn with_work(self, work_items: usize) -> Result<Instant> {
-        match self {
-            Self::Initial(deadline) => deadline
-                .checked_add(openwiz_core::limits::fleet_tick_planning_allowance(
-                    work_items,
-                ))
-                .ok_or("planning deadline overflow"),
-        }
-    }
+fn deadline_with_work(deadline: Instant, work_items: usize) -> Result<Instant> {
+    deadline
+        .checked_add(openwiz_core::limits::fleet_tick_planning_allowance(
+            work_items,
+        ))
+        .ok_or("planning deadline overflow")
 }
 
 #[derive(Default)]
@@ -200,26 +187,18 @@ impl World {
         deadline: Instant,
         inventory: Inventory,
     ) -> Result<Self> {
-        Self::read_scoped(
-            gh,
-            room,
-            state,
-            PlanningDeadline::Initial(deadline),
-            None,
-            Rc::default(),
-            inventory,
-        )
+        Self::read_scoped(gh, room, state, deadline, None, Rc::default(), inventory)
     }
     fn read_scoped(
         gh: &TickReads,
         room: Option<&CloudRoomSource>,
         state: &Path,
-        budget: PlanningDeadline,
+        budget: Instant,
         only_spec: Option<Number>,
         cache: Rc<RefCell<MergeCache>>,
         inventory: Inventory,
     ) -> Result<Self> {
-        let deadline = budget.at();
+        let deadline = budget;
         let Inventory {
             repository,
             issues: listed,
@@ -342,7 +321,7 @@ impl World {
         let (comments, unread_comments) = if only_spec.is_none() {
             let all = gh.repository_comments_with_page_deadline(&repository, |page| {
                 comment_pages = page;
-                budget.with_work(page)
+                deadline_with_work(budget, page)
             })?;
             let mut comments = all
                 .comments
@@ -359,7 +338,7 @@ impl World {
         } else {
             (BTreeMap::new(), BTreeSet::new())
         };
-        let deadline = budget.with_work(comment_pages)?;
+        let deadline = deadline_with_work(budget, comment_pages)?;
         let legacy_records = openwiz_adapter_github::allowlist::Invocation::new(&[
             "repo",
             "view",
@@ -539,7 +518,7 @@ impl World {
         &mut self,
         gh: &TickReads,
         specs: &[Number],
-        budget: PlanningDeadline,
+        budget: Instant,
         read_agents: bool,
         comment_pages: usize,
     ) -> Result<()> {
@@ -638,13 +617,13 @@ impl World {
             .chain(open.into_values().map(Prefetch::Open))
             .collect::<Vec<_>>();
         let work = jobs.len().saturating_add(comment_pages);
-        let deadline = budget.with_work(work)?;
+        let deadline = deadline_with_work(budget, work)?;
         let agent_work = if read_agents {
             self.agent_work(&agent_specs, deadline)
         } else {
             0
         };
-        let deadline = budget.with_work(work.saturating_add(agent_work))?;
+        let deadline = deadline_with_work(budget, work.saturating_add(agent_work))?;
         self.deadline = deadline;
         let mut opened = Vec::new();
         for chunk in jobs.chunks(openwiz_core::fleet::tickets::MAX_CONCURRENT_READS) {
@@ -1106,7 +1085,11 @@ impl World {
                         .map(Comment::report)
                         .collect(),
                     starts: ps,
-                    records: records::pr_records(c, &retired_rechecks[&p.number]),
+                    records: {
+                        let mut r = records::pr_records(c, &retired_rechecks[&p.number]);
+                        r.review_refused = refused_reviewers(c);
+                        r
+                    },
                 })))
             }
             many => Some(PrInput::Several(many.iter().map(|p| p.number).collect())),
@@ -1150,10 +1133,13 @@ impl World {
             if detail.session.id.0 != thread.as_str() || !detail.session.problems.is_empty() {
                 return None;
             }
-            let family = match detail.session.provider {
-                Fact::Known(ref p) if p == "codex" => BuilderFamily::Gpt,
-                Fact::Known(ref p) if p == "claude-code" => BuilderFamily::Claude,
-                _ => return None,
+            let model = match &detail.model {
+                Fact::Known(m) => Some(m.as_str()),
+                Fact::Unknown(_) => None,
+            };
+            let family = match &detail.session.provider {
+                Fact::Known(p) => BuilderFamily::of(p, model)?,
+                Fact::Unknown(_) => return None,
             };
             let stopped =
                 matches!(detail.session.status, Fact::Known(ref s) if s == "idle" || s == "error");
@@ -1501,6 +1487,29 @@ fn claude_plan_limit(text: &str) -> bool {
     })
 }
 
+fn refused_reviewers(comments: &[Comment]) -> Vec<(Commit, BuilderFamily)> {
+    let mut out = Vec::new();
+    for line in records::lines(comments) {
+        let lower = line.trim().to_ascii_lowercase();
+        let Some(tail) = lower.strip_prefix("launch-fleet: review refused ") else {
+            continue;
+        };
+        let Some((sha, rest)) = tail.split_once(": ") else {
+            continue;
+        };
+        let Some(commit) = Commit::parse(sha) else {
+            continue;
+        };
+        let Some(token) = rest.strip_suffix(" usage limit") else {
+            continue;
+        };
+        if let Some(family) = BuilderFamily::from_refusal_token(token) {
+            out.push((commit, family));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod budget_tests {
     use super::*;
@@ -1511,7 +1520,7 @@ mod budget_tests {
         let observed = Instant::now();
         let original = observed - Duration::from_secs(120);
         assert_eq!(
-            PlanningDeadline::Initial(original).with_work(5).unwrap(),
+            deadline_with_work(original, 5).unwrap(),
             observed - Duration::from_secs(90)
         );
     }

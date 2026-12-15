@@ -126,6 +126,7 @@ LAUNCH = ('import os, sys; sys.path.insert(0, sys.argv.pop(1)); import candidate
           'i = os.environ.get("WIZSKILLS_INSTALL"); import product_identity, pathlib; '
           'i and setattr(product_identity, "install_locked", lambda root, source, scratch: pathlib.Path(i)); '
           'f = os.environ.get("FETCH"); f and exec(f, vars(candidate)); '
+          'ff = os.environ.get("FAST_FAKES"); ff and exec(ff, {}); '
           'h = os.environ.get("HOLD"); h and exec(h, vars(candidate)); '
           'sys.exit(candidate.main(sys.argv[1:]))')
 
@@ -273,6 +274,139 @@ if path.endswith("/zip"):
 print(json.dumps(value))
 '''
 
+FAKE_GIT_SHA = sha(FAKE_GIT.encode())
+FAKE_GH_SHA = sha(FAKE_GH.encode())
+
+FAST_FAKES = r'''
+import base64, hashlib, json, os, pathlib, shutil, subprocess
+
+_REAL_RUN = subprocess.run
+_REAL_GIT = @REAL@
+_PUBLIC_URL = @URL@
+_BIN = pathlib.Path(os.environ["FAKE_BIN"])
+_USE_GIT = hashlib.sha256((_BIN / "git").read_bytes()).hexdigest() == @GIT_SHA@
+_USE_GH = hashlib.sha256((_BIN / "gh").read_bytes()).hexdigest() == @GH_SHA@
+_VERBS = ("push", "tag", "clone", "fetch", "ls-remote")
+
+
+def _finish(cmd, rc, out_bytes, err_bytes, kwargs):
+    text_mode = bool(kwargs.get("text") or kwargs.get("universal_newlines") or kwargs.get("encoding") or kwargs.get("errors"))
+    enc = kwargs.get("encoding") or "utf-8"
+    errs = kwargs.get("errors") or "strict"
+    out = out_bytes.decode(enc, errs) if text_mode else out_bytes
+    err = err_bytes.decode(enc, errs) if text_mode else err_bytes
+    cap = bool(kwargs.get("capture_output"))
+    res_out = out if (cap or kwargs.get("stdout") == subprocess.PIPE) else None
+    res_err = err if (cap or kwargs.get("stderr") == subprocess.PIPE) else None
+    if kwargs.get("check") and rc != 0:
+        raise subprocess.CalledProcessError(rc, cmd, output=res_out, stderr=res_err)
+    return subprocess.CompletedProcess(cmd, rc, res_out, res_err)
+
+
+def _inproc_gh(cmd, eff_env, kwargs):
+    args = [str(a) for a in cmd[1:]]
+    with open(eff_env["CALLS"], "a") as log:
+        action = "release" if args[:2] == ["release", "create"] else "gh-read"
+        log.write(json.dumps({"tool": "gh", "action": action, "args": args}) + "\n")
+    world = json.loads(pathlib.Path(eff_env["GH_WORLD"]).read_text())
+    store = pathlib.Path(eff_env["RELEASES"])
+    plant = eff_env.get("PLANT", "")
+    if args[:2] == ["release", "create"]:
+        if eff_env.get("FAIL_ACTION") == "release":
+            return _finish(cmd, 42, b"", b"", kwargs)
+        tag = args[2]
+        repo = args[args.index("--repo") + 1]
+        files = [a for a in args[3:] if a.startswith("/") and not a.endswith("notes.md")]
+        notes = pathlib.Path(args[args.index("--notes-file") + 1]).read_text()
+        folder = (store / tag) if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo / tag)
+        if folder.exists():
+            return _finish(cmd, 43, b"", b"", kwargs)
+        (folder / "assets").mkdir(parents=True)
+        for f in files:
+            shutil.copy(f, folder / "assets" / pathlib.Path(f).name)
+        (folder / "meta.json").write_text(json.dumps({"tag": tag, "title": args[args.index("--title") + 1],
+                                                      "notes": notes, "prerelease": "--prerelease" in args,
+                                                      "latest": "--latest=false" not in args}))
+        return _finish(cmd, 42 if eff_env.get("FAIL_ACTION") == "release-response" else 0, b"", b"", kwargs)
+    if args[:2] == ["release", "download"]:
+        repo = args[args.index("--repo") + 1]
+        base = store if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo)
+        folder = base / args[2] / "assets"
+        out_dir = pathlib.Path(args[args.index("--dir") + 1])
+        for f in sorted(folder.iterdir()):
+            data = f.read_bytes()
+            if plant == "asset" and f.name.endswith(".tar.gz") and "linux" in f.name:
+                data += b"synthetic changed download"
+            (out_dir / f.name).write_bytes(data)
+        return _finish(cmd, 0, b"", b"", kwargs)
+    assert args[0] == "api" and not any(x in args for x in ("--method", "-X", "-f", "-F")), args
+    path = next(a for a in args if a.startswith("repos/"))
+    parts = path.split("/")
+    if len(parts) == 6 and parts[0] == "repos" and parts[3:5] == ["releases", "tags"]:
+        if path in world.get("_fail", []):
+            return _finish(cmd, 94, b"", b"", kwargs)
+        repo = parts[1] + "/" + parts[2]
+        base = store if repo == "openwizdev/OpenWiz" else (store / "__repo__" / repo)
+        meta = base / parts[5] / "meta.json"
+        if not meta.exists() or plant == "unreadable":
+            return _finish(cmd, 1, b"", b"gh: Not Found (HTTP 404)\n", kwargs)
+        m = json.loads(meta.read_text())
+        assets = [{"name": f.name, "size": f.stat().st_size} for f in sorted((meta.parent / "assets").iterdir())]
+        payload = {"tag_name": m["tag"], "name": m["title"],
+                   "body": {"notes": m["notes"] + "Synthetic edit", "crlf": m["notes"].replace("\n", "\r\n"),
+                            "trimmed": m["notes"].rstrip("\n")}.get(plant, m["notes"]),
+                   "draft": False, "prerelease": m["prerelease"], "immutable": plant != "mutable",
+                   "assets": assets}
+        return _finish(cmd, 0, (json.dumps(payload) + "\n").encode(), b"", kwargs)
+    if len(parts) == 7 and parts[0] == "repos" and parts[3:6] == ["git", "matching-refs", "tags"]:
+        if path in world.get("_fail", []):
+            return _finish(cmd, 94, b"", b"", kwargs)
+        if path in world:
+            return _finish(cmd, 0, (json.dumps(world[path]) + "\n").encode(), b"", kwargs)
+        repo = parts[1] + "/" + parts[2]
+        meta = store / "__repo__" / repo / parts[6] / "meta.json"
+        payload = [{"ref": "refs/tags/" + parts[6]}] if meta.exists() else []
+        return _finish(cmd, 0, (json.dumps(payload) + "\n").encode(), b"", kwargs)
+    if path in world.get("_fail", []):
+        return _finish(cmd, 94, b"", b"", kwargs)
+    if path not in world:
+        return _finish(cmd, 95, b"", ("unexpected fixture read: " + path + "\n").encode(), kwargs)
+    value = world[path]
+    if path.endswith("/zip"):
+        return _finish(cmd, 0, base64.b64decode(value), b"", kwargs)
+    return _finish(cmd, 0, (json.dumps(value) + "\n").encode(), b"", kwargs)
+
+
+def _fast_run(cmd, *args, **kwargs):
+    if (not args and not kwargs.get("shell") and isinstance(cmd, (list, tuple)) and cmd):
+        prog = str(cmd[0])
+        eff_env = kwargs.get("env") if kwargs.get("env") is not None else os.environ
+        if prog == "gh" and _USE_GH and str(_BIN) in eff_env.get("PATH", "").split(os.pathsep)[:1]:
+            return _inproc_gh(cmd, eff_env, kwargs)
+        if prog == "git" and _USE_GIT and str(_BIN) in eff_env.get("PATH", "").split(os.pathsep)[:1]:
+            gargs = [str(a) for a in cmd[1:]]
+            verb = next((a for a in gargs if a in _VERBS), "read")
+            action = "read"
+            if verb == "push":
+                action = "tag-push" if any(":refs/tags/" in a for a in gargs) else "main-push"
+            elif verb == "tag" and "-a" in gargs:
+                action = "tag"
+            with open(eff_env["CALLS"], "a") as log:
+                log.write(json.dumps({"tool": "git", "action": action, "args": gargs}) + "\n")
+            if eff_env.get("FAIL_ACTION") == action or (eff_env.get("FAIL_ACTION") == "fetch" and verb == "fetch"):
+                return _finish(cmd, 42, b"", b"", kwargs)
+            network = verb in _VERBS
+            mapped = [eff_env["PUBLIC_FAKE"] if a == _PUBLIC_URL and network else a for a in gargs]
+            if network and any(a.startswith(("https://", "http://", "ssh://", "git@")) for a in mapped):
+                return _finish(cmd, 97, b"", b"", kwargs)
+            return _REAL_RUN([_REAL_GIT] + mapped, **kwargs)
+    return _REAL_RUN(cmd, *args, **kwargs)
+
+
+subprocess.run = _fast_run
+'''.replace('@REAL@', repr(REAL_GIT)).replace('@URL@', repr(PUBLIC_URL)).replace(
+    '@GIT_SHA@', repr(FAKE_GIT_SHA)).replace('@GH_SHA@', repr(FAKE_GH_SHA))
+
 
 class World(unittest.TestCase):
     def setUp(self):
@@ -296,7 +430,7 @@ class World(unittest.TestCase):
                         PATH=str(self.bin) + os.pathsep + os.environ['PATH'],
                         CALLS=str(self.root / 'calls.jsonl'), PUBLIC_FAKE=str(self.remote),
                         GH_WORLD=str(self.world_path), RELEASES=str(self.releases), TODAY='2026-11-20',
-                        FETCH=FAKE_FETCH)
+                        FETCH=FAKE_FETCH, FAKE_BIN=str(self.bin), FAST_FAKES=FAST_FAKES)
         self.now = int(time.time())
         self.world = {f'repos/{PUBLIC}': {'full_name': PUBLIC, 'visibility': 'public', 'archived': False,
                                           'default_branch': 'main'},
@@ -1531,9 +1665,50 @@ class Candidate(World):
         self.assertEqual(self.record()['publication']['status'], 'complete')
         self.assertEqual(self.git(self.remote, 'tag', '-l', '--format=%(contents:subject)', 'v0.1.0'), 'OpenWiz 0.1.0')
 
+    def patch_grant(self, **binding):
+        record = self.record()
+        body = {'version': record['candidate']['release_version'], 'run': record['candidate_sha256'],
+                'head': record['candidate']['source']['commit'], 'heads': [{'pr': 17, 'head': 'c' * 40}],
+                'merge': True, 'tag': True, 'ci': True, 'approval': True, 'clean_machine': True, 'changelog': True}
+        body.update(binding)
+        pointer = self.comment(9360, f"Private record: Jake, 2026-01-05\nRelease patch grant: {canonical(body)}\n",
+                               self.now)
+        path = self.root / 'grant.json'
+        path.write_text(json.dumps(dict(body, pointer=pointer)))
+        return path
+
+    def test_patch_publication_refuses_an_unreadable_grant_before_writing(self):
+        self.ready_public('0.1.1')
+        self.blocked(self.publish(FAIL_ACTION='tag'), 'patch_grant_missing')
+        saved = (self.state / 'record.json').read_bytes()
+        args = ('--state', self.state, '--repo', self.repo,
+                '--artifacts', self.root / 'artifacts', '--literals', self.literals)
+        for wrong in ({'head': 'd' * 40}, {'run': 'e' * 64}):
+            with self.subTest(wrong=wrong):
+                self.blocked(self.cli('publish', *args, '--grant', self.patch_grant(**wrong)),
+                             'patch_grant_invalid')
+                self.assertEqual((self.state / 'record.json').read_bytes(), saved)
+        grant = self.patch_grant()
+        route = f'repos/{PRIVATE}/issues/comments/9360'
+        decision = self.world.pop(route)
+        self.world_path.write_text(json.dumps(self.world))
+        self.blocked(self.cli('publish', *args, '--grant', grant),
+                     'patch_grant_invalid')
+        self.world[route] = decision
+        self.world_path.write_text(json.dumps(self.world))
+        self.assertEqual((self.state / 'record.json').read_bytes(), saved)
+        self.assertFalse((self.state / 'attempt.json').exists())
+        self.assertEqual(self.writes(), [])
+        code, out = self.cli('evaluate', *args, '--grant', grant)
+        self.assertEqual((code, out['status']), (0, 'ready'), out)
+        self.assertEqual(self.record()['candidate'], json.loads(saved)['candidate'])
+        self.assertEqual(self.writes(), [])
+
     def test_2278_publishing_0_1_1_creates_and_reads_back_openwiz_0_1_1(self):
         self.ready_public('0.1.1')
-        code, out = self.publish()
+        grant = self.patch_grant()
+        code, out = self.cli('publish', '--state', self.state, '--repo', self.repo,
+                             '--artifacts', self.root / 'artifacts', '--literals', self.literals, '--grant', grant)
         self.assertEqual((code, out['status']), (0, 'published'), out)
         created = next(c['args'] for c in self.calls() if c['action'] == 'release')
         self.assertEqual(created[created.index('--title') + 1], 'OpenWiz 0.1.1')
@@ -2442,7 +2617,7 @@ def re_headings(text):
 
 
 class Rehearsal(World):
-    def test_2451_a_red_missing_or_unbound_rehearsal_blocks_evaluate_and_publish(self):
+    def _rehearsal_env(self):
         self.ready()
         checks = f'repos/{PUBLIC}/commits/{self.head}/check-runs?per_page=100'
         listing = f'repos/{PUBLIC}/actions/runs/605/artifacts?per_page=100'
@@ -2458,6 +2633,7 @@ class Rehearsal(World):
                 shutil.copytree(source, target, symlinks=True)
             elif source.exists():
                 shutil.copy2(source, target)
+
         for name in ('state', 'clone', 'public.git', 'releases', 'calls.jsonl'):
             frozen.mkdir(exist_ok=True)
             copy(self.root / name, frozen / name)
@@ -2475,60 +2651,14 @@ class Rehearsal(World):
         def relist(**changes):
             rows = self.world[listing][0]['artifacts']
             rows[-1] = {k: v for k, v in dict(rows[-1], **changes).items() if v is not None}
+
         failed = dict(self.rehearsal(LINUX), status='fail',
                       steps=[{'name': s, 'status': 'pass'} for s in REHEARSAL_STEPS[:-1]]
                       + [{'name': REHEARSAL_STEPS[-1], 'status': 'fail'}])
-        for name, plant, reason in (
-                ('no Packages run at the commit, its rehearsal check green', lambda: self.world.update(
-                    {f'repos/{PUBLIC}/actions/workflows/packages.yml/runs?head_sha={self.head}&per_page=100':
-                     [{'workflow_runs': []}]}), 'rehearsal_untrusted'),
-                ('a run from another workflow path',
-                 lambda: self.rehearse(run={'path': '.github/workflows/other.yml'}), 'rehearsal_untrusted'),
-                ('a rehearsal check run from another app',
-                 lambda: only(dict(runs[2], app={'slug': 'synthetic-app'})), 'rehearsal_untrusted'),
-                ('a red rehearsal check run, its Packages run green', lambda: only(dict(runs[2], conclusion='failure')),
-                 'rehearsal_failed'),
-                ('a green rehearsal check run from another check suite',
-                 lambda: only(dict(runs[2], check_suite={'id': 509})), 'rehearsal_failed'),
-                ('a missing rehearsal check run', lambda: only(), 'rehearsal_missing'),
-                ('a missing target receipt', lambda: self.rehearse(receipts(**{LINUX: None})), 'rehearsal_missing'),
-                ('an expired target receipt', lambda: relist(expired=True), 'rehearsal_missing'),
-                ('a fail receipt', lambda: self.rehearse(receipts(**{LINUX: failed})), 'rehearsal_failed'),
-                ('a receipt for other bytes',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, archive_sha256='f' * 64)})),
-                 'rehearsal_stale'),
-                ('a receipt for another commit',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, source='e' * 40)})),
-                 'rehearsal_stale'),
-                ('a receipt for another version',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='0.0.98')})),
-                 'rehearsal_stale'),
-                ('a receipt whose version is not 0.minor.patch',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='broken')})),
-                 'rehearsal_unreadable'),
-                ('a receipt whose version is 1.0.0',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='1.0.0')})),
-                 'rehearsal_unreadable'),
-                ('a receipt for another target',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal('x86_64-apple-darwin')})),
-                 'rehearsal_unreadable'),
-                ('a zip that is not its listed digest', lambda: relist(digest='sha256:' + 'd' * 64),
-                 'rehearsal_unreadable'),
-                ('a listing without a digest', lambda: relist(digest=None), 'rehearsal_unreadable'),
-                ('a pass without its six steps',
-                 lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, steps=[])})), 'rehearsal_unreadable'),
-                ('a receipt that is not JSON', lambda: self.rehearse(receipts(**{LINUX: b'synthetic'})),
-                 'rehearsal_unreadable'),
-                ('a receipt of small, deeply nested JSON',
-                 lambda: self.rehearse(receipts(**{LINUX: b'[' * 30000 + b']' * 30000})), 'rehearsal_unreadable'),
-                ('an encrypted receipt member', lambda: self.rehearse(receipts(**{LINUX: bent_zip(flag=1)})),
-                 'rehearsal_unreadable'),
-                ('a receipt member in an unknown compression',
-                 lambda: self.rehearse(receipts(**{LINUX: bent_zip(method=99)})), 'rehearsal_unreadable'),
-                ('a receipt member of broken deflate data',
-                 lambda: self.rehearse(receipts(**{LINUX: bent_zip(deflate=0xff)})), 'rehearsal_unreadable'),
-                ('an unreadable artifact listing', lambda: self.world.update(_fail=[listing]),
-                 'rehearsal_unreadable')):
+        return good, runs, listing, thaw, only, receipts, relist, failed
+
+    def _assert_rehearsal_blocks(self, good, thaw, cases):
+        for name, plant, reason in cases:
             with self.subTest(case=name):
                 seen = []
                 for run in (self.evaluate, self.publish):
@@ -2542,6 +2672,20 @@ class Rehearsal(World):
                         code, out = None, {'reasons': str(error).strip().splitlines()[-1:]}
                     seen.append((code, out.get('reasons'), self.writes()))
                 self.assertEqual(seen, [(1, [reason], [])] * 2)
+
+    def test_2451_a_red_missing_or_unbound_rehearsal_blocks_evaluate_and_publish(self):
+        good, runs, _, thaw, only, _, _, _ = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('no Packages run at the commit, its rehearsal check green', lambda: self.world.update(
+                {f'repos/{PUBLIC}/actions/workflows/packages.yml/runs?head_sha={self.head}&per_page=100':
+                 [{'workflow_runs': []}]}), 'rehearsal_untrusted'),
+            ('a run from another workflow path',
+             lambda: self.rehearse(run={'path': '.github/workflows/other.yml'}), 'rehearsal_untrusted'),
+            ('a rehearsal check run from another app',
+             lambda: only(dict(runs[2], app={'slug': 'synthetic-app'})), 'rehearsal_untrusted'),
+            ('a red rehearsal check run, its Packages run green', lambda: only(dict(runs[2], conclusion='failure')),
+             'rehearsal_failed'),
+        ))
         thaw()
         self.world = good
         self.save()
@@ -2549,6 +2693,72 @@ class Rehearsal(World):
         self.assertEqual(self.publish()[1]['status'], 'published')
         kept = json.loads((self.state / 'evidence/rehearsal.json').read_text())
         self.assertEqual(([r['target'] for r in kept['receipts']], kept['workflow_run']['id']), (list(TARGETS), 605))
+
+    def test_2451_missing_expired_or_failed_rehearsal_blocks(self):
+        good, runs, _, thaw, only, receipts, relist, failed = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('a green rehearsal check run from another check suite',
+             lambda: only(dict(runs[2], check_suite={'id': 509})), 'rehearsal_failed'),
+            ('a missing rehearsal check run', lambda: only(), 'rehearsal_missing'),
+            ('a missing target receipt', lambda: self.rehearse(receipts(**{LINUX: None})), 'rehearsal_missing'),
+            ('an expired target receipt', lambda: relist(expired=True), 'rehearsal_missing'),
+            ('a fail receipt', lambda: self.rehearse(receipts(**{LINUX: failed})), 'rehearsal_failed'),
+        ))
+
+    def test_2451_stale_rehearsal_receipt_blocks(self):
+        good, _, _, thaw, _, receipts, _, _ = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('a receipt for other bytes',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, archive_sha256='f' * 64)})),
+             'rehearsal_stale'),
+            ('a receipt for another commit',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, source='e' * 40)})),
+             'rehearsal_stale'),
+            ('a receipt for another version',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='0.0.98')})),
+             'rehearsal_stale'),
+        ))
+
+    def test_2451_invalid_rehearsal_version_target_or_digest_blocks(self):
+        good, _, _, thaw, _, receipts, relist, _ = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('a receipt whose version is not 0.minor.patch',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='broken')})),
+             'rehearsal_unreadable'),
+            ('a receipt whose version is 1.0.0',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, version='1.0.0')})),
+             'rehearsal_unreadable'),
+            ('a receipt for another target',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal('x86_64-apple-darwin')})),
+             'rehearsal_unreadable'),
+            ('a zip that is not its listed digest', lambda: relist(digest='sha256:' + 'd' * 64),
+             'rehearsal_unreadable'),
+            ('a listing without a digest', lambda: relist(digest=None), 'rehearsal_unreadable'),
+        ))
+
+    def test_2451_malformed_rehearsal_steps_or_json_blocks(self):
+        good, _, _, thaw, _, receipts, _, _ = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('a pass without its six steps',
+             lambda: self.rehearse(receipts(**{LINUX: self.rehearsal(LINUX, steps=[])})), 'rehearsal_unreadable'),
+            ('a receipt that is not JSON', lambda: self.rehearse(receipts(**{LINUX: b'synthetic'})),
+             'rehearsal_unreadable'),
+            ('a receipt of small, deeply nested JSON',
+             lambda: self.rehearse(receipts(**{LINUX: b'[' * 30000 + b']' * 30000})), 'rehearsal_unreadable'),
+        ))
+
+    def test_2451_corrupt_rehearsal_zip_or_unreadable_listing_blocks(self):
+        good, _, listing, thaw, _, receipts, _, _ = self._rehearsal_env()
+        self._assert_rehearsal_blocks(good, thaw, (
+            ('an encrypted receipt member', lambda: self.rehearse(receipts(**{LINUX: bent_zip(flag=1)})),
+             'rehearsal_unreadable'),
+            ('a receipt member in an unknown compression',
+             lambda: self.rehearse(receipts(**{LINUX: bent_zip(method=99)})), 'rehearsal_unreadable'),
+            ('a receipt member of broken deflate data',
+             lambda: self.rehearse(receipts(**{LINUX: bent_zip(deflate=0xff)})), 'rehearsal_unreadable'),
+            ('an unreadable artifact listing', lambda: self.world.update(_fail=[listing]),
+             'rehearsal_unreadable'),
+        ))
 
 
 class ArchivePrivacy(unittest.TestCase):
@@ -2746,6 +2956,117 @@ class EarlyPublish(World):
         self.assertEqual(code, 1)
         self.assertIn('immutable_releases_off', out['reasons'])
         self.assertEqual([c for c in self.calls() if c['action'] == 'release'], [])
+
+
+class StagingSync(World):
+    def _single_bundle(self, version=VERSION):
+        folder = self.artifacts(version=version, folder=self.root / f'artifacts-{version}')
+        target = LINUX
+        manifest = folder / f'openwiz-{version}-{target}.manifest.json'
+        archive = folder / f'openwiz-{version}-{target}.tar.gz'
+        return manifest, archive, sha(manifest.read_bytes()), target
+
+    def test_sync_files_false_skips_fsync_only_when_staging(self):
+        manifest, archive, checksum, target = self._single_bundle()
+        probe = (
+            'import json, os, pathlib, sys; '
+            'sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]); '
+            'import install as installer, candidate; '
+            'calls = []; real = os.fsync; '
+            'os.fsync = lambda fd: (calls.append(fd), real(fd))[1]; '
+            'm, a, c, t, root = sys.argv[3:8]; '
+            'keep = pathlib.Path(root) / "keep"; keep.mkdir(); '
+            'staged = candidate.stage(pathlib.Path(m), pathlib.Path(a), c, t, keep=keep); '
+            'stage_calls = len(calls); '
+            'live_root = pathlib.Path(root) / "live"; '
+            'live = installer.install(m, a, c, live_root, t, stage_only=False, sync_files=False); '
+            'print(json.dumps({"stage_calls": stage_calls, "staged_exists": staged.is_dir(), '
+            '"live_calls": len(calls) - stage_calls, "activated": live["activated"], '
+            '"current": os.readlink(live_root / "current")}))'
+        )
+        out = subprocess.check_output(
+            [sys.executable, '-I', '-c', probe, str(ROOT / 'tools/install'), str(HERE),
+             str(manifest), str(archive), checksum, target, str(self.root)],
+            text=True,
+        )
+        data = json.loads(out)
+        self.assertEqual(data['stage_calls'], 0)
+        self.assertTrue(data['staged_exists'])
+        self.assertGreater(data['live_calls'], 0)
+        self.assertTrue(data['activated'])
+        self.assertTrue(data['current'].endswith(self.head))
+
+    def test_staging_and_live_failure_paths_keep_existing_data_for_safe_retry(self):
+        manifest_a, archive_a, checksum_a, target = self._single_bundle(version='0.0.98')
+        (self.repo / 'README.md').write_text('Synthetic second build.\n')
+        self.git(self.repo, 'add', 'README.md')
+        self.git(self.repo, 'commit', '-m', 'Synthetic second build')
+        self.head = self.git(self.repo, 'rev-parse', 'HEAD')
+        manifest_b, archive_b, checksum_b, _ = self._single_bundle(version='0.0.99')
+
+        probe = (
+            'import json, os, pathlib, sys; '
+            'sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2]); '
+            'import install as installer, candidate; '
+            'ma, aa, ca, mb, ab, cb, t, root = sys.argv[3:11]; '
+            'root = pathlib.Path(root); live_root = root / "live"; '
+            'first = installer.install(ma, aa, ca, live_root, t, stage_only=False); '
+            'orig_link = os.readlink(live_root / "current"); '
+            'orig_manifest = (pathlib.Path(orig_link) / "install-manifest.json").read_bytes(); '
+            'orig_assets = {a["path"]: (pathlib.Path(orig_link) / a["path"]).read_bytes() '
+            'for a in json.loads(orig_manifest)["assets"]}; '
+            'bad_archive = root / "corrupt.tar.gz"; bad_archive.write_bytes(b"truncated"); '
+            'read_failed = False\n'
+            'try:\n'
+            '    installer.install(mb, bad_archive, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'except installer.Refused:\n'
+            '    read_failed = True\n'
+            'real_fsync = os.fsync\n'
+            'def fail_fsync(fd):\n'
+            '    raise OSError("simulated partial write")\n'
+            'os.fsync = fail_fsync\n'
+            'write_failed = False\n'
+            'try:\n'
+            '    installer.install(mb, ab, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'except OSError:\n'
+            '    write_failed = True\n'
+            'finally:\n'
+            '    os.fsync = real_fsync\n'
+            'builds_dir = live_root / "state/service/builds"\n'
+            'leftover_stage = [p.name for p in builds_dir.iterdir() if p.name.startswith(".stage-")]\n'
+            'preserved = (os.readlink(live_root / "current") == orig_link '
+            'and (pathlib.Path(orig_link) / "install-manifest.json").read_bytes() == orig_manifest '
+            'and all((pathlib.Path(orig_link) / p).read_bytes() == b for p, b in orig_assets.items()))\n'
+            'retry = installer.install(mb, ab, cb, live_root, t, stage_only=False, sync_files=False)\n'
+            'keep = root / "stage-keep"; keep.mkdir()\n'
+            'stage_blocked = False\n'
+            'try:\n'
+            '    candidate.stage(pathlib.Path(mb), bad_archive, cb, t, keep=keep)\n'
+            'except candidate.Blocked as exc:\n'
+            '    stage_blocked = exc.reasons == ["artifact_archive"]\n'
+            'leftover_keep = list(keep.iterdir())\n'
+            'stage_retry = candidate.stage(pathlib.Path(mb), pathlib.Path(ab), cb, t, keep=keep)\n'
+            'print(json.dumps({"read_failed": read_failed, "write_failed": write_failed, '
+            '"leftover_stage": leftover_stage, "preserved": preserved, '
+            '"retry_current": os.readlink(live_root / "current"), "retry_build": retry["build"], '
+            '"stage_blocked": stage_blocked, "leftover_keep": len(leftover_keep), '
+            '"stage_retry_exists": stage_retry.is_dir()}))'
+        )
+        out = subprocess.check_output(
+            [sys.executable, '-I', '-c', probe, str(ROOT / 'tools/install'), str(HERE),
+             str(manifest_a), str(archive_a), checksum_a, str(manifest_b), str(archive_b), checksum_b,
+             target, str(self.root)],
+            text=True,
+        )
+        data = json.loads(out)
+        self.assertTrue(data['read_failed'])
+        self.assertTrue(data['write_failed'])
+        self.assertEqual(data['leftover_stage'], [])
+        self.assertTrue(data['preserved'])
+        self.assertEqual(data['retry_current'], data['retry_build'])
+        self.assertTrue(data['stage_blocked'])
+        self.assertEqual(data['leftover_keep'], 0)
+        self.assertTrue(data['stage_retry_exists'])
 
 
 if __name__ == '__main__':

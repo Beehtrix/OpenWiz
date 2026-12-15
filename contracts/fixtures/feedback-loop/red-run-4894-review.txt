@@ -1,0 +1,1046 @@
+Red run (#4894 review R1, R2), before the checker and contract changes.
+Command: python3 -I contracts/fixtures/feedback-loop/test_check.py
+
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+======================================================================
+FAIL: test_the_fixtures_and_template_hold_and_cover_the_loop (__main__.Fixtures.test_the_fixtures_and_template_hold_and_cover_the_loop)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 21, in test_the_fixtures_and_template_hold_and_cover_the_loop
+    self.assertEqual(check.check(ROOT), [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[431 chars]ase'] != []
+
+First list contains 6 additional elements.
+First extra element 0:
+"released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
++ []
+- ['released-after-cut.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released-closed-earlier.json: unreadable: a release must have exactly the '
+-  "keys ['published', 'version']",
+-  'released-unpublished.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'fixtures: no released case',
+-  'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_a_case_with_an_unknown_or_repeated_key_is_refused (__main__.PlantedBreaks.test_a_case_with_an_unknown_or_repeated_key_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 124, in test_a_case_with_an_unknown_or_repeated_key_is_refused
+    self.refused(case('landed', lambda d: d['expect'].update(note='x')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "landed.json: unreadable: a landed expectation must have exactly the keys ['posts']",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'fixtures: no landed case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["lan[77 chars]']", "released-after-cut.json: unreadable: a r[459 chars]ase'] != ["lan[77 chars]']", 'fixtures: no landed case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no landed case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 741 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_failed_criterion_never_goes_to_a_fleet (__main__.PlantedBreaks.test_a_failed_criterion_never_goes_to_a_fleet)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 59, in test_a_failed_criterion_never_goes_to_a_fleet
+    self.refused(case('triage-to-a-fleet', lambda d: d['input']['criteria'].update(no_instructions=False)),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'triage-to-a-fleet.json: outcome must be held', 'fixtures: no to a fleet case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[511 chars]ase'] != ['triage-to-a-fleet.json: outcome must be [33 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-to-a-fleet.json: outcome must be held'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 689 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_failed_customer_fixture_read_can_be_retried_without_changing_data (__main__.PlantedBreaks.test_a_failed_customer_fixture_read_can_be_retried_without_changing_data)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 216, in test_a_failed_customer_fixture_read_can_be_retried_without_changing_data
+    self.assertEqual(planted(verify), [])
+                     ~~~~~~~^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 31, in planted
+    edit(root)
+    ~~~~^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 213, in verify
+    self.assertEqual(check.check(root), [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[431 chars]ase'] != []
+
+First list contains 6 additional elements.
+First extra element 0:
+"released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
++ []
+- ['released-after-cut.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released-closed-earlier.json: unreadable: a release must have exactly the '
+-  "keys ['published', 'version']",
+-  'released-unpublished.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'fixtures: no released case',
+-  'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_a_fix_that_missed_the_release_cut_closes_nothing (__main__.PlantedBreaks.test_a_fix_that_missed_the_release_cut_closes_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 269, in test_a_fix_that_missed_the_release_cut_closes_nothing
+    self.refused(case('released', lambda d: d['input']['release'].update(contains=[])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 f'released.json: comments must be [], the case expects {fixed}',
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'released.json: closes must be [], the case expects [9110]',
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'released.json: follow_up must be [], the case expects [9110]', 'fixtures: no released case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a release mu[422 chars]ase'] != ["released.json: comments must be [], the case expe[183 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a release mu[45 chars]on']"
+"released.json: comments must be [], the case expe[27 chars].']]"
+
+First list contains 2 additional elements.
+First extra element 4:
+'fixtures: no released case'
+
+Diff is 845 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_from_a_user_brief_names_the_report_on_the_non_closing_line_only (__main__.PlantedBreaks.test_a_from_a_user_brief_names_the_report_on_the_non_closing_line_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 239, in test_a_from_a_user_brief_names_the_report_on_the_non_closing_line_only
+    self.refused(case('triage-from-a-user-to-a-fleet', drop),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'triage-from-a-user-to-a-fleet.json: the brief must carry the non-closing report line once')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[524 chars]ase'] != ['triage-from-a-user-to-a-fleet.json: the [46 chars]nce']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-from-a-user-to-a-fleet.json: the [45 chars]once'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 782 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_from_a_user_issue_is_a_report_only_from_a_record_author (__main__.PlantedBreaks.test_a_from_a_user_issue_is_a_report_only_from_a_record_author)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 219, in test_a_from_a_user_issue_is_a_report_only_from_a_record_author
+    self.refused(case('from-a-user-report', lambda d: d['input']['issue'].update(author='synthetic-user')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'from-a-user-report.json: is_report is False, the case expects True', 'fixtures: no from a user case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['fro[61 chars]ue', "released-after-cut.json: unreadable: a r[464 chars]ase'] != ['fro[61 chars]ue', 'fixtures: no from a user case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no from a user case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 739 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_from_a_user_report_keeps_its_label_and_never_takes_feedback (__main__.PlantedBreaks.test_a_from_a_user_report_keeps_its_label_and_never_takes_feedback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 230, in test_a_from_a_user_report_keeps_its_label_and_never_takes_feedback
+    self.refused(case('triage-from-a-user-to-a-fleet', lambda d: d['expect'].update(report_labels=['feedback'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "triage-from-a-user-to-a-fleet.json: the report must be labelled exactly ['from-a-user']")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a re[521 chars]ase'] != ["triage-from-a-user-to-a-fleet.json: the r[43 chars]r']"]
+
+First differing element 0:
+"released-after-cut.json: unreadable: a re[53 chars]on']"
+"triage-from-a-user-to-a-fleet.json: the r[42 chars]er']"
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 776 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_held_report_keeps_needs_triage (__main__.PlantedBreaks.test_a_held_report_keeps_needs_triage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 79, in test_a_held_report_keeps_needs_triage
+    self.refused(case('triage-held-too-big', lambda d: d['expect'].update(report_labels=['feedback'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "triage-held-too-big.json: the report must be labelled exactly ['feedback', 'needs-triage']")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a re[524 chars]ase'] != ["triage-held-too-big.json: the report must[46 chars]e']"]
+
+First differing element 0:
+"released-after-cut.json: unreadable: a re[53 chars]on']"
+"triage-held-too-big.json: the report must[45 chars]ge']"
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 782 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_marker_counts_only_as_the_last_line (__main__.PlantedBreaks.test_a_marker_counts_only_as_the_last_line)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 120, in test_a_marker_counts_only_as_the_last_line
+    self.refused(case('not-a-report', lambda d: d['expect'].update(is_report=True)),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'not-a-report.json: is_report is False, the case expects True')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['not[53 chars]True', "released-after-cut.json: unreadable: a[433 chars]ase'] != ['not[53 chars]True']
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 790 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_merge_never_closes_a_from_a_user_report (__main__.PlantedBreaks.test_a_merge_never_closes_a_from_a_user_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 287, in test_a_merge_never_closes_a_from_a_user_report
+    self.refused(case('released', lambda d: d['input']['pull_requests'][0]['closes'].append(
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'Closes openwizdev/OpenWiz#9110')),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        'released.json: a pull request closes from-a-user report #9110 before its release')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[431 chars]ase'] != ['released.json: a pull request closes fro[37 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'released.json: a pull request closes fro[36 chars]ease'
+
+First list contains 5 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
++ ['released.json: a pull request closes from-a-user report #9110 before its '
++  'release']
+- ['released-after-cut.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released-closed-earlier.json: unreadable: a release must have exactly the '
+-  "keys ['published', 'version']",
+-  'released-unpublished.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'fixtures: no released case',
+-  'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_a_not_yet_published_version_posts_nothing (__main__.PlantedBreaks.test_a_not_yet_published_version_posts_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 292, in test_a_not_yet_published_version_posts_nothing
+    self.refused(case('released-unpublished', lambda d: d['input']['release'].update(published=True)),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "released-unpublished.json: comments must be [[9110, 'Fixed in 9.5.0.']], the case expects []",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'released-unpublished.json: closes must be [9110], the case expects []',
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'released-unpublished.json: follow_up must be [9110], the case expects []',
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'fixtures: no release posts nothing case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a release mus[421 chars]ase'] != ["released-unpublished.json: comments must be [[9110[231 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a release mus[44 chars]on']"
+"released-unpublished.json: comments must be [[9110[38 chars]s []"
+
+First list contains 2 additional elements.
+First extra element 4:
+'fixtures: no released case'
+
+Diff is 780 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_report_link_counts_only_from_a_record_author_and_last (__main__.PlantedBreaks.test_a_report_link_counts_only_from_a_record_author_and_last)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 105, in test_a_report_link_counts_only_from_a_record_author_and_last
+    self.refused(case('report-link-forged', lambda d: d['input']['issue'].update(author='synthetic-maintainer')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'report-link-forged.json: report is 9101, the case expects None', 'fixtures: no forged link case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[530 chars]ase'] != ['report-link-forged.json: report is 9101,[52 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'report-link-forged.json: report is 9101,[18 chars]None'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 814 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_a_second_merge_posts_nothing (__main__.PlantedBreaks.test_a_second_merge_posts_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 83, in test_a_second_merge_posts_nothing
+    self.refused(case('landed-second-merge', lambda d: d['expect']['posts'].append([9101, 'x'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed-second-merge.json: posts must be []')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['lan[35 chars]e []', "released-after-cut.json: unreadable: a[433 chars]ase'] != ['lan[35 chars]e []']
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 718 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_an_instruction_carrying_report_is_held (__main__.PlantedBreaks.test_an_instruction_carrying_report_is_held)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 66, in test_an_instruction_carrying_report_is_held
+    self.refused(case('triage-held-instruction', send), 'triage-held-instruction.json: outcome must be fleet')
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[486 chars]ase'] != ['triage-held-instruction.json: outcome must be fleet']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-held-instruction.json: outcome must be fleet'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 754 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_facts_line_refuses_line_over_1024_characters (__main__.PlantedBreaks.test_facts_line_refuses_line_over_1024_characters)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 373, in test_facts_line_refuses_line_over_1024_characters
+    self._expect_facts_refused(self._replace_facts_line(long_facts))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_log_counts_without_log_section_or_with_wrong_count (__main__.PlantedBreaks.test_facts_line_refuses_log_counts_without_log_section_or_with_wrong_count)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 393, in test_facts_line_refuses_log_counts_without_log_section_or_with_wrong_count
+    self._expect_facts_refused(case('report-with-facts', strip_log_keep_log_lines))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_private_looking_values (__main__.PlantedBreaks.test_facts_line_refuses_private_looking_values) (line='OpenWiz feedback facts {"v":1,"model":"192.168.1.1"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 384, in test_facts_line_refuses_private_looking_values
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_private_looking_values (__main__.PlantedBreaks.test_facts_line_refuses_private_looking_values) (line='OpenWiz feedback facts {"v":1,"model":"ghp_synthetic000000"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 384, in test_facts_line_refuses_private_looking_values
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_private_looking_values (__main__.PlantedBreaks.test_facts_line_refuses_private_looking_values) (line='OpenWiz feedback facts {"v":1,"model":"sk-synthetic000000"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 384, in test_facts_line_refuses_private_looking_values
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_private_looking_values (__main__.PlantedBreaks.test_facts_line_refuses_private_looking_values) (line='OpenWiz feedback facts {"v":1,"model":"thr_synthetic123"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 384, in test_facts_line_refuses_private_looking_values
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_repeated_key (__main__.PlantedBreaks.test_facts_line_refuses_repeated_key)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 316, in test_facts_line_refuses_repeated_key
+    self._expect_facts_refused(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        self._replace_facts_line('OpenWiz feedback facts {"v":1,"kind":"bug","kind":"idea"}'))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_two_facts_lines (__main__.PlantedBreaks.test_facts_line_refuses_two_facts_lines)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 368, in test_facts_line_refuses_two_facts_lines
+    self._expect_facts_refused(case('report-with-facts', duplicate))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_unknown_key (__main__.PlantedBreaks.test_facts_line_refuses_unknown_key)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 312, in test_facts_line_refuses_unknown_key
+    self._expect_facts_refused(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        self._replace_facts_line('OpenWiz feedback facts {"v":1,"extra":"bad"}'))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":2}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":true}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"kind":"bug"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"kind":"feature"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"area":"Launch_Fleet"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"openwiz":"0.1"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"skill":"0.4.0"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"os":"freebsd"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"arch":"riscv64"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"model":"claude opus"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"log_lines":41}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"redactions":10000}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"log_lines":true}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v": 1}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_value_outside_pattern_or_type (__main__.PlantedBreaks.test_facts_line_refuses_value_outside_pattern_or_type) (line='OpenWiz feedback facts {"v":1,"host":"clöud"}')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 343, in test_facts_line_refuses_value_outside_pattern_or_type
+    self._expect_facts_refused(self._replace_facts_line(line))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_wrong_key_order (__main__.PlantedBreaks.test_facts_line_refuses_wrong_key_order)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 320, in test_facts_line_refuses_wrong_key_order
+    self._expect_facts_refused(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        self._replace_facts_line('OpenWiz feedback facts {"v":1,"area":"cli","kind":"bug"}'))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_facts_line_refuses_wrong_place (__main__.PlantedBreaks.test_facts_line_refuses_wrong_place)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 350, in test_facts_line_refuses_wrong_place
+    self._expect_facts_refused(case('report-with-facts', move_to_top))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 307, in _expect_facts_refused
+    self.assertEqual(len(found), 2, found)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 != 2 : ["released-after-cut.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']", "released-unpublished.json: unreadable: a release must have exactly the keys ['published', 'version']", "released.json: unreadable: a release must have exactly the keys ['published', 'version']", "report-with-facts.json: facts is None, the case expects {'v': 1, 'kind': 'bug', 'area': 'launch-fleet', 'openwiz': '0.1.1', 'wizskills': '0.4.0', 'skill': 'feedback@0.4.0', 'os': 'linux', 'arch': 'x86_64', 'host': 'cloudroom', 'driver': 'cloudroom', 'harness': 'claude-code', 'model': 'claude-opus-5-5', 'log_lines': 2, 'redactions': 2}", 'fixtures: no facts case', 'fixtures: no released case', 'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_no_landed_comment_without_a_version_or_a_merge (__main__.PlantedBreaks.test_no_landed_comment_without_a_version_or_a_merge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 95, in test_no_landed_comment_without_a_version_or_a_merge
+    self.refused(case('landed', lambda d: d['input']['issues']['9101'].update(milestone='next')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed.json: posts must be []', 'fixtures: no landed case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['lan[24 chars][]', "released-after-cut.json: unreadable: a r[459 chars]ase'] != ['lan[24 chars][]', 'fixtures: no landed case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no landed case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 651 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_only_a_full_closing_line_reaches_the_destination (__main__.PlantedBreaks.test_only_a_full_closing_line_reaches_the_destination)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 116, in test_only_a_full_closing_line_reaches_the_destination
+    self.refused(case('landed', lambda d: d['input']['pull_request'].update(closes=['Closes #9106', 'Closes #9101'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed.json: posts must be []', 'fixtures: no landed case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['lan[24 chars][]', "released-after-cut.json: unreadable: a r[459 chars]ase'] != ['lan[24 chars][]', 'fixtures: no landed case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no landed case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 651 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_only_a_record_authors_landed_comment_counts (__main__.PlantedBreaks.test_only_a_record_authors_landed_comment_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 89, in test_only_a_record_authors_landed_comment_counts
+    self.refused(case('landed-second-merge', forge),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed-second-merge.json: posts must be [[9101, '
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "'Landed: the fix for this report merged in openwizdev/OpenWiz#9202 and will ship in OpenWiz 9.4.2.']]",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'fixtures: no second merge case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["lan[144 chars]]]", "released-after-cut.json: unreadable: a r[465 chars]ase'] != ["lan[144 chars]]]", 'fixtures: no second merge case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no second merge case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 832 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_brief_copies_no_link_or_code_from_the_report (__main__.PlantedBreaks.test_the_brief_copies_no_link_or_code_from_the_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 72, in test_the_brief_copies_no_link_or_code_from_the_report
+    self.refused(case('triage-to-a-fleet', copy), 'triage-to-a-fleet.json: the brief copies a link or code from the report')
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[506 chars]ase'] != ['triage-to-a-fleet.json: the brief copies[28 chars]ort']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-to-a-fleet.json: the brief copies[27 chars]port'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 834 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_from_a_user_label_must_match_exactly (__main__.PlantedBreaks.test_the_from_a_user_label_must_match_exactly)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 226, in test_the_from_a_user_label_must_match_exactly
+    self.refused(case('from-a-user-report', lambda d: d['input']['issue'].update(labels=['From-a-user'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'from-a-user-report.json: is_report is False, the case expects True', 'fixtures: no from a user case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['fro[61 chars]ue', "released-after-cut.json: unreadable: a r[464 chars]ase'] != ['fro[61 chars]ue', 'fixtures: no from a user case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no from a user case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 739 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_landed_comment_follows_the_brief_link (__main__.PlantedBreaks.test_the_landed_comment_follows_the_brief_link)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 101, in test_the_landed_comment_follows_the_brief_link
+    self.refused(case('landed', lambda d: d['input']['pull_request'].update(closes=['Closes openwizdev/OpenWiz#9101'])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed.json: posts must be []', 'fixtures: no landed case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['lan[24 chars][]', "released-after-cut.json: unreadable: a r[459 chars]ase'] != ['lan[24 chars][]', 'fixtures: no landed case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no landed case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 651 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_landed_comment_names_the_pull_request_in_full (__main__.PlantedBreaks.test_the_landed_comment_names_the_pull_request_in_full)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 112, in test_the_landed_comment_names_the_pull_request_in_full
+    self.refused(case('landed', lambda d: d['input']['pull_request'].update(repository='synthetic-org/WizSkills')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'landed.json: posts must be []', 'fixtures: no landed case')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['lan[24 chars][]', "released-after-cut.json: unreadable: a r[459 chars]ase'] != ['lan[24 chars][]', 'fixtures: no landed case']
+
+First differing element 1:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'fixtures: no landed case'
+
+First list contains 6 additional elements.
+First extra element 2:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 651 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_non_closing_line_is_only_for_from_a_user_reports (__main__.PlantedBreaks.test_the_non_closing_line_is_only_for_from_a_user_reports)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 251, in test_the_non_closing_line_is_only_for_from_a_user_reports
+    self.refused(case('triage-to-a-fleet', add),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'triage-to-a-fleet.json: only a from-a-user brief carries the non-closing report line')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[519 chars]ase'] != ['triage-to-a-fleet.json: only a from-a-us[41 chars]ine']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-to-a-fleet.json: only a from-a-us[40 chars]line'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 762 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_private_follow_up_does_not_wait_on_the_open_issue (__main__.PlantedBreaks.test_the_private_follow_up_does_not_wait_on_the_open_issue)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 280, in test_the_private_follow_up_does_not_wait_on_the_open_issue
+    self.refused(case('released-closed-earlier', lambda d: d['expect'].update(follow_up=[])),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'released-closed-earlier.json: follow_up must be [9110], the case expects []')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[431 chars]ase'] != ['released-closed-earlier.json: follow_up [32 chars] []']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'released-closed-earlier.json: follow_up [31 chars]s []'
+
+First list contains 5 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
++ ['released-closed-earlier.json: follow_up must be [9110], the case expects []']
+- ['released-after-cut.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released-closed-earlier.json: unreadable: a release must have exactly the '
+-  "keys ['published', 'version']",
+-  'released-unpublished.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'released.json: unreadable: a release must have exactly the keys '
+-  "['published', 'version']",
+-  'fixtures: no released case',
+-  'fixtures: no release posts nothing case']
+
+======================================================================
+FAIL: test_the_release_closes_a_fixed_from_a_user_report_once (__main__.PlantedBreaks.test_the_release_closes_a_fixed_from_a_user_report_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 259, in test_the_release_closes_a_fixed_from_a_user_report_once
+    self.refused(case('released', lambda d: d['input']['release'].update(published=False)), *nothing)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a release mu[422 chars]ase'] != ["released.json: comments must be [], the case expe[183 chars]ase']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a release mu[45 chars]on']"
+"released.json: comments must be [], the case expe[27 chars].']]"
+
+First list contains 2 additional elements.
+First extra element 4:
+'fixtures: no released case'
+
+Diff is 845 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_template_asks_only_for_public_words (__main__.PlantedBreaks.test_the_template_asks_only_for_public_words)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 140, in test_the_template_asks_only_for_public_words
+    self.assertEqual(len(found), 2)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+AssertionError: 8 != 2
+
+======================================================================
+FAIL: test_the_template_includes_optional_version_and_setup_fields (__main__.PlantedBreaks.test_the_template_includes_optional_version_and_setup_fields)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 177, in test_the_template_includes_optional_version_and_setup_fields
+    self.refused(template('    id: version\n', '    id: os-version\n'),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "template: the template fields must be exactly "
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<12 lines>...
+                 "{'type': 'input', 'id': 'setup', 'required': False}, "
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 "{'type': 'checkboxes', 'id': 'public-words', 'required': True}]")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a re[1295 chars]e}]"] != ["template: the template fields must be exa[817 chars]e}]"]
+
+First differing element 0:
+"released-after-cut.json: unreadable: a re[53 chars]on']"
+"template: the template fields must be exa[816 chars]ue}]"
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 1544 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_the_template_keeps_the_approved_warning_and_confirmation (__main__.PlantedBreaks.test_the_template_keeps_the_approved_warning_and_confirmation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 157, in test_the_template_keeps_the_approved_warning_and_confirmation
+    self.refused(template(warning, 'Paste private logs here.'),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'template: the template must carry exactly the approved warning')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[497 chars]ing'] != ['template: the template must carry exactl[19 chars]ing']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'template: the template must carry exactl[18 chars]ning'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 668 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_triage_posts_no_comment_on_the_report (__main__.PlantedBreaks.test_triage_posts_no_comment_on_the_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "contracts/fixtures/feedback-loop/test_check.py", line 75, in test_triage_posts_no_comment_on_the_report
+    self.refused(case('triage-held-too-big', lambda d: d['expect']['report_comments'].append('Thanks!')),
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 'triage-held-too-big.json: triage posts no comment on the report')
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "contracts/fixtures/feedback-loop/test_check.py", line 56, in refused
+    self.assertEqual(planted(edit), list(expected))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["released-after-cut.json: unreadable: a r[498 chars]ase'] != ['triage-held-too-big.json: triage posts n[20 chars]ort']
+
+First differing element 0:
+"released-after-cut.json: unreadable: a r[54 chars]on']"
+'triage-held-too-big.json: triage posts n[19 chars]port'
+
+First list contains 6 additional elements.
+First extra element 1:
+"released-closed-earlier.json: unreadable: a release must have exactly the keys ['published', 'version']"
+
+Diff is 802 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 38 tests in 0.948s
+
+FAILED (failures=55)
+exit 1

@@ -1,0 +1,34 @@
+$ python3 -I docs/evidence/3879/check_runbook.py docs/launch/0.2.0
+# at 539fe71f, before runbook.md exists
+post files: 6 (6 named, 0 in video/)
+FAIL runbook.md is missing
+FAIL dev-to.md: in the schedule 0 times, want 1
+FAIL indie-hackers.md: in the schedule 0 times, want 1
+FAIL product-hunt.md: in the schedule 0 times, want 1
+FAIL reddit.md: in the schedule 0 times, want 1
+FAIL show-hn.md: in the schedule 0 times, want 1
+FAIL x.md: in the schedule 0 times, want 1
+FAIL video/: no 9 AM batch row
+FAIL the release-published check does not come before the schedule
+FAIL support does not route to GitHub issues and discussions via feedback-triage drafts
+result: red
+exit=1
+
+$ python3 -I docs/evidence/3879/check_runbook.py docs/launch/0.2.0
+# round-2 red at 1fe442ac, before R1-R4 fixes (test_runbook.py: 6/6 FAILED, exit=1)
+post files: 6 (6 named, 0 in video/)
+FAIL R1: intro bans all scheduling instead of permitting owner native platform controls
+FAIL R1: product-hunt.md must use advance scheduling, maker comment in launch editor, and 12:01 AM live verification
+FAIL R1: preflight must pick a future weekday for advance Product Hunt scheduling
+FAIL R2: preflight must update both dated Post: lines in reddit.md
+FAIL R2: missing per-subreddit receipt rules in docs/evidence/3882/
+FAIL R2: missing shared TOML header update rule for reddit.md
+FAIL R2: Section 3 must instruct resuming from docs/evidence/3882/ receipts without overwriting existing receipts
+FAIL R4: preflight must read the 0.2.0 changelog entry from the verified v0.2.0 release tag, not main
+FAIL R4: preflight must extract the 0.2.0 entry from the verified v0.2.0 tag and pass it to check_posts.py
+FAIL R4: A2 must check claims against the verified v0.2.0 tag's 0.2.0 changelog entry
+FAIL R3: support names non-shipped skill feedback-triage (historical-only)
+FAIL R3: support must document the shipped triage skill under contracts/feedback-loop.v1.md for issues
+FAIL R3: support must document an owner-triggered draft-only handoff for GitHub Discussions
+result: red
+exit=1

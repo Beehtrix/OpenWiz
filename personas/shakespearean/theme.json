@@ -1,0 +1,11 @@
+{
+  "schema": "openwiz.persona.v1",
+  "id": "shakespearean",
+  "light": {"background": "#FAF5EA", "surface": "#FFFDF7", "text": "#2B1D14", "muted": "#6B5443", "accent": "#8C2F39", "border": "#DCCDB4"},
+  "dark": {"background": "#1A1410", "surface": "#261D17", "text": "#F7EEDD", "muted": "#C2AD92", "accent": "#E0A458", "border": "#4A3A2C"},
+  "sounds": {
+    "needs_you": {"waveform": "sine", "frequency_hz": 392, "duration_ms": 180, "gain": 0.05},
+    "status": {"waveform": "sine", "frequency_hz": 294, "duration_ms": 120, "gain": 0.03}
+  },
+  "room": {"palette": ["#1A1410", "#E0A458", "#8C2F39"], "lighting": "warm candlelight on a timber stage", "mood": ["theatrical", "warm"]}
+}

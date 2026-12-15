@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use openwiz_cli::state::{StartFileStore, default_state_dir};
+use openwiz_cli::state::{
+    StartFileStore, default_state_dir, default_state_dir_for_exe, packaged_state_dir_for_exe,
+};
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -241,5 +243,94 @@ fn no_path_trick_puts_the_record_inside_a_repository() {
         0,
         "nothing written in the repository"
     );
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn packaged_state_dir_resolves_symlinks_and_rejects_untrusted_layouts() {
+    let base = run_root().join("m5021_packaged_rules");
+    let _ = fs::remove_dir_all(&base);
+    let root = base.join("root");
+    let state = root.join("state");
+    let commit = "b".repeat(40);
+    let build = state.join("service/builds").join(&commit);
+    private_dir_all(&build.join("runtime"));
+    private_dir_all(&base.join("bin"));
+    let exe = build.join("openwiz");
+    fs::write(&exe, b"bin").unwrap();
+    let manifest = build.join("install-manifest.json");
+    let stamp = build.join("runtime/openwiz-build.txt");
+    fs::write(&manifest, "{}\n").unwrap();
+    fs::write(&stamp, "openwiz.package.v1\n").unwrap();
+    std::os::unix::fs::symlink(&build, root.join("current")).unwrap();
+    std::os::unix::fs::symlink(root.join("current/openwiz"), base.join("bin/openwiz")).unwrap();
+
+    let canonical_state = state.canonicalize().unwrap();
+    assert_eq!(
+        packaged_state_dir_for_exe(&base.join("bin/openwiz")).as_deref(),
+        Some(canonical_state.as_path())
+    );
+    assert_eq!(
+        default_state_dir_for_exe(
+            &env(&[("HOME", "/synthetic-home")]),
+            Some(&root.join("current/openwiz"))
+        )
+        .unwrap(),
+        canonical_state
+    );
+    assert_eq!(
+        default_state_dir_for_exe(&env(&[]), Some(&root.join("current/openwiz"))).unwrap(),
+        canonical_state
+    );
+    assert_eq!(
+        default_state_dir_for_exe(
+            &env(&[
+                ("HOME", "/synthetic-home"),
+                ("OPENWIZ_STATE_DIR", "/synthetic-override"),
+            ]),
+            Some(&root.join("current/openwiz")),
+        )
+        .unwrap(),
+        PathBuf::from("/synthetic-override")
+    );
+
+    let outside = base.join("outside.json");
+    fs::write(&outside, "{}\n").unwrap();
+    fs::remove_file(&manifest).unwrap();
+    std::os::unix::fs::symlink(&outside, &manifest).unwrap();
+    assert_eq!(packaged_state_dir_for_exe(&exe), None);
+    fs::remove_file(&manifest).unwrap();
+    fs::write(&manifest, "{}\n").unwrap();
+
+    fs::remove_file(&stamp).unwrap();
+    assert_eq!(packaged_state_dir_for_exe(&exe), None);
+    fs::write(&stamp, "openwiz.package.v1\n").unwrap();
+
+    private_dir_all(&base.join("repo/.git"));
+    let repo_build = base.join("repo/state/service/builds").join(&commit);
+    private_dir_all(&repo_build.join("runtime"));
+    fs::write(repo_build.join("openwiz"), b"bin").unwrap();
+    fs::write(repo_build.join("install-manifest.json"), "{}\n").unwrap();
+    fs::write(
+        repo_build.join("runtime/openwiz-build.txt"),
+        "openwiz.package.v1\n",
+    )
+    .unwrap();
+    assert_eq!(
+        packaged_state_dir_for_exe(&repo_build.join("openwiz")),
+        None
+    );
+
+    let bad_build = state.join("service/builds/not-a-commit");
+    private_dir_all(&bad_build.join("runtime"));
+    fs::write(bad_build.join("openwiz"), b"bin").unwrap();
+    fs::write(bad_build.join("install-manifest.json"), "{}\n").unwrap();
+    fs::write(
+        bad_build.join("runtime/openwiz-build.txt"),
+        "openwiz.package.v1\n",
+    )
+    .unwrap();
+    assert_eq!(packaged_state_dir_for_exe(&bad_build.join("openwiz")), None);
+
     let _ = fs::remove_dir_all(&base);
 }

@@ -1,0 +1,33 @@
+# Review R1-R3 red run at parent 4a0ce0c (tests only, no fix).
+# cargo test -p openwiz-core --lib loops::cron; cargo test -p openwiz-tests --test cli-agent loop_cron
+test loops::cron::tests::a_commented_marker_line_is_user_text_and_never_the_managed_job ... FAILED
+test loops::cron::tests::a_crontab_zone_assignment_or_unknown_machine_zone_refuses_the_cron_runner ... ok
+test loops::cron::tests::named_secrets_and_harness_login_are_granted_but_env_and_all_are_refused ... FAILED
+test loops::cron::tests::one_shot_deadlines_are_kept_bounded_and_never_in_the_past ... ok
+test loops::cron::tests::retry_replaces_only_the_marked_line_and_refuses_a_duplicate_marker ... ok
+test loops::cron::tests::units_escape_percent_dollar_and_quotes ... ok
+test loops::cron::tests::starters_need_a_known_harness_and_shell_safe_text ... ok
+thread 'loops::cron::tests::a_commented_marker_line_is_user_text_and_never_the_managed_job' panicked at crates/core/src/loops/cron.rs:556:13:
+  left: ("SHELL=/bin/sh\n15 9 * * 1-5 openwiz loop fire syn-digest --project '<tmp>' --starter t3 # Synthetic digest [wizloop:syn-digest]\n5 8 * * * /usr/bin/true\n", Update)
+ right: ("SHELL=/bin/sh\n# 15 9 * * 1-5 openwiz loop fire syn-digest --project '<tmp>' --starter t3 # Synthetic digest [wizloop:syn-digest]\n5 8 * * * /usr/bin/true\n15 9 * * 1-5 openwiz loop fire syn-digest --project '<tmp>' --starter t3 # Synthetic digest [wizloop:syn-digest]\n", Create)
+thread 'loops::cron::tests::named_secrets_and_harness_login_are_granted_but_env_and_all_are_refused' panicked at crates/core/src/loops/cron.rs:585:9:
+  left: Err(Refusal { code: "cron-secrets", field: "secrets", message: "the starter or check cannot receive exactly these grants" })
+ right: Ok("t3")
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.00s
+test loop_cron::loop_cron_apply_keeps_a_commented_marker_line_byte_identical ... FAILED
+test loop_cron::loop_cron_apply_without_starter_is_refused_and_writes_nothing ... ok
+test loop_cron::loop_cron_apply_changes_only_the_marked_line_and_retries_safely ... ok
+test loop_cron::loop_cron_grants_named_secrets_and_a_harness_login ... FAILED
+test loop_cron::loop_cron_reads_a_bsd_empty_crontab_as_empty ... FAILED
+test loop_cron::loop_cron_systemd_apply_writes_only_its_pair_then_enables_and_reads_back ... ok
+test loop_cron::loop_cron_every_pinned_case_plans_its_exact_bytes_or_refusal ... ok
+thread 'loop_cron::loop_cron_apply_keeps_a_commented_marker_line_byte_identical' panicked at tests/cli-agent/loop_cron.rs:470:5:
+  left: (5, Some("refused"))
+ right: (0, Some("updated"))
+thread 'loop_cron::loop_cron_grants_named_secrets_and_a_harness_login' panicked at tests/cli-agent/loop_cron.rs:390:25:
+  left: (5, Some("refused"))
+ right: (0, Some("create"))
+thread 'loop_cron::loop_cron_reads_a_bsd_empty_crontab_as_empty' panicked at tests/cli-agent/loop_cron.rs:337:5:
+  left: 5
+ right: 0
+test result: FAILED. 4 passed; 3 failed; 0 ignored; 0 measured; 194 filtered out; finished in 2.27s

@@ -146,20 +146,6 @@ fn targets() -> Vec<(&'static str, Check)> {
                 openwiz_adapter_github::tick::document(b).ok(),
             )
         }),
-        ("plan_strict", |b| {
-            same_as_serde(
-                "plan::strict",
-                b,
-                openwiz_adapter_github::plan::strict(b).ok(),
-            )
-        }),
-        ("decisions_document", |b| {
-            same_as_serde(
-                "decisions::document",
-                b,
-                openwiz_adapter_github::decisions::document(b),
-            )
-        }),
         ("fleets_reads", |b| {
             let source = GitHubFleets::with_executor(supplied(b));
             let deadline = Instant::now() + Duration::from_secs(60);

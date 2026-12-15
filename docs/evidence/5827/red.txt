@@ -1,0 +1,7 @@
+$ python3 -I docs/evidence/5827/check.py
+FAIL: docs/run-card.md does not exist
+exit 1
+
+$ node buildDocs (WizSite docs-build.mjs against origin/main)
+docs-build: openwizdev/OpenWiz@f70d9e87f03fbe44aa11704051d1206802951a15: docs/run-card.md is missing at its pin
+exit 1

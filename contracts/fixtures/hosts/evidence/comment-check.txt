@@ -1,0 +1,9 @@
+Before, at 4275016 (the head CI's owned-paths job refused): python3 -I tools/comment-check/check.py diff --base origin/main
+comment-check: 6 disallowed comment(s) in added lines
+contracts/fixtures/hosts/test_fixtures.py:2: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+contracts/fixtures/hosts/test_fixtures.py:33: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+contracts/fixtures/hosts/test_fixtures.py:44: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+contracts/fixtures/hosts/test_fixtures.py:64: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+contracts/fixtures/hosts/test_fixtures.py:74: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+contracts/fixtures/hosts/test_fixtures.py:110: comment: a comment outside the allowed kinds: delete it, or turn what it meant into a name, a test or a check
+exit 1

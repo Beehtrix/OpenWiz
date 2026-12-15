@@ -27,6 +27,10 @@ pub struct Rules {
     pub(crate) merge: MergeRule,
     #[serde(skip)]
     pub(crate) fixers: [Option<AgentRule>; 2],
+    #[serde(skip)]
+    pub(crate) reviewer_candidates: Vec<AgentRule>,
+    #[serde(skip)]
+    pub(crate) fixer_candidates: Vec<AgentRule>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -42,6 +46,28 @@ struct Agents {
     builder_small: AgentRule,
     reviews: [Option<AgentRule>; 2],
     fixers: [Option<AgentRule>; 2],
+    reviewer_candidates: Vec<AgentRule>,
+    fixer_candidates: Vec<AgentRule>,
+}
+
+const MODELS_HEADER: [&str; 5] = [
+    "Role",
+    "Harness",
+    "Model",
+    "Effort",
+    "`room-cli thread spawn` flags",
+];
+const MODEL_ROLES: [&str; 5] = [
+    "Orchestrator",
+    "Builder",
+    "Reviewer",
+    "Small builder",
+    "Fixer",
+];
+
+fn agent_family(rule: &AgentRule) -> Option<super::BuilderFamily> {
+    let model = (!rule.model.is_empty()).then_some(rule.model.as_str());
+    super::BuilderFamily::of(&rule.harness, model)
 }
 
 fn setting(c: &Choice) -> Result<AgentRule, &'static str> {
@@ -62,11 +88,171 @@ fn setting(c: &Choice) -> Result<AgentRule, &'static str> {
 
 fn from_show(show: &Show) -> Result<Agents, &'static str> {
     let pick = |p: &Pick| p.choice.as_ref().map(setting).transpose();
+    let builder = setting(&show.roles.builder.choice)?;
+    let builder_small = setting(&show.roles.small_builder.choice)?;
+    let reviewer = setting(&show.roles.reviewer.choice)?;
+    let fixer = setting(&show.roles.fixer.choice)?;
     Ok(Agents {
-        builder: setting(&show.roles.builder.choice)?,
-        builder_small: setting(&show.roles.small_builder.choice)?,
+        builder: builder.clone(),
+        builder_small,
         reviews: [pick(&show.reviews.claude)?, pick(&show.reviews.gpt)?],
         fixers: [pick(&show.fixers.claude)?, pick(&show.fixers.gpt)?],
+        reviewer_candidates: vec![reviewer.clone(), builder],
+        fixer_candidates: vec![fixer, reviewer],
+    })
+}
+
+fn parse_models_flags(
+    cell: &str,
+    f: &SpawnFlags,
+) -> Result<(String, String, String), &'static str> {
+    let inner = cell
+        .strip_prefix('`')
+        .and_then(|c| c.strip_suffix('`'))
+        .filter(|c| !c.contains('`'))
+        .ok_or("models table refused")?;
+    let words: Vec<&str> = inner.split(' ').collect();
+    let (p, m, e) = match words.as_slice() {
+        [a, p, b, m, c, e]
+            if [*a, *b, *c] == [f.provider.as_str(), f.model.as_str(), f.effort.as_str()]
+                && models::is_id(p)
+                && models::is_model_id(m)
+                && models::is_id(e) =>
+        {
+            (*p, *m, *e)
+        }
+        [a, p, c, e]
+            if [*a, *c] == [f.provider.as_str(), f.effort.as_str()]
+                && models::is_id(p)
+                && models::is_id(e) =>
+        {
+            return Err("models table refused: a row without --model");
+        }
+        _ => return Err("models table refused"),
+    };
+    if p.len() > 128 || m.len() > 128 || e.len() > 128 {
+        return Err("invalid agent setting");
+    }
+    Ok((p.to_owned(), m.to_owned(), e.to_owned()))
+}
+
+fn models_choice(row: &[&str], f: &SpawnFlags) -> Result<AgentRule, &'static str> {
+    if row[1].is_empty() || row[2].is_empty() || row[3].is_empty() {
+        return Err("models table refused");
+    }
+    let (harness, model, effort) = parse_models_flags(row[4], f)?;
+    Ok(AgentRule {
+        harness,
+        model,
+        effort,
+    })
+}
+
+fn parse_models_table(text: &str, f: &SpawnFlags) -> Result<Agents, &'static str> {
+    let lines: Vec<&str> = text.lines().collect();
+    let starts: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| **l == "## Models")
+        .map(|(i, _)| i)
+        .collect();
+    let [from] = starts.as_slice() else {
+        return Err("models table refused");
+    };
+    let to = (from + 1..lines.len())
+        .find(|&j| lines[j].starts_with("## "))
+        .unwrap_or(lines.len());
+    let start = (from + 1..to)
+        .find(|&i| lines[i].starts_with('|'))
+        .ok_or("models table refused")?;
+    let end = (start..to)
+        .find(|&i| !lines[i].starts_with('|'))
+        .unwrap_or(to);
+    let mut rows = Vec::new();
+    for line in &lines[start..end] {
+        let inner = line
+            .strip_prefix('|')
+            .and_then(|s| s.strip_suffix('|'))
+            .ok_or("models table refused")?;
+        let cells: Vec<&str> = inner.split('|').map(str::trim).collect();
+        rows.push(cells);
+    }
+    if rows.len() < 2 || rows[0].as_slice() != MODELS_HEADER || rows[1].as_slice() != ["---"; 5] {
+        return Err("models table refused");
+    }
+    let mut roles: [Option<AgentRule>; 5] = [None, None, None, None, None];
+    let mut fallbacks = Vec::new();
+    let mut next = 0usize;
+    let mut next_fb = 1usize;
+    for row in &rows[2..] {
+        if row.len() != 5 {
+            return Err("models table refused");
+        }
+        let is_follows = row[1] == "follows Builder" && row[2..].iter().all(|c| c.is_empty());
+        if next >= 3 && row[0] == format!("Reviewer fall-back {next_fb}") {
+            if is_follows {
+                return Err("models table refused");
+            }
+            fallbacks.push(models_choice(row, f)?);
+            next = MODEL_ROLES.len();
+            next_fb += 1;
+            continue;
+        }
+        let at = MODEL_ROLES[next..]
+            .iter()
+            .position(|r| *r == row[0])
+            .ok_or("models table refused")?
+            + next;
+        if at > next && next < 3 {
+            return Err("models table refused");
+        }
+        if is_follows {
+            if at < 3 {
+                return Err("models table refused");
+            }
+            roles[at] = None;
+        } else {
+            roles[at] = Some(models_choice(row, f)?);
+        }
+        next = at + 1;
+    }
+    if next < 3 {
+        return Err("models table refused");
+    }
+    let builder = roles[1].take().ok_or("models table refused")?;
+    let reviewer = roles[2].take().ok_or("models table refused")?;
+    let builder_small = roles[3].take().unwrap_or_else(|| builder.clone());
+    let fixer = roles[4].take().unwrap_or_else(|| builder.clone());
+    let mut reviewer_candidates = Vec::with_capacity(2 + fallbacks.len());
+    reviewer_candidates.push(reviewer.clone());
+    reviewer_candidates.push(builder.clone());
+    reviewer_candidates.extend(fallbacks);
+    let fixer_candidates = vec![fixer, reviewer];
+    let pick_review = |family: super::BuilderFamily| {
+        reviewer_candidates
+            .iter()
+            .find(|r| agent_family(r).is_some_and(|f| f != family))
+            .cloned()
+    };
+    let pick_fixer = |family: super::BuilderFamily| {
+        fixer_candidates
+            .iter()
+            .find(|r| agent_family(r) == Some(family))
+            .cloned()
+    };
+    Ok(Agents {
+        builder,
+        builder_small,
+        reviews: [
+            pick_review(super::BuilderFamily::Claude),
+            pick_review(super::BuilderFamily::Gpt),
+        ],
+        fixers: [
+            pick_fixer(super::BuilderFamily::Claude),
+            pick_fixer(super::BuilderFamily::Gpt),
+        ],
+        reviewer_candidates,
+        fixer_candidates,
     })
 }
 
@@ -81,14 +267,15 @@ fn older(text: &str, f: &SpawnFlags) -> Result<Agents, &'static str> {
             f,
         )
     };
+    let reviewer_claude = read("## Reviewer for Claude-built")?;
+    let reviewer_gpt = read("## Reviewer for GPT-built")?;
     Ok(Agents {
         builder: read("## Builder")?,
         builder_small: read("## Builder for small tickets")?,
-        reviews: [
-            Some(read("## Reviewer for Claude-built")?),
-            Some(read("## Reviewer for GPT-built")?),
-        ],
+        reviews: [Some(reviewer_claude.clone()), Some(reviewer_gpt.clone())],
         fixers: [None, None],
+        reviewer_candidates: vec![reviewer_claude, reviewer_gpt],
+        fixer_candidates: Vec::new(),
     })
 }
 
@@ -96,7 +283,7 @@ impl Rules {
     pub fn parse(text: &str, flags: &SpawnFlags) -> Result<Self, &'static str> {
         let has_models = text.lines().any(|l| l == "## Models");
         let agents = if has_models {
-            from_show(&models::read(text, flags).map_err(|_| "models table refused")?)?
+            parse_models_table(text, flags)?
         } else {
             let mut agents = older(text, flags)?;
             if let Some(read) = models::read(text, flags)
@@ -172,6 +359,8 @@ impl Rules {
             ci_checks,
             merge,
             fixers: agents.fixers,
+            reviewer_candidates: agents.reviewer_candidates,
+            fixer_candidates: agents.fixer_candidates,
         })
     }
 
@@ -192,15 +381,28 @@ impl Rules {
         &self.builder_small
     }
     pub fn reviewer_for(&self, family: super::BuilderFamily) -> Option<&AgentRule> {
-        match family {
-            super::BuilderFamily::Claude => self.reviewer_claude.as_ref(),
-            super::BuilderFamily::Gpt => self.reviewer_gpt.as_ref(),
-        }
+        self.reviewer_for_excluding(family, &[])
+    }
+    pub fn reviewer_for_excluding(
+        &self,
+        family: super::BuilderFamily,
+        excluded: &[super::BuilderFamily],
+    ) -> Option<&AgentRule> {
+        self.reviewer_candidates
+            .iter()
+            .find(|r| agent_family(r).is_some_and(|f| f != family && !excluded.contains(&f)))
     }
     pub fn fixer(&self, family: super::BuilderFamily) -> Option<&AgentRule> {
+        if !self.fixer_candidates.is_empty() {
+            return self
+                .fixer_candidates
+                .iter()
+                .find(|r| agent_family(r) == Some(family));
+        }
         match family {
             super::BuilderFamily::Claude => self.fixers[0].as_ref(),
             super::BuilderFamily::Gpt => self.fixers[1].as_ref(),
+            super::BuilderFamily::Gemini | super::BuilderFamily::Grok => None,
         }
     }
 }

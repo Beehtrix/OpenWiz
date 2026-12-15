@@ -178,10 +178,12 @@ def rsa_key(key):
     need(len(modulus) in (256, 384, 512) and modulus[0] & 128 and modulus[-1] & 1, 'access_unavailable')
     def der(tag, data):
         size = len(data)
-        length = bytes([size]) if size < 128 else b'\x82' + size.to_bytes(2, 'big')
+        length = bytes([size]) if size < 128 else (b'\x81' + bytes([size]) if size < 256 else b'\x82' + size.to_bytes(2, 'big'))
         return bytes([tag]) + length + data
-    encoded = der(48, der(2, b'\x00' + modulus) + der(2, b'\x01\x00\x01'))
-    return b'-----BEGIN RSA PUBLIC KEY-----\n' + base64.encodebytes(encoded) + b'-----END RSA PUBLIC KEY-----\n'
+    rsa_oid = b'\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00'
+    pkcs1 = der(48, der(2, b'\x00' + modulus) + der(2, b'\x01\x00\x01'))
+    encoded = der(48, rsa_oid + der(3, b'\x00' + pkcs1))
+    return b'-----BEGIN PUBLIC KEY-----\n' + base64.encodebytes(encoded) + b'-----END PUBLIC KEY-----\n'
 
 
 def cloudflare_contexts(http, p, secrets, audience, now):

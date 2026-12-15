@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.hosts.v1.case",
+  "rule": "no_settings_host_md",
+  "about": "Without a home settings file, the project's host setting decides exactly as records v1 section 6 says, for every role.",
+  "role": "reviewer",
+  "project": "example/app",
+  "settings": null,
+  "host_md": "Host: local, boat",
+  "roster_drivers": null,
+  "caps": {},
+  "running": {},
+  "answers_full": ["local"],
+  "expect": {"hosts": [{"driver": "local", "max_agents": null, "env": {}}, {"driver": "boat", "max_agents": null, "env": {}}], "start": "boat", "warning": null}
+}

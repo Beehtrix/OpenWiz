@@ -1,0 +1,12 @@
+# #3032 green, with the fix: python3 -I adapters/local/test_driver.py
+test_a_bad_cap_refuses_a_start_before_anything_is_saved_and_never_a_wake_or_stop ... ok
+test_a_run_record_the_count_cannot_read_refuses_the_start_and_a_retry_keeps_every_record ... ok
+test_a_start_killed_while_it_holds_the_drivers_lock_frees_the_place_and_saves_nothing ... ok
+test_at_the_cap_a_start_answers_full_and_a_free_place_takes_the_next ... ok
+test_readme_has_the_cap_line_under_its_effort_table_and_says_what_counts_as_running ... ok
+test_the_drivers_lock_is_free_again_while_a_start_watches_its_first_turn ... ok
+test_two_starts_at_once_with_one_place_left_take_it_once ... ok
+----------------------------------------------------------------------
+Ran 47 tests in 198.862s
+
+OK

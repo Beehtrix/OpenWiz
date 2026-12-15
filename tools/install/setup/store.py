@@ -225,19 +225,51 @@ def fingerprint(kind, request):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
+def packaged_state_dir(script_path=None):
+    here = Path(script_path if script_path is not None else __file__).resolve()
+    setup_dir = here.parent
+    runtime_dir = setup_dir.parent
+    build_dir = runtime_dir.parent
+    builds_dir = build_dir.parent
+    service_dir = builds_dir.parent
+    state_root = service_dir.parent
+    if (setup_dir.name != 'setup' or runtime_dir.name != 'runtime'
+            or re.fullmatch('[0-9a-f]{40}', build_dir.name) is None
+            or builds_dir.name != 'builds' or service_dir.name != 'service'
+            or state_root == state_root.parent):
+        return None
+    for marker in (build_dir / 'install-manifest.json', runtime_dir / 'openwiz-build.txt'):
+        try:
+            info = os.lstat(marker)
+        except OSError:
+            return None
+        if not stat.S_ISREG(info.st_mode):
+            return None
+    for parent in (state_root, *state_root.parents):
+        if ((parent / '.git').exists()
+                or ((parent / 'HEAD').exists()
+                    and ((parent / 'objects').exists() or (parent / 'config').exists()))):
+            return None
+    return state_root
+
+
 def state_path(explicit):
     if explicit is not None:
         path = Path(explicit)
     elif os.environ.get('OPENWIZ_STATE_DIR'):
         path = Path(os.environ['OPENWIZ_STATE_DIR'])
     else:
-        home = os.environ.get('HOME', '')
-        require(Path(home).is_absolute(), 'no absolute HOME or OPENWIZ_STATE_DIR')
-        xdg = os.environ.get('XDG_STATE_HOME', '')
-        if os.uname().sysname == 'Darwin':
-            path = Path(home) / 'Library/Application Support/openwiz'
+        packaged = packaged_state_dir()
+        if packaged is not None:
+            path = packaged
         else:
-            path = (Path(xdg) if xdg and Path(xdg).is_absolute() else Path(home) / '.local/state') / 'openwiz'
+            home = os.environ.get('HOME', '')
+            require(Path(home).is_absolute(), 'no absolute HOME or OPENWIZ_STATE_DIR')
+            xdg = os.environ.get('XDG_STATE_HOME', '')
+            if os.uname().sysname == 'Darwin':
+                path = Path(home) / 'Library/Application Support/openwiz'
+            else:
+                path = (Path(xdg) if xdg and Path(xdg).is_absolute() else Path(home) / '.local/state') / 'openwiz'
     require(path.is_absolute() and '..' not in path.parts, 'state directory must be absolute')
     for parent in (path, *path.parents):
         require(not parent.is_symlink(), 'state directory must not be a symlink')

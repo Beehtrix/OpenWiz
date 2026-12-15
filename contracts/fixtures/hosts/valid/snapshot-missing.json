@@ -1,0 +1,9 @@
+{
+  "schema": "openwiz.hosts.v1.snapshot-case",
+  "rule": "snapshot_missing",
+  "about": "No file: unavailable, never zero.",
+  "tick_minutes": 10,
+  "now": "2030-01-01T12:01:00Z",
+  "file": null,
+  "expect": {"available": false}
+}

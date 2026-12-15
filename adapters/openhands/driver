@@ -23,6 +23,8 @@ HARNESSES = {'claude': 'claude-code', 'claude-code': 'claude-code', 'codex': 'co
 PROFILE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 POLL = float(os.environ.get('OPENWIZ_OPENHANDS_POLL') or 3)
 WAIT = float(os.environ.get('OPENWIZ_OPENHANDS_WAIT') or 90)
+REQUEST_TIMEOUT = 10.0
+MAX_REQUEST_TIMEOUT = 110.0
 EFFORT = r'[a-z][a-z0-9-]{0,19}'
 NO_EFFORT = ("this host can't set effort: remove the effort for this harness in your Models table or Roster to run it "
              "at the host's default")
@@ -161,15 +163,19 @@ def started(run):
     return state, conv
 
 
+def request_timeout(left):
+    return min(MAX_REQUEST_TIMEOUT, max(REQUEST_TIMEOUT, left))
+
+
 def send(run, conv, message, end):
     path = '/api/v1/app-conversations/%s/send-message' % run
     while (left := end - time.monotonic()) > 0:
         if conv['sandbox_status'] == 'PAUSED':
-            act(run, 'POST', '/api/v1/sandboxes/%s/resume' % conv['sandbox_id'], timeout=max(0.25, left))
+            act(run, 'POST', '/api/v1/sandboxes/%s/resume' % conv['sandbox_id'], timeout=request_timeout(left))
             left = end - time.monotonic()
             if left <= 0:
                 break
-        status, _ = act(run, 'POST', path, message, also=(409,), timeout=max(0.25, left))
+        status, _ = act(run, 'POST', path, message, also=(409,), timeout=request_timeout(left))
         if status != 409:
             return
         if end - time.monotonic() <= POLL:
@@ -178,7 +184,7 @@ def send(run, conv, message, end):
         left = end - time.monotonic()
         if left <= 0:
             break
-        conv = conversation(run, timeout=max(0.25, left))
+        conv = conversation(run, timeout=request_timeout(left))
         if conv is None:
             raise Refused('OpenHands Cloud no longer has conversation %s' % run, 'check run %s before waking it' % run)
     raise Refused('run %s\'s sandbox did not come back on OpenHands Cloud' % run, 'wake run %s again soon' % run)
@@ -277,7 +283,7 @@ def recover_start(run, why):
     end = time.monotonic() + WAIT
     while True:
         try:
-            state, conv = lookup(run, timeout=max(0.25, end - time.monotonic()))
+            state, conv = lookup(run, timeout=request_timeout(end - time.monotonic()))
         except Refused:
             state = 'unknown'
         if state == 'starting' or (state == 'ready' and conv['sandbox_status'] not in ('ERROR', 'MISSING')):

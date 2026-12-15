@@ -3,7 +3,6 @@ import atexit
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import functools
 import hashlib
-from html import escape
 import json
 import os
 import re
@@ -19,10 +18,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "tools/release/release"
 _DEFAULT_CLI = CLI
+_CLI_LOCAL = threading.local()
 FIXTURE = ROOT / "tests/fixtures/release/clean/README.md"
 _TEMPLATE_LOCK = threading.Lock()
 _TEMPLATE = None
 _IN_POOL = False
+
+
+def _active_cli():
+    return getattr(_CLI_LOCAL, "cli", None) or CLI
 
 
 @functools.lru_cache(maxsize=1)
@@ -301,9 +305,10 @@ class ReleaseCheck(unittest.TestCase):
         self.literals = self.root / "named-terms.txt"
         self.plan = self.root / "plan.json"
         self.cli = self.root / "fixture-tools/release/release"
-        if CLI != _DEFAULT_CLI:
+        active_cli = _active_cli()
+        if active_cli != _DEFAULT_CLI:
             shutil.rmtree(self.cli.parent)
-            shutil.copytree(CLI.parent, self.cli.parent, ignore=shutil.ignore_patterns("__pycache__", "evidence"))
+            shutil.copytree(active_cli.parent, self.cli.parent, ignore=shutil.ignore_patterns("__pycache__", "evidence"))
         self.base = tpl["base"]
         self.data = json.loads(tpl["plan_json"])
         self.env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
@@ -743,7 +748,7 @@ fn env_configuration_value() {}
 
     def test_no_python_cache_written_outside_outputs(self):
         runner = self.root/"runner"
-        shutil.copytree(CLI.parent,runner,ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(_active_cli().parent,runner,ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(self.cli.parent.parent/"privacy-check",self.root/"privacy-check",ignore=shutil.ignore_patterns("__pycache__"))
         result = run(["python3",runner/"release","check",VERSION,"--repo",self.repo,
                       "--plan",self.plan,"--staging",self.stage,
@@ -786,6 +791,36 @@ fn env_configuration_value() {}
         logs = list(self.evidence.glob("build-*.log"))
         self.assertEqual(len(logs),1)
         self.assertIn("synthetic tool failure",logs[0].read_text())
+
+    def test_stage_reads_blobs_in_batch_without_per_file_git_show(self):
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [json.loads(line) for line in (self.root / "calls.jsonl").read_text().splitlines()]
+        git_calls = [c["args"] for c in calls if c["tool"] == "git"]
+        show_calls = [args for args in git_calls if "show" in args]
+        batch_calls = [args for args in git_calls if "cat-file" in args and "--batch" in args]
+        self.assertEqual(show_calls, [], f"per-file git show should be batched: {show_calls[:5]}")
+        self.assertGreaterEqual(len(batch_calls), 2, f"expected batched cat-file reads: {git_calls}")
+        release_dir = str(Path(__file__).resolve().parent)
+        if release_dir not in sys.path:
+            sys.path.insert(0, release_dir)
+        import check as release_check
+        self.assertTrue(hasattr(release_check, "blobs"))
+        head = self.git(self.repo, "rev-parse", "HEAD").stdout.strip()
+        got = release_check.blobs(self.repo, head, ["README.md", "Cargo.toml", "README.md"])
+        self.assertEqual(got["README.md"], (self.repo / "README.md").read_bytes())
+        self.assertEqual(got["Cargo.toml"], (self.repo / "Cargo.toml").read_bytes())
+        with self.assertRaises(release_check.Refused):
+            release_check.blobs(self.repo, head, ["missing-fixture.txt"])
+        with self.assertRaises(release_check.Refused):
+            release_check.blobs(self.repo, head, ["README.md"], git_cmd=lambda *a, **kw: b"0" * 40 + b" tree 3\nabc\n")
+        with self.assertRaises(release_check.Refused):
+            release_check.blobs(self.repo, head, ["README.md"], git_cmd=lambda *a, **kw: b"0" * 40 + b" blob 5\nabc\n")
+        with self.assertRaises(release_check.Refused):
+            release_check.blobs(
+                self.repo, head, ["README.md"],
+                git_cmd=lambda *a, **kw: b"0" * 40 + b" blob 3\nabc\nextra\n",
+            )
 
     def regression_fixture(self):
         proofs = {
@@ -1285,6 +1320,9 @@ def load_tests(loader, tests, pattern):
     return tests
 
 
+_RELEASE_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_RELEASE_DIR]:
+    sys.path.insert(0, _RELEASE_DIR)
 from test_export_review import ExportFindings
 
 HEAVIEST_FIRST = (
@@ -1349,6 +1387,16 @@ class ReleaseRunner(unittest.TestCase):
         for fast in (t.id() for t in ordered if ".ExportFindings." in t.id()):
             self.assertLess(positions[rehearsal], positions[fast])
 
+    def test_rehearsal_cases_are_split_for_parallel_execution(self):
+        tests = collect_tests()
+        ordered = prioritize_tests(tests)
+        positions = {t.id(): index for index, t in enumerate(ordered)}
+        rehearsal_tests = [t.id() for t in ordered if t.id().startswith("test_candidate.Rehearsal.test_2451_")]
+        self.assertGreaterEqual(len(rehearsal_tests), 6)
+        fast_min = min(positions[t.id()] for t in ordered if ".ExportFindings." in t.id())
+        for tid in rehearsal_tests:
+            self.assertLess(positions[tid], fast_min)
+
     def test_release_check_template_isolates_parallel_cases(self):
         first = ReleaseCheck("test_clean_tree_report_hashes_and_no_publication_or_input_write")
         second = ReleaseCheck("test_clean_tree_report_hashes_and_no_publication_or_input_write")
@@ -1369,8 +1417,8 @@ class ReleaseRunner(unittest.TestCase):
             override = Path(tmp) / "release-dir"
             shutil.copytree(_DEFAULT_CLI.parent, override, ignore=shutil.ignore_patterns("__pycache__", "evidence"))
             (override / "override-marker.txt").write_text("synthetic override\n")
-            original = globals()["CLI"]
-            globals()["CLI"] = override / "release"
+            previous = getattr(_CLI_LOCAL, "cli", None)
+            _CLI_LOCAL.cli = override / "release"
             try:
                 case = ReleaseCheck("test_clean_tree_report_hashes_and_no_publication_or_input_write")
                 case.setUp()
@@ -1378,7 +1426,39 @@ class ReleaseRunner(unittest.TestCase):
                 self.assertEqual((case.cli.parent / "override-marker.txt").read_text(), "synthetic override\n")
                 self.assertFalse((_release_check_template()["root"] / "fixture-tools/release/override-marker.txt").exists())
             finally:
-                globals()["CLI"] = original
+                if previous is None:
+                    delattr(_CLI_LOCAL, "cli")
+                else:
+                    _CLI_LOCAL.cli = previous
+
+    def test_cli_override_does_not_leak_to_parallel_release_checks(self):
+        _release_check_template()
+        stop = threading.Event()
+        errors, leaked = [], []
+
+        def worker():
+            while not stop.is_set():
+                case = ReleaseCheck("test_clean_tree_report_hashes_and_no_publication_or_input_write")
+                try:
+                    case.setUp()
+                    if (case.cli.parent / "override-marker.txt").exists():
+                        leaked.append(str(case.cli.parent))
+                except Exception as exc:
+                    errors.append(f"{type(exc).__name__}: {exc}")
+                finally:
+                    case.doCleanups()
+
+        with ThreadPoolExecutor(3) as pool:
+            futures = [pool.submit(worker) for _ in range(3)]
+            try:
+                for _ in range(15):
+                    self.test_patched_cli_overrides_cached_template_tools()
+            finally:
+                stop.set()
+            for future in futures:
+                future.result()
+        self.assertEqual(errors, [])
+        self.assertEqual(leaked, [])
 
 
 def collect_tests():

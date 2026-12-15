@@ -1,0 +1,29 @@
+{
+  "schema": "openwiz.persona.v1",
+  "id": "sre-on-call",
+  "light": {
+    "background": "#F0F6F5",
+    "surface": "#FFFFFF",
+    "text": "#152C29",
+    "muted": "#47625E",
+    "accent": "#00695E",
+    "border": "#9DBAB4"
+  },
+  "dark": {
+    "background": "#101B1A",
+    "surface": "#1B2A28",
+    "text": "#E2F2EF",
+    "muted": "#A0BBB6",
+    "accent": "#64D5BC",
+    "border": "#4A6862"
+  },
+  "sounds": {
+    "needs_you": {"waveform": "sine", "frequency_hz": 440, "duration_ms": 105, "gain": 0.045},
+    "status": {"waveform": "sine", "frequency_hz": 330, "duration_ms": 65, "gain": 0.025}
+  },
+  "room": {
+    "palette": ["#101B1A", "#4A6862", "#64D5BC"],
+    "lighting": "Dim teal edges with soft, even light over the work surface",
+    "mood": ["focused", "composed"]
+  }
+}

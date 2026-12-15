@@ -44,6 +44,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / 'install'))
 from check import Refused, command, git_env, refuse_ranges, require, sha, unique
 import entry
+import ladder
 from install import manifest_at
 from publish import git as remote_git, refs
 from repository import remote_url, repository
@@ -69,6 +70,7 @@ BODY = 'source build_id release_version included_versions changelog products art
 POINTER = re.compile(r'https://github\.com/' + re.escape(PRIVATE) + r'/(?:issues|pull)/([1-9][0-9]*)'
                      r'#issuecomment-([1-9][0-9]*)')
 DECISION = re.compile(r'Release decision: (ship|changelog) ([0-9a-f]{64})')
+PATCH_DECISION = re.compile(r'Release (patch grant): ([0-9a-f]{64})')
 REVOKED = re.compile(r'Release decision revoked: ([1-9][0-9]*)')
 WAIVABLE = {('app_permissions', '0.0.12')}
 PUBLIC_NAMES = {'0.1.0': 'OpenWiz 0.01'}
@@ -436,6 +438,10 @@ def check_versions(body, cwd, own=None):
         block('version_order')
 
 
+def fetch_tag(work, tag):
+    remote_git(work, 'fetch', '-q', '--no-tags', remote_url(PUBLIC), f'refs/tags/{tag}:refs/tags/{tag}')
+
+
 def check_notes(body, work, own=None, entry_input=None):
     notes_value = body['changelog']
     keys(notes_value, 'utf8 sha256 bytes', 'invalid_changelog')
@@ -467,8 +473,7 @@ def check_notes(body, work, own=None, entry_input=None):
             block('section_changed')
     tags = remote_tags(work, own)
     if tags:
-        tag = tags[max(tags)]
-        remote_git(work, 'fetch', '-q', '--no-tags', remote_url(PUBLIC), f'refs/tags/{tag}:refs/tags/{tag}')
+        fetch_tag(work, tags[max(tags)])
     commit = body['source']['commit']
     try:
         published = history(lambda ref: remote_git(work, 'show', ref + ':CHANGELOG.md'), tags)
@@ -574,7 +579,8 @@ def stage(manifest, archive, checksum, target, keep=None):
     import install as installer
     scratch = Path(tempfile.mkdtemp(prefix='release-stage-', dir=keep))
     try:
-        result = installer.install(manifest, archive, checksum, scratch / 'root', target, stage_only=True)
+        result = installer.install(manifest, archive, checksum, scratch / 'root', target,
+                                   stage_only=True, sync_files=False)
     except Exception:
         shutil.rmtree(scratch, ignore_errors=True)
         block('artifact_archive')
@@ -620,7 +626,7 @@ def prepare(args):
         work = check_source(repo, body, scratch)
         check_versions(body, scratch)
         check_notes(body, work, entry_input=inputs['entry'])
-        problems = risk_reasons(body, inputs['classification'], work)
+        problems = risk_reasons(body, inputs['classification'], work) + pin_reasons(body, work)
         if problems:
             block(*problems)
     check_products(body)
@@ -683,11 +689,22 @@ def epoch(text):
         block('unreadable')
 
 
-def revoked(issue, comment_id, decided_at, pattern=REVOKED):
+def revoked(issue, comment_id, decided_at, pattern=REVOKED, *, bound=None):
     try:
         rows = strict(gh('api', '--paginate', '--slurp', f'repos/{PRIVATE}/issues/{issue}/comments?per_page=100'))
     except (Refused, ValueError):
         block('unreadable')
+    if bound is not None:
+        if not isinstance(rows, list) or not rows or any(not isinstance(page, list) for page in rows):
+            block('unreadable')
+        items = [c for page in rows for c in page]
+        if any(not isinstance(c, dict) or type(c.get('id')) is not int
+               or any(not isinstance(c.get(key), str) for key in ('body', 'created_at', 'updated_at'))
+               for c in items) or len({c['id'] for c in items}) != len(items):
+            block('unreadable')
+        saved = next((c for c in items if c['id'] == bound['id']), {})
+        if any(saved.get(key) != bound.get(key) for key in ('body', 'created_at', 'updated_at', 'user')):
+            block('unreadable')
     rows = [c for page in rows for c in page] if rows and isinstance(rows[0], list) else rows
     later = False
     for c in rows:
@@ -702,7 +719,7 @@ def revoked(issue, comment_id, decided_at, pattern=REVOKED):
     return later
 
 
-def resolve_decision(kind, pointer):
+def resolve_decision(kind, pointer, *, pattern=DECISION):
     issue, comment_id, data = comment(pointer)
     body = data['body']
     lines = body.splitlines()
@@ -710,10 +727,12 @@ def resolve_decision(kind, pointer):
             or not re.match(r'Private record: Jake, [0-9]{4}-[0-9]{2}-[0-9]{2}', lines[0])
             or data.get('updated_at') != data['created_at']):
         block(f'{kind}_not_a_decision')
-    bindings = [m[2] for m in (DECISION.fullmatch(line) for line in lines) if m and m[1] == kind]
+    if pattern is PATCH_DECISION and sum(line.startswith('Release patch grant:') for line in lines) != 1:
+        block('patch_grant_ambiguous')
+    bindings = [m[2] for m in (pattern.fullmatch(line) for line in lines) if m and m[1] == kind]
     if len(bindings) != 1:
         block(f'{kind}_not_a_decision')
-    if revoked(issue, comment_id, epoch(data['created_at'])):
+    if revoked(issue, comment_id, epoch(data['created_at']), bound=data if pattern is PATCH_DECISION else None):
         block(f'{kind}_revoked')
     return {'pointer': pointer, 'record_sha256': sha(body.encode('utf-8')),
             'decided_at': epoch(data['created_at']), 'binding_sha256': bindings[0]}
@@ -918,6 +937,11 @@ def verify_products(record, inputs, ctx):
                     return ['unverified']
                 if 'install' not in installed:
                     installed['install'] = rl4.install_locked(ctx['work'], source, tempfile.mkdtemp(dir=scratch))
+                tree = rl4.source_tree(ctx['work'], source)
+                selected_repos = {repo for repo, _ in selection}
+                for req_path in ('tools/install/drivers/fetch.py', 'tools/install/drivers/pins.json'):
+                    if req_path in tree and req_path not in selected_repos:
+                        return ['unverified']
                 rl4.verify_runtime(ctx['work'], source, {repo: (build / name).read_bytes() for repo, name in selection},
                                    installed['install'])
                 rows.append({'identity': rl4.expected('runtime', version, source, target),
@@ -1266,6 +1290,124 @@ def live_doc(state):
     return state.read('live.json') if state.exists('live.json') else None
 
 
+def driver_fetcher():
+    if 'release_driver_fetcher' in sys.modules:
+        return sys.modules['release_driver_fetcher']
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('release_driver_fetcher',
+                                                  HERE.parent / 'install' / 'drivers' / 'fetch.py')
+    module = importlib.util.module_from_spec(spec)
+    sys.modules['release_driver_fetcher'] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _blob_at(work, commit, path):
+    entry_raw = remote_git(work, 'ls-tree', '-z', '--full-tree', commit, '--', path)
+    if not entry_raw:
+        return None, None
+    rows = [r for r in entry_raw.split(b'\0') if r]
+    if len(rows) != 1:
+        return 'bad', None
+    meta, found = rows[0].split(b'\t', 1)
+    mode, kind, oid = meta.decode('ascii').split(' ')
+    if found.decode('utf-8') != path or kind != 'blob' or mode not in ('100644', '100755'):
+        return 'bad', None
+    return 'ok', remote_git(work, 'cat-file', 'blob', oid)
+
+
+def pin_reasons(body, work, own=None, client=None):
+    commit = body['source']['commit']
+    try:
+        state_kind, raw = _blob_at(work, commit, 'tools/install/drivers/pins.json')
+    except Refused:
+        return ['pins_unreadable']
+    if state_kind is None:
+        return []
+    if state_kind != 'ok':
+        return ['pins_invalid']
+    try:
+        doc = strict(raw)
+    except (UnicodeError, ValueError, Refused):
+        return ['pins_invalid']
+    if (not isinstance(doc, dict) or set(doc) != {'contract', 'pins'}
+            or doc['contract'] != 'openwiz.driver-package.v1' or not isinstance(doc['pins'], list)):
+        return ['pins_invalid']
+    if not doc['pins']:
+        return []
+    fetcher = driver_fetcher()
+    parsed, seen = [], set()
+    for item in doc['pins']:
+        if not isinstance(item, dict) or set(item) != {'package', 'publisher', 'evidence'}:
+            return ['pins_invalid']
+        package, publisher, evidence = item['package'], item['publisher'], item['evidence']
+        if (not fetcher.package_shape(package) or len(package['driver']) > 40
+                or not isinstance(publisher, str) or not fetcher.PUBLISHER.fullmatch(publisher) or len(publisher) > 39
+                or not fetcher.pin_evidence_shape(evidence)
+                or package['asset_url'] != fetcher.release_url(package)):
+            return ['pins_invalid']
+        driver = package['driver']
+        if driver in seen:
+            return ['pins_duplicate_driver']
+        seen.add(driver)
+        parsed.append((package, publisher, evidence))
+    try:
+        schema_kind, kit_schema = _blob_at(work, commit, 'kernel/driver-kit/schema.json')
+    except Refused:
+        return ['pins_kit_schema_missing']
+    if schema_kind != 'ok':
+        return ['pins_kit_schema_missing']
+    http = client if client is not None else fetcher.Client(None)
+    for package, publisher, evidence in parsed:
+        driver = package['driver']
+        try:
+            checked = fetcher.prepare(package, publisher, 'pin', http, kit_schema, None)
+        except fetcher.Refused as error:
+            msg = f'{error.error} {error.next}'
+            if ('the archive does not match the pinned checksum' in msg
+                    or 'the checksums file does not match' in msg
+                    or 'does not match the manifest hash' in msg):
+                return ['pins_hash_mismatch']
+            if "schema.json does not match this build's driver kit" in msg:
+                return ['pins_schema_mismatch']
+            return ['pins_package_invalid']
+        if 'receipt' in evidence:
+            try:
+                fetcher.verify_pin_evidence(http, package, publisher, evidence,
+                                            {'version': body['release_version']})
+            except fetcher.Refused:
+                return ['pins_evidence_invalid']
+        else:
+            bundled = evidence['bundled_version']
+            try:
+                tags = remote_tags(work, own)
+            except Refused:
+                return ['pins_evidence_invalid']
+            if not tags or number(bundled) != max(tags) or number(bundled) >= number(body['release_version']):
+                return ['pins_evidence_invalid']
+            prev_tag = tags[max(tags)]
+            try:
+                fetch_tag(work, prev_tag)
+                prev_commit = remote_git(work, 'rev-parse', '--verify', f'refs/tags/{prev_tag}^{{commit}}').decode().strip()
+                import build_products
+                prev_files = [p for p in build_products.drivers(work, prev_commit) if p.startswith(f'adapters/{driver}/')]
+            except Refused:
+                return ['pins_bundled_mismatch']
+            prefix = f'adapters/{driver}/'
+            allowed = {prefix + 'driver', prefix + 'schema.json', prefix + 'README.md'}
+            if (prefix + 'driver' not in prev_files or prefix + 'schema.json' not in prev_files
+                    or any(p not in allowed for p in prev_files)):
+                return ['pins_bundled_mismatch']
+            for name in ('driver', 'schema.json'):
+                try:
+                    kind, prev_bytes = _blob_at(work, prev_commit, prefix + name)
+                except Refused:
+                    return ['pins_bundled_mismatch']
+                if kind != 'ok' or checked['files'].get(name) != prev_bytes:
+                    return ['pins_bundled_mismatch']
+    return []
+
+
 def smoke_module():
     import importlib.util
     spec = importlib.util.spec_from_file_location('release_live_smoke_receipt',
@@ -1399,6 +1541,7 @@ def reasons_for(record, state, repo, own=None, artifacts=None, literals=None, ma
         if work is not None:
             rows = state.read('classification.json') if state.exists('classification.json') else None
             reasons += risk_reasons(body, rows, work, own) if rows is not None else ['risk_classification_missing']
+            reasons += pin_reasons(body, work, own)
         for name in ('products',):
             receipt = record['gates'][name]
             if receipt is None:
@@ -1617,10 +1760,23 @@ def early_lead_time(state, version, public_at):
     }
 
 
+def check_patch_grant(record, path):
+    body = record['candidate']
+    if not ladder.is_patch(body['release_version']):
+        return
+    if path is None:
+        block('patch_grant_missing')
+    try:
+        ladder.verify_grant(path, version=body['release_version'], head=body['source']['commit'], run=canonical(body))
+    except Refused:
+        block('patch_grant_invalid')
+
+
 def evaluate(args):
     repo = Path(args.repo).resolve(strict=True)
     state = State(args.state)
     record = state.read()
+    check_patch_grant(record, args.grant)
     early_repo = args.early_repo if getattr(args, 'early_repo', None) is not None else EARLY_REPOSITORY
     rc = getattr(args, 'rc', 1)
     if early_repo is not None:
@@ -1801,6 +1957,7 @@ def publish(args):
         if lead is not None:
             result['early_lead_time'] = lead
         return result
+    check_patch_grant(record, args.grant)
     body = record['candidate']
     tag = 'v' + body['release_version']
     started = now()
@@ -2074,6 +2231,7 @@ def main(argv=None):
         made.add_argument('--repo', required=True)
         made.add_argument('--artifacts', required=True)
         made.add_argument('--literals', required=True, help='the private O3 named-terms file (D2)')
+        made.add_argument('--grant', type=Path, help='owner record binding this exact 0.1.x patch run')
         if name == 'evaluate':
             made.add_argument('--early-repo', default=None,
                               help='optional owner/name repository for early prerelease publication (default: off)')

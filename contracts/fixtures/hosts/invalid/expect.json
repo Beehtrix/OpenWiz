@@ -1,0 +1,5 @@
+{
+  "override-off-driver.json": {"by": "check", "at": "$.settings.hosts.projects.example/app[0]", "rule": "override_turned_on"},
+  "negative-max-agents.json": {"by": "schema", "at": "$.settings.hosts.max_agents", "rule": "max_agents_from_1"},
+  "snapshot-no-read-at.json": {"by": "schema", "at": "$", "rule": "snapshot_read_at"}
+}

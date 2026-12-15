@@ -20,6 +20,7 @@ import time
 import urllib.parse
 import urllib.request
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'setup'))
 import store
 from store import Refused, require
@@ -216,16 +217,32 @@ def target(host):
     return TARGETS.get((host.system, host.machine))
 
 
+def open_parent_directory(parent, *, create=False, mode=0o755):
+    if create:
+        try:
+            os.mkdir(parent, mode)
+        except FileExistsError:
+            pass
+    return os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+
 def checked_appimage(host, operation):
     if operation is None or operation['phase'] != 'applied' or operation['request']['target'] != 'linux-x64':
         return None
     path = destination(host, 'linux-x64')
     try:
-        if (stat.S_ISREG(os.lstat(path).st_mode) and os.access(path, os.X_OK)
-                and file_sha256(path) == operation['request']['sha256']):
+        parent_fd = open_parent_directory(path.parent)
+    except OSError:
+        return None
+    try:
+        info = os.lstat(path.name, dir_fd=parent_fd)
+        if (stat.S_ISREG(info.st_mode) and os.access(path, os.X_OK)
+                and file_sha256(path.name, dir_fd=parent_fd) == operation['request']['sha256']):
             return path
     except OSError:
         pass
+    finally:
+        os.close(parent_fd)
     return None
 
 
@@ -410,9 +427,17 @@ def resolve(host, name):
             'sha256': sha256, 'bytes': size, 'destination': DESTINATIONS[name[0]]}
 
 
-def file_sha256(path):
+def file_sha256(path, dir_fd=None):
     digest = hashlib.sha256()
-    with open(path, 'rb') as handle:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError('not a regular file')
+        handle = os.fdopen(fd, 'rb')
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
         for chunk in iter(lambda: handle.read(1 << 20), b''):
             digest.update(chunk)
     return digest.hexdigest()
@@ -425,67 +450,117 @@ def signed_by_cloudroom(host, path):
 
 def copy_verifies(host, request):
     path = destination(host, request['target'])
-    if not os.path.lexists(path):
+    try:
+        parent_fd = open_parent_directory(path.parent)
+    except FileNotFoundError:
         return False
-    if request['target'] == 'linux-x64':
+    except OSError:
+        return None
+    try:
         try:
-            return True if path.is_file() and file_sha256(path) == request['sha256'] else None
-        except OSError:
+            info = os.lstat(path.name, dir_fd=parent_fd)
+        except FileNotFoundError:
+            return False
+        if stat.S_ISLNK(info.st_mode):
             return None
-    return True if signed_by_cloudroom(host, path) else None
+        if request['target'] == 'linux-x64':
+            return True if (stat.S_ISREG(info.st_mode)
+                            and file_sha256(path.name, dir_fd=parent_fd) == request['sha256']) else None
+        return True if stat.S_ISDIR(info.st_mode) and signed_by_cloudroom(host, path) else None
+    except OSError:
+        return None
+    finally:
+        os.close(parent_fd)
 
 
 def place(host, records, operation, download):
     request = operation['request']
     path = destination(host, request['target'])
-    if os.path.lexists(path):
+    try:
+        parent_fd = open_parent_directory(path.parent, create=True, mode=0o755)
+    except OSError:
         return 'failed'
-    if request['target'] == 'linux-x64':
-        temporary = path.parent / f'.Cloudroom.AppImage.openwiz-{operation["operation_id"][:12]}'
-        try:
-            path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
-            temporary.unlink(missing_ok=True)
-            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o700)
-            with os.fdopen(fd, 'wb') as out, open(download, 'rb') as source:
-                for chunk in iter(lambda: source.read(1 << 20), b''):
-                    out.write(chunk)
-                out.flush()
-                os.fsync(out.fileno())
-            os.chmod(temporary, 0o755)
-            os.link(temporary, path)
-            return 'ok'
-        except OSError:
-            return 'failed'
-        finally:
-            temporary.unlink(missing_ok=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    staging = path.parent / f'.Cloudroom.app.openwiz-{operation["operation_id"][:12]}'
-    shutil.rmtree(staging, ignore_errors=True)
-    mount = records.dir / f'mount-{operation["operation_id"][:12]}'
-    mount.mkdir(mode=0o700, exist_ok=True)
     try:
         try:
-            code, _ = host.run(['/usr/bin/hdiutil', 'attach', '-nobrowse', '-readonly', '-quiet',
-                                '-mountpoint', str(mount), str(download)], 300)
-            if code != 0:
-                return 'failed'
-            source = mount / 'Cloudroom.app'
-            if not source.is_dir() or source.is_symlink():
-                return 'failed'
-            code, _ = host.run(['/usr/bin/ditto', str(source), str(staging)], EFFECT_TIMEOUT)
-            if code != 0:
-                return 'lost' if code is None else 'failed'
-        finally:
-            host.run(['/usr/bin/hdiutil', 'detach', str(mount), '-quiet'], 120)
-            try:
-                mount.rmdir()
-            except OSError:
-                pass
-        if not signed_by_cloudroom(host, staging):
+            os.lstat(path.name, dir_fd=parent_fd)
             return 'failed'
-        return 'ok' if publish(staging, path) else 'failed'
-    finally:
+        except FileNotFoundError:
+            pass
+        if request['target'] == 'linux-x64':
+            temp_name = f'.Cloudroom.AppImage.openwiz-{operation["operation_id"][:12]}'
+            try:
+                try:
+                    os.unlink(temp_name, dir_fd=parent_fd)
+                except FileNotFoundError:
+                    pass
+                fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o700,
+                             dir_fd=parent_fd)
+                try:
+                    src_fd = os.open(download, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                except BaseException:
+                    os.close(fd)
+                    raise
+                try:
+                    if not stat.S_ISREG(os.fstat(src_fd).st_mode):
+                        raise OSError('download is not a regular file')
+                    src_handle = os.fdopen(src_fd, 'rb')
+                except BaseException:
+                    os.close(src_fd)
+                    os.close(fd)
+                    raise
+                with os.fdopen(fd, 'wb') as out, src_handle as source:
+                    for chunk in iter(lambda: source.read(1 << 20), b''):
+                        out.write(chunk)
+                    out.flush()
+                    os.fsync(out.fileno())
+                    os.fchmod(out.fileno(), 0o755)
+                os.link(temp_name, path.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                return 'ok'
+            except OSError:
+                return 'failed'
+            finally:
+                try:
+                    os.unlink(temp_name, dir_fd=parent_fd)
+                except OSError:
+                    pass
+        staging_name = f'.Cloudroom.app.openwiz-{operation["operation_id"][:12]}'
+        staging = path.parent / staging_name
+        try:
+            if stat.S_ISLNK(os.lstat(staging_name, dir_fd=parent_fd).st_mode):
+                return 'failed'
+        except FileNotFoundError:
+            pass
         shutil.rmtree(staging, ignore_errors=True)
+        mount = records.dir / f'mount-{operation["operation_id"][:12]}'
+        if mount.is_symlink():
+            return 'failed'
+        mount.mkdir(mode=0o700, exist_ok=True)
+        try:
+            try:
+                code, _ = host.run(['/usr/bin/hdiutil', 'attach', '-nobrowse', '-readonly', '-quiet',
+                                    '-mountpoint', str(mount), str(download)], 300)
+                if code != 0:
+                    return 'failed'
+                source = mount / 'Cloudroom.app'
+                if not source.is_dir() or source.is_symlink():
+                    return 'failed'
+                code, _ = host.run(['/usr/bin/ditto', str(source), str(staging)], EFFECT_TIMEOUT)
+                if code != 0:
+                    return 'lost' if code is None else 'failed'
+            finally:
+                host.run(['/usr/bin/hdiutil', 'detach', str(mount), '-quiet'], 120)
+                try:
+                    mount.rmdir()
+                except OSError:
+                    pass
+            if not signed_by_cloudroom(host, staging):
+                return 'failed'
+            return 'ok' if publish(staging, path) else 'failed'
+        finally:
+            if not staging.is_symlink():
+                shutil.rmtree(staging, ignore_errors=True)
+    finally:
+        os.close(parent_fd)
 
 
 def publish(source, target):
@@ -683,7 +758,7 @@ def apply(host, records, operation, reconcile):
             operation.update(phase='failed', reason='download_failed', attempt=None)
             records.save(operation)
             return answer(code_for(host, operation), operation)
-        if os.path.getsize(download) != request['bytes'] or file_sha256(download) != request['sha256']:
+        if os.lstat(download).st_size != request['bytes'] or file_sha256(download) != request['sha256']:
             operation.update(phase='refused', reason='checksum_mismatch', attempt=None)
             records.save(operation)
             return answer(code_for(host, operation), operation)
@@ -768,9 +843,16 @@ def linux_needs(host, operation):
     app = checked_appimage(host, operation)
     if app is not None and not any(os.path.exists(host.root / p) for p in LIBFUSE2):
         try:
-            with open(app, 'rb') as handle:
-                if b'libfuse.so.2' in handle.read(RUNTIME_BYTES):
-                    missing.append('libfuse.so.2')
+            fd = os.open(app, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            try:
+                if stat.S_ISREG(os.fstat(fd).st_mode):
+                    with os.fdopen(fd, 'rb') as handle:
+                        fd = -1
+                        if b'libfuse.so.2' in handle.read(RUNTIME_BYTES):
+                            missing.append('libfuse.so.2')
+            finally:
+                if fd >= 0:
+                    os.close(fd)
         except OSError:
             pass
     if missing:
