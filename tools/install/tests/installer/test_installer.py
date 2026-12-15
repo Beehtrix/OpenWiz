@@ -434,7 +434,8 @@ class Path_(Installer):
             (self.home / name).write_text('# synthetic ' + name + '\n', encoding='utf-8')
         before = {name: ((self.home / name).read_bytes(), (self.home / name).stat().st_mtime_ns) for name in profiles}
         os.environ['PATH'] = '/usr/bin:/bin'
-        code, value = self.run_entry('install', '--assets', str(self.assets()), '--target', TARGET,
+        assets = self.assets()
+        code, value = self.run_entry('install', '--assets', str(assets), '--target', TARGET,
                                      '--root', str(self.root))
         link = self.home / '.local/bin/openwiz'
         expected_cmd = 'export PATH="$HOME/.local/bin:$PATH"'
@@ -454,7 +455,7 @@ class Path_(Installer):
         for name in absent_profiles:
             self.assertFalse(os.path.lexists(self.home / name), name)
         os.environ['PATH'] = f'{link.parent}{os.pathsep}/usr/bin:/bin'
-        code, again = self.run_entry('install', '--assets', str(self.assets('assets-reinstall')),
+        code, again = self.run_entry('install', '--assets', str(assets),
                                      '--target', TARGET, '--root', str(self.root))
         self.assertEqual((code, again['outcome'], again['linked'], again['on_path']),
                          (0, 'installed', True, True), again)
@@ -1194,6 +1195,14 @@ class CoreSkills(Installer):
                 self.assertFalse((home / '.claude/skills').exists())
                 self.assertFalse((root / 'skills').exists())
 
+        symlink_core = self.base / 'linked-core.json'
+        real_core = self.base / 'real-core.json'
+        real_core.write_bytes(self.core_json(('install',)))
+        real_core.chmod(0o600)
+        os.symlink(real_core, symlink_core)
+        with self.assertRaises(entry.installer.Refused):
+            entry.harness.read_core_skills(symlink_core)
+
         legacy_root = self.base / 'root-legacy'
         legacy_home = self.base / 'home-legacy'
         (legacy_home / '.claude').mkdir(parents=True, mode=0o700)
@@ -1203,7 +1212,7 @@ class CoreSkills(Installer):
                                             '--root', str(legacy_root), '--no-link')[0], 0)
             code, legacy = self.run_entry('skills', '--root', str(legacy_root))
         self.assertEqual((code, legacy['outcome'], legacy['skills'], legacy['not_shipped']),
-                         (0, 'installed', ['grill', 'huntr', 'setup'], []), legacy)
+                         (0, 'installed', ['grill', 'huntr', 'launch-fleet', 'setup', 'to-tickets'], []), legacy)
 
 
 if __name__ == '__main__':
