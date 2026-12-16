@@ -226,6 +226,11 @@ def main():
         leak(planted[1])
     if cmd in os.environ.get('FAKE_BOAT_FAIL', '').split(','):  # a planted failure of this command
         fail('internal_error', 'boat %s failed' % cmd)
+    # External: boat answers 429 with `limit_reached` or `rate_limited` at a plan limit, https://docs.boat.dev/limits
+    limited = os.environ.get('FAKE_BOAT_LIMIT', '').split(':')
+    if len(limited) == 2 and limited[0] == cmd:
+        say(event='error', error='Synthetic limit text', code=limited[1], status=429)
+        sys.exit(1)
     if cmd not in ('prompt', 'exec'):  # every other call the driver makes passes --json once, anywhere
         rest = [a for a in rest if a != '--json'] + ['--json'] * (rest.count('--json') == 1)
     if cmd == 'new' and len(rest) == 3 and rest[0] == '--name' and rest[2] == '--json':
@@ -237,6 +242,15 @@ def main():
         sid = update(create)
         say(event='creating', id=sid)
         say(event='ready', id=sid)
+    elif cmd == 'list' and rest == ['--all', '--json']:
+        # External: piped, `boat list --all` prints one JSON object, https://docs.boat.dev/cli-reference
+        how = os.environ.get('FAKE_BOAT_LIST', '')
+        if how.startswith('raw:'):
+            sys.stdout.write(how[4:])
+            return
+        rows = [{'id': sid, 'name': box['name'], 'state': box['state']}
+                for sid, box in sorted(update(lambda s: s)['sandboxes'].items())]
+        say(sandboxes=rows + rows[-1:] * (how == 'twice'))
     elif cmd == 'info' and len(rest) == 2 and rest[1] == '--json':
         box = update(lambda s: sandbox(s, rest[0]))
         if os.environ.get('FAKE_BOAT_INFO') == 'flat':

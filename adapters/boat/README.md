@@ -4,6 +4,8 @@ Login: held by boat.dev
 
 Effort: passed as `boat prompt --reasoning-effort <effort>`, on the start's turn and every wake's, for each level `boat prompt --help` lists for the start's harness and model ([boat's CLI reference](https://docs.boat.dev/cli-reference)). Any other harness, model or level is refused with driver v1's refusal text before anything is saved or started; a start without an effort runs at boat's default.
 
+Cap: OPENWIZ_BOAT_MAX
+
 | Harness | Effort (as boat CLI 1.0.105 lists it) |
 | --- | --- |
 | `claude` | `--reasoning-effort <effort>`, for the levels boat lists for the model (such as `low`, `medium`, `high`, `xhigh`, `max`) |
@@ -15,6 +17,8 @@ Effort: passed as `boat prompt --reasoning-effort <effort>`, on the start's turn
 | `mistral` | `--reasoning-effort <effort>`, for the levels boat lists for the model (such as `none`, `high`) |
 
 A model boat lists with no thinking levels (such as some Claude, pi and Kimi models) takes no effort either: a start with one is refused the same way.
+
+`OPENWIZ_BOAT_MAX` is a whole number from 1 to 1000, set on the machine that runs this driver ([driver v1, Full](../../kernel/driver.v1.md#full)); unset means no cap, and any other value refuses `start` before a sandbox is made. Before a start makes a sandbox, it counts this driver's runs in `$OPENWIZ_BOAT_STATE` that are still starting, or whose sandbox one `boat list --all --json` shows in any state but stopped, so a sandbox boat's auto-stop stopped for idleness frees its place. A run that never got a sandbox id holds its place until you `stop` it. One driver-wide lock file, `cap.lock` in the state folder, covers the count and the new run's save, so two starts at once never both take the last place. At the cap, `start` answers driver v1's full refusal (`next` exactly `this host is full: start on the next host, or wait for a free place`, `error` such as `boat is full: 40 of 40 agents are running`) and makes no sandbox. A list it can't read (a failed or slow command, any other shape, or a sandbox listed twice), an unreadable saved run, or a count another start held for 30 seconds answers full too, never room. boat's own plan limits answer full as well, with or without a cap: when `boat new` or the first prompt is refused with boat's `limit_reached` (the plan's sandboxes at once) or `rate_limited` (its start rate; boat never queues a start) code ([boat's limits](https://docs.boat.dev/limits)), the start stops anything it made and answers the same full refusal. `wake` and `stop` never check the cap. The `boat list` shape is read from boat's CLI reference and the synthetic `boat` only; the live check confirms it.
 
 A [driver v1](../../kernel/driver.v1.md) that runs each builder in its own [boat.dev](https://boat.dev) cloud sandbox, through your own signed-in `boat` CLI. One Python file, standard library only. **Platforms:** Linux and macOS, Python 3.9 or later (on Linux it keeps each turn's processes with `/proc` and a subreaper; on macOS with each turn's process group, `ps` and `lsof`). Runs are saved in `$OPENWIZ_BOAT_STATE` (default `~/.local/state/openwiz-boat`), owner-only.
 

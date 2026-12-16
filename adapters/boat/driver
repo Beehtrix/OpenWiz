@@ -30,6 +30,14 @@ NEW_RUN = 'start a new run (the driver stopped the sandbox itself, and a wake st
 INSTALL_WAIT = 60  # seconds for the sandbox to install the pinned skills
 PUSH_CHECK_WAIT = 30
 DEFAULT_SETTLE_SECONDS, MAX_SETTLE_SECONDS = 20, 60
+FULL = 'this host is full: start on the next host, or wait for a free place'
+MAX_CAP = 1000
+CAP_LOCK_WAIT = 30
+# External: boat's 429 codes when a start doesn't fit the plan, never queued: its sandboxes at once, and its start
+# rate per minute, hour or day. https://docs.boat.dev/limits
+BOAT_LIMITS = {'limit_reached': "boat's plan limit on sandboxes at once is used up",
+               'rate_limited': "boat's start-rate limit is used up"}
+RUN_RECORD = re.compile(r'(run-[0-9a-f]{12})\.json')
 SHOWN_LIMIT_TYPES = {'auth_expiry': 'auth_expiry', 'rate_limit': 'rate_limit'}
 MACOS_SECONDS_BETWEEN_LOOKS = 0.2
 LOOKS_PER_OUTPUT_CHECK = 5
@@ -141,11 +149,24 @@ def host_said(lines, stderr):
             else 'boat gave no answer'), None
 
 
+def boat_limit(lines, stderr):
+    errors = [x for x in lines if x.get('event') == 'error']
+    code = errors[-1].get('code') if errors else None
+    if isinstance(code, str):
+        return code if code in BOAT_LIMITS else None
+    for known in BOAT_LIMITS:
+        if re.search(r'(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])' % known, stderr):
+            return known
+    return None
+
+
 def boat_error(what, lines, stderr, then, log=None):
     why, step = host_said(lines, stderr)
     if step is None:
         step = 'read %s for what boat said' % log if log else 'run `boat %s` by hand to read what it says' % what
-    return Refused(line('boat %s failed: %s' % (what, why)), line('%s, then %s' % (step, then)))
+    refused = Refused(line('boat %s failed: %s' % (what, why)), line('%s, then %s' % (step, then)))
+    refused.limit = boat_limit(lines, stderr)
+    return refused
 
 
 def parse(text):
@@ -597,6 +618,94 @@ def settle_seconds():
     return seconds
 
 
+def full(why):
+    return Refused(line('boat is full: ' + why), FULL)
+
+
+def boat_full(error):
+    code = getattr(error, 'limit', None)
+    return full('%s (%s)' % (BOAT_LIMITS[code], code)) if code in BOAT_LIMITS else None
+
+
+def cap():
+    raw = os.environ.get('OPENWIZ_BOAT_MAX')
+    if raw is None:
+        return None
+    if not re.fullmatch(r'[1-9][0-9]{0,3}', raw) or int(raw) > MAX_CAP:
+        raise Refused('OPENWIZ_BOAT_MAX is not a whole number from 1 to %d; nothing was started' % MAX_CAP,
+                      'unset it for no cap, or set it to a whole number from 1 to %d, then start again' % MAX_CAP)
+    return int(raw)
+
+
+def cap_lock():
+    try:
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        fd = os.open(os.path.join(STATE, 'cap.lock'), os.O_RDONLY | os.O_CREAT, 0o600)
+    except OSError:
+        raise Refused('the driver cannot lock its state folder to count its agents; nothing was started', UNWRITABLE)
+    deadline = time.monotonic() + CAP_LOCK_WAIT
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            if time.monotonic() > deadline:
+                os.close(fd)
+                return None
+            time.sleep(0.05)
+
+
+# External: `boat list --all` lists the sandboxes in every state, and piped it prints one JSON object
+# (https://docs.boat.dev/cli-reference); this driver reads its `sandboxes` array, each with its `id` and `state`,
+# the fields `boat info` names. Anything else, or an id listed twice, is unreadable.
+def sandbox_states():
+    p = asked('list', '--all')
+    if p is None:
+        return None
+    rows = [x for x in p.stdout.splitlines() if x.strip()]
+    if p.returncode != 0 or len(rows) != 1:
+        return None
+    try:
+        listed = json.loads(rows[0], object_pairs_hook=unique)
+    except (ValueError, Refused):
+        return None
+    boxes = listed.get('sandboxes') if isinstance(listed, dict) else None
+    if not isinstance(boxes, list):
+        return None
+    states = {}
+    for box in boxes:
+        if not isinstance(box, dict) or not text_id(box.get('id')) or not isinstance(box.get('state'), str) \
+                or box['id'] in states:
+            return None
+        states[box['id']] = box['state']
+    return states
+
+
+def running_agents(states):
+    try:
+        names = os.listdir(STATE)
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return None
+    count = 0
+    for name in names:
+        found = RUN_RECORD.fullmatch(name)
+        if not found:
+            continue
+        try:
+            with open(os.path.join(STATE, name)) as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(state, dict):
+            return None
+        sandbox = state.get('sandbox')
+        starting = state.get('starting') is True and state.get('stopped') is not True and not stopping(found.group(1))
+        count += starting or (usable_id(sandbox) and sandbox in states and states[sandbox] not in DOWN)
+    return count
+
+
 def refuse_a_dead_first_turn(run, turn, settle):
     log, deadline = path(run, '0.log'), time.monotonic() + settle
     while True:
@@ -838,19 +947,41 @@ def start(req):
         raise Refused('boat has no harness %s' % req['harness'], 'use one of: ' + ', '.join(HARNESSES))
     boat_program()
     settle = settle_seconds()
+    most = cap()
     lock = pinned_skills()
     settable(req)
     run = 'run-' + secrets.token_hex(6)
     state = {'request': req, 'sandbox': None, 'conversation': None, 'turns': [],
              'stopped': False, 'starting': True}  # never woken while starting; a stop still reaches it
-    try:  # save the run before anything starts: nowhere to keep it, nothing starts
-        saved(run, state)
-        os.close(os.open(path(run, 'lock'), os.O_WRONLY | os.O_CREAT, 0o600))
-    except OSError:
-        raise Refused('the driver cannot save runs in its state folder; nothing was started', UNWRITABLE)
+    counted = None if most is None else cap_lock()
+    try:
+        if most is not None:
+            if counted is None:
+                raise full('another start held the count of its agents for %g seconds' % CAP_LOCK_WAIT)
+            states = sandbox_states()
+            agents = None if states is None else running_agents(states)
+            if agents is None:
+                raise full("its running agents could not be counted (boat's sandbox list or a saved run could not "
+                           'be read)')
+            if agents >= most:
+                raise full('%d of %d agents are running' % (agents, most))
+        try:
+            saved(run, state)
+            os.close(os.open(path(run, 'lock'), os.O_WRONLY | os.O_CREAT, 0o600))
+        except OSError:
+            raise Refused('the driver cannot save runs in its state folder; nothing was started', UNWRITABLE)
+    finally:
+        if counted is not None:
+            os.close(counted)
     try:
         ready = [x for x in boat('start again', 'new', '--name', 'openwiz-' + run) if x.get('event') == 'ready']
     except Refused as e:
+        if boat_full(e):
+            try:
+                saved(run, dict(state, stopped=True))
+            except OSError:
+                pass
+            raise boat_full(e)
         raise Refused(e.args[0], line(e.args[1] + '; if `boat list --all` shows a sandbox named openwiz-%s, stop it '
                                                   'first' % run))
     if not ready or not usable_id(ready[-1].get('id')):
@@ -877,6 +1008,8 @@ def start(req):
         instead = abandon(run, state, 'start', e)
         if instead:
             raise instead from e
+        if boat_full(e):
+            raise boat_full(e) from e
         raise
     return {'run': run}
 
