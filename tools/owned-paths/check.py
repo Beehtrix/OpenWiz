@@ -184,6 +184,21 @@ def owner_login(fleet):
     return humans[0] if len(humans) == 1 else None
 
 
+def bot_authors(fleet):
+    return {x for x in record_authors(fleet) if x.endswith('[bot]')}
+
+
+def is_trusted_bot(comment, bots):
+    a = comment.get('author') or {}
+    login = str(a.get('login') or '').lower()
+    return a.get('__typename') == 'Bot' and bool(login) and (login + '[bot]') in bots
+
+
+def exact_path(rule, path):
+    rule = rule[2:] if rule.startswith('./') else rule
+    return not any(c in rule for c in '*?[') and not rule.endswith('/') and rule == path
+
+
 def protected_paths(fleet):
     headings = sum(1 for l in fleet.splitlines()
                    if l.startswith('## ') and l[3:].strip().lower() == 'protected paths')
@@ -323,24 +338,25 @@ def _standalone_owned_paths(body, repo):
     return found
 
 
-def grant_paths(body, repo):
-    granted = []
+def _f4_grant_paths(body, repo):
     m = GRANT.search(body)
-    if m:
-        text = body[m.end():]
-        owner = repo.split('/')[0]
-        repos, paths = set(), []
-        for t in re.finditer(r'`([^`]*)`', text):
-            token = t.group(1)
-            if (REPO_NAME.fullmatch(token) and text[:t.start()].endswith('in ')
-                    and (token.split('/')[0].lower() == owner or '.' not in token.split('/')[1])):
-                repos.add(token.lower())
-            elif is_path(token):
-                paths.append(token)
-        if not repos or repo in repos:
-            granted += paths
-    granted += _standalone_owned_paths(body, repo)
-    return granted
+    if not m:
+        return []
+    text = body[m.end():]
+    owner = repo.split('/')[0]
+    repos, paths = set(), []
+    for t in re.finditer(r'`([^`]*)`', text):
+        token = t.group(1)
+        if (REPO_NAME.fullmatch(token) and text[:t.start()].endswith('in ')
+                and (token.split('/')[0].lower() == owner or '.' not in token.split('/')[1])):
+            repos.add(token.lower())
+        elif is_path(token):
+            paths.append(token)
+    return paths if (not repos or repo in repos) else []
+
+
+def grant_paths(body, repo):
+    return _f4_grant_paths(body, repo) + _standalone_owned_paths(body, repo)
 
 
 def linked(repo, body, closing):
@@ -376,39 +392,53 @@ def judge(repo, files, tickets, other_refs, fleet, pr_comments, pr_label, shown)
         print(f'owned-paths: note: no record authors in {FLEET} at the base: no grant is trusted')
     protected = protected_paths(fleet)
     owner = owner_login(fleet)
+    bots = bot_authors(fleet)
     if protected and not owner:
         print(f'owned-paths: note: no single owner login in {FLEET} at the base: no protected grant is trusted')
-    granted, protected_granted = [], []
-    for c in [c for t in tickets.values() for c in t['comments']] + pr_comments:
-        if not (author(c) & trusted):
-            continue
-        paths = grant_paths(c.get('body') or '', repo)
-        if not paths:
-            continue
-        granted += paths
-        if has_owner_thumbs_up(c, owner):
-            protected_granted += paths
-    rule = standing(fleet, tickets)
-    names = ', '.join(f'#{n}' for n in tickets)
-    outside = 0
+    owned_by = {}
+    needed_protected = set()
     for path in files:
         by = (next((f'by `{r}`' for r, _ in owned if covers(r, path)), None)
               or next((f'tests of `{r}`' for r, t in owned if t and tests_of(r, path)), None))
         if by:
-            kind = 'owned'
+            owned_by[path] = by
+        elif any(covers(p, path) for p in protected):
+            needed_protected.add(path)
+    granted, protected_granted = [], []
+    comment_sources = [(f'ticket #{n}', c) for n, t in tickets.items() for c in t['comments']]
+    comment_sources += [(pr_label, c) for c in pr_comments]
+    for source_label, c in comment_sources:
+        body = c.get('body') or ''
+        if author(c) & trusted:
+            granted += grant_paths(body, repo)
+        if needed_protected and is_trusted_bot(c, bots):
+            matching = [r for r in _f4_grant_paths(body, repo)
+                        if any(exact_path(r, p) for p in needed_protected)]
+            if matching:
+                complete_comment_reactions(c, source_label)
+                if has_owner_thumbs_up(c, owner):
+                    protected_granted += matching
+    rule = standing(fleet, tickets)
+    names = ', '.join(f'#{n}' for n in tickets)
+    outside = 0
+    for path in files:
+        if path in owned_by:
+            kind, by = 'owned', owned_by[path]
+        elif path in needed_protected:
+            hit = next((r for r in protected_granted if exact_path(r, path)), None)
+            kind, by = ('granted', f'by `{hit}`') if hit else (None, None)
         else:
-            is_prot = any(covers(p, path) for p in protected)
-            grant_rules = (('granted', protected_granted),) if is_prot else (('standing', rule), ('granted', granted))
             kind, by = next(
-                ((k, f'by `{r}`') for k, rules in grant_rules for r in rules if covers(r, path)),
+                ((k, f'by `{r}`') for k, rules in (('standing', rule), ('granted', granted))
+                 for r in rules if covers(r, path)),
                 (None, None))
         if kind:
             print(f'{kind}: {path} ({by})')
         else:
             print(f'OUT: {path} (ticket {names})')
-            if any(covers(p, path) for p in protected) and any(covers(r, path) for r in granted):
+            if path in needed_protected and any(covers(r, path) for r in granted):
                 print(f'owned-paths: note: {path} is a protected path: a grant comment counts only with '
-                      f"the owner's live thumbs-up reaction and no later edit")
+                      f"the trusted bot's exact grant comment, the owner's live thumbs-up reaction and no later edit")
             outside += 1
     if outside:
         for text in unparsed:
@@ -420,35 +450,34 @@ def judge(repo, files, tickets, other_refs, fleet, pr_comments, pr_label, shown)
     return 0
 
 
-def complete_reactions(comments, what):
-    for c in comments:
-        if not isinstance(c, dict):
-            continue
-        rx = c.get('reactions')
-        if not isinstance(rx, dict):
-            continue
-        page_info = rx.get('pageInfo')
-        if not isinstance(page_info, dict) or not page_info.get('hasNextPage'):
-            continue
-        cid = c.get('id')
-        if not isinstance(cid, str) or not cid:
-            raise Unreadable(f'cannot read reactions on {what}: missing comment id')
-        nodes = list(rx.get('nodes') or [])
-        after = page_info.get('endCursor')
-        while True:
-            if not after:
-                raise Unreadable(f'cannot read reactions on {what}: missing cursor')
-            data = graphql(REACTIONS_QUERY, f'reactions on {what}', root=True, id=cid, after=after)
-            conn = ((data or {}).get('node') or {}).get('reactions')
-            if (not isinstance(conn, dict) or not isinstance(conn.get('nodes'), list)
-                    or not isinstance(conn.get('pageInfo'), dict)):
-                raise Unreadable(f'cannot read reactions on {what}: unexpected shape')
-            nodes += conn['nodes']
-            if not conn['pageInfo'].get('hasNextPage'):
-                c['reactions'] = {'pageInfo': {'hasNextPage': False, 'endCursor': conn['pageInfo'].get('endCursor')},
-                                  'nodes': nodes}
-                break
-            after = conn['pageInfo'].get('endCursor')
+def complete_comment_reactions(c, what):
+    if not isinstance(c, dict):
+        return
+    rx = c.get('reactions')
+    if not isinstance(rx, dict):
+        return
+    page_info = rx.get('pageInfo')
+    if not isinstance(page_info, dict) or not page_info.get('hasNextPage'):
+        return
+    cid = c.get('id')
+    if not isinstance(cid, str) or not cid:
+        raise Unreadable(f'cannot read reactions on {what}: missing comment id')
+    nodes = list(rx.get('nodes') or [])
+    after = page_info.get('endCursor')
+    while True:
+        if not after:
+            raise Unreadable(f'cannot read reactions on {what}: missing cursor')
+        data = graphql(REACTIONS_QUERY, f'reactions on {what}', root=True, id=cid, after=after)
+        conn = ((data or {}).get('node') or {}).get('reactions')
+        if (not isinstance(conn, dict) or not isinstance(conn.get('nodes'), list)
+                or not isinstance(conn.get('pageInfo'), dict)):
+            raise Unreadable(f'cannot read reactions on {what}: unexpected shape')
+        nodes += conn['nodes']
+        if not conn['pageInfo'].get('hasNextPage'):
+            c['reactions'] = {'pageInfo': {'hasNextPage': False, 'endCursor': conn['pageInfo'].get('endCursor')},
+                              'nodes': nodes}
+            break
+        after = conn['pageInfo'].get('endCursor')
 
 
 def read_pr(repo, n):
@@ -470,7 +499,6 @@ def read_pr(repo, n):
         except (KeyError, TypeError):
             raise Unreadable(f'cannot read pull request #{n}: unexpected shape')
         if len(done) == 2:
-            complete_reactions(comments, f'pull request #{n}')
             return body or '', closing, files, comments, base
 
 
@@ -485,7 +513,6 @@ def read_ticket(repo, n):
         try:
             comments += node['comments']['nodes']
             if not node['comments']['pageInfo']['hasNextPage']:
-                complete_reactions(comments, f'ticket #{n}')
                 return {'body': node['body'] or '', 'comments': comments}
             after = node['comments']['pageInfo']['endCursor']
         except (KeyError, TypeError):
