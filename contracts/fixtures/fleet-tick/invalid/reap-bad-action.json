@@ -1,0 +1,9 @@
+{
+  "schema": "openwiz.fleet-tick.v1",
+  "mode": "dry_run",
+  "planned_at": 1793400000000,
+  "default_branch": "main",
+  "rules": {"builder": {"harness": "claude-code", "model": "syn-builder", "effort": "medium"}, "builder_small": {"harness": "codex", "model": "syn-small", "effort": "medium"}, "reviewer_claude": {"harness": "codex", "model": "syn-reviewer-gpt", "effort": "medium"}, "reviewer_gpt": {"harness": "claude-code", "model": "syn-reviewer-claude", "effort": "medium"}, "ci_checks": [{"name": "ci", "required_on": ["main"]}], "merge": "adr_0008"},
+  "actions": [],
+  "reap": [{"pr": 1963, "reason": "lease expired", "action": "close"}]
+}

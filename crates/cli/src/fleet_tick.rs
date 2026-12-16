@@ -11,8 +11,12 @@ use std::path::Path;
 #[path = "fleet_tick_graph.rs"]
 mod graph;
 pub use graph::{Inventory, World};
+#[path = "fleet_tick_leases.rs"]
+mod leases;
 #[path = "fleet_tick_records.rs"]
 pub(crate) mod records;
+#[path = "fleet_tick_width.rs"]
+mod width;
 
 pub const USAGE: &str =
     "  openwiz fleet tick --dry-run [--json]\n  openwiz fleet due --github-only [--json]\n";
@@ -147,8 +151,13 @@ fn run_observed(
         return print_candidates(args.json, &candidates, out);
     }
 
-    let doc = serde_json::to_value(&plan).map_err(|_| "plan encoding failed")?;
+    let mut doc = serde_json::to_value(&plan).map_err(|_| "plan encoding failed")?;
     if args.json {
+        attach_preview_fields(
+            &mut doc,
+            leases::preview(&world, now),
+            width::preview(&world),
+        )?;
         serde_json::to_writer_pretty(&mut *out, &doc).map_err(|_| "output failed")?;
         writeln!(out).map_err(|_| "output failed")?;
     } else {
@@ -177,6 +186,45 @@ fn run_observed(
                     .map_err(|_| "output failed")?;
             }
         }
+    }
+    Ok(())
+}
+
+fn attach_preview_fields(
+    doc: &mut serde_json::Value,
+    leases_preview: leases::Preview,
+    width_preview: Option<width::Width>,
+) -> Result<(), &'static str> {
+    if leases_preview.leases.is_empty() && leases_preview.reap.is_empty() && width_preview.is_none()
+    {
+        return Ok(());
+    }
+    let leases_val = if leases_preview.leases.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_value(&leases_preview.leases).map_err(|_| "plan encoding failed")?)
+    };
+    let reap_val = if leases_preview.reap.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_value(&leases_preview.reap).map_err(|_| "plan encoding failed")?)
+    };
+    let width_val = match width_preview {
+        Some(w) if w.share.is_finite() => {
+            Some(serde_json::to_value(&w).map_err(|_| "plan encoding failed")?)
+        }
+        Some(_) => return Err("plan encoding failed"),
+        None => None,
+    };
+    let obj = doc.as_object_mut().ok_or("plan encoding failed")?;
+    if let Some(v) = leases_val {
+        obj.insert("leases".into(), v);
+    }
+    if let Some(v) = reap_val {
+        obj.insert("reap".into(), v);
+    }
+    if let Some(v) = width_val {
+        obj.insert("width".into(), v);
     }
     Ok(())
 }
