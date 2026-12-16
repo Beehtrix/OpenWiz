@@ -113,6 +113,25 @@ fn k2_live_blockers_and_pairwise_path_collisions() {
         tick(&mut cmd, &path, &rows),
         json!({"startable":2,"total":2,"share":1.0,"collisions":[]})
     );
+    rows[1]["body"] = json!(
+        "## Owned paths\n- `src/`\n- `lib/a*.rs`\n- `lib/*.md`\n<!--\n- `notes`\n-->\n```\n- `example`\n```"
+    );
+    rows[2]["body"] = json!(
+        "## Owned paths\n- `src/*.rs`\n- `lib/abc.rs` in `Synthetic/Example` (see `src/`)\n- `notes`, `example`"
+    );
+    assert_eq!(
+        tick(&mut cmd, &path, &rows)["collisions"],
+        json!([
+            {"path":"lib/abc.rs","tickets":[10,11]},
+            {"path":"src/*.rs","tickets":[10,11]}
+        ])
+    );
+    rows[1]["state"] = json!("CLOSED");
+    rows[2]["state"] = json!("CLOSED");
+    assert_eq!(
+        tick(&mut cmd, &path, &rows),
+        json!({"startable":0,"total":0,"share":0.0,"collisions":[]})
+    );
 }
 
 #[test]
