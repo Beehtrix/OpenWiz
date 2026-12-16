@@ -33,8 +33,20 @@ fn contract_example() -> Value {
 
 const LEASES: &str = "tests/fixtures/github/leases/cases.json";
 const WRITE_WORDS: &[&str] = &[
-    "-X", "--method", "-f", "-F", "--field", "--raw-field", "--input", "close", "comment",
-    "edit", "merge", "create", "delete", "reopen",
+    "-X",
+    "--method",
+    "-f",
+    "-F",
+    "--field",
+    "--raw-field",
+    "--input",
+    "close",
+    "comment",
+    "edit",
+    "merge",
+    "create",
+    "delete",
+    "reopen",
 ];
 
 struct Tick {
@@ -46,7 +58,15 @@ struct Tick {
 fn tick_with(name: &str, issues: Value, prs: Value, comments: Value) -> Tick {
     let (dir, path) = crate::support::fakes_on_path(name);
     let codex = "| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Codex | `--provider codex` |\n| Model | Sol | `--model gpt-6.1-sol` |\n| Effort | High | `--reasoning-level high` |\n";
-    let claude = codex.replace("Codex | `--provider codex`", "Claude | `--provider claude-code`").replace("Sol | `--model gpt-6.1-sol`", "Opus | `--model claude-opus-5-5`");
+    let claude = codex
+        .replace(
+            "Codex | `--provider codex`",
+            "Claude | `--provider claude-code`",
+        )
+        .replace(
+            "Sol | `--model gpt-6.1-sol`",
+            "Opus | `--model claude-opus-5-5`",
+        );
     let fleet_md = format!(
         "## Builder\n{claude}## Reviewer\n{codex}## CI checks\n| Check | Runs | Required on |\n| --- | --- | --- |\n| `rust` | tests | `main` |\n## Standing merge rules\n| Pull request | Review | Merged by, and when |\n| --- | --- | --- |\n| A ticket in an approved plan graph | its reviewer | The loop, as soon as the reviewer's APPROVE names that exact commit and CI is green |\n\n## Builder for small tickets\n{codex}## Reviewer for Claude-built\n{codex}## Reviewer for GPT-built\n{claude}## GitHub identity\n| Setting | Value |\n| --- | --- |\n| Record authors | `openwiz[bot]`, `syn-owner` |\n"
     );
@@ -64,11 +84,16 @@ fn tick_with(name: &str, issues: Value, prs: Value, comments: Value) -> Tick {
     let scenario = json!({"synthetic_assumptions": ["Synthetic open tickets and pull requests with lease records"], "responses": responses});
     fs::write(&gh_scenario, serde_json::to_vec(&scenario).unwrap()).unwrap();
     fs::write(dir.join("fake-gh.scenario"), gh_scenario.to_str().unwrap()).unwrap();
-    let room = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/room-cli-0.43.1/normal/scenario.json");
+    let room =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/room-cli-0.43.1/normal/scenario.json");
     fs::write(dir.join("fake-room-cli.scenario"), room.to_str().unwrap()).unwrap();
     let state = std::env::temp_dir().join(format!("openwiz-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&state);
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(&state).unwrap();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&state)
+        .unwrap();
     let out = Command::new(crate::support::openwiz_release())
         .args(["fleet", "tick", "--dry-run", "--json"])
         .current_dir(&dir)
@@ -77,12 +102,32 @@ fn tick_with(name: &str, issues: Value, prs: Value, comments: Value) -> Tick {
         .output()
         .unwrap();
     let _ = fs::remove_dir_all(&state);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let log = fs::read_to_string(dir.join("gh-invocations.log")).unwrap_or_default();
-    let calls = log.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
-    let answered = responses.as_array().unwrap().iter().map(|r| r["argv"].clone()).collect();
-    Tick { stdout: out.stdout, calls, answered }
+    let calls = log
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let answered = responses
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["argv"].clone())
+        .collect();
+    Tick {
+        stdout: out.stdout,
+        calls,
+        answered,
+    }
 }
 
 fn ms(utc: &str) -> u64 {
@@ -90,42 +135,56 @@ fn ms(utc: &str) -> u64 {
 }
 
 fn lease_world(with_records: bool) -> (Value, Value, Value, Value) {
-    let cases: Value = serde_json::from_str(&fs::read_to_string(Path::new(ROOT).join(LEASES)).unwrap()).unwrap();
+    let cases: Value =
+        serde_json::from_str(&fs::read_to_string(Path::new(ROOT).join(LEASES)).unwrap()).unwrap();
     let beat = ms(cases["synthetic_beat"].as_str().unwrap());
     let (mut issues, mut prs, mut comments) = (vec![], vec![], vec![]);
-    for (i, c) in cases["synthetic_leases"].as_array().unwrap().iter().enumerate() {
+    for (i, c) in cases["synthetic_leases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
         let t = c["synthetic_ticket"].as_u64().unwrap();
         let pr = c["synthetic_pr"].as_u64().unwrap();
-        let (login, until) = (c["synthetic_login"].as_str().unwrap(), c["synthetic_until"].as_str().unwrap());
+        let (login, until) = (
+            c["synthetic_login"].as_str().unwrap(),
+            c["synthetic_until"].as_str().unwrap(),
+        );
         issues.push(json!({"blockedBy": {"nodes": [], "totalCount": 0}, "body": "Synthetic ticket body.\n", "id": format!("syn-issue-{t}"), "labels": [], "milestone": null, "number": t, "state": "OPEN", "subIssues": {"nodes": [], "totalCount": 0}, "title": format!("Synthetic ticket {t}")}));
         prs.push(json!({"baseRefName": "main", "closingIssuesReferences": [{"id": format!("syn-issue-{t}"), "number": t, "repository": {"id": "syn-repo-0001", "name": "example", "owner": {"id": "syn-owner-0001", "login": "synthetic"}}, "url": format!("https://example.invalid/synthetic/example/issues/{t}")}], "headRefName": format!("room/syn-{t}"), "headRefOid": "e".repeat(40), "isDraft": false, "mergeCommit": null, "mergedAt": null, "number": pr, "state": "OPEN", "title": format!("Synthetic PR {pr}")}));
-        let body = if with_records { format!("launch-fleet: lease {login} until {until}") } else { "launch-fleet: started".to_owned() };
+        let body = if with_records {
+            format!("launch-fleet: lease {login} until {until}")
+        } else {
+            "launch-fleet: started".to_owned()
+        };
         comments.push(json!({"issue_url": format!("https://example.invalid/api/v3/repos/synthetic/example/issues/{t}"), "id": 9000 + i, "author": "openwiz[bot]", "body": body, "created": beat, "updated": beat}));
-        // A newer lease line from someone who is not a record author counts for nothing.
         comments.push(json!({"issue_url": format!("https://example.invalid/api/v3/repos/synthetic/example/issues/{t}"), "id": 9100 + i, "author": "syn-stranger", "body": "launch-fleet: lease syn-stranger until 2099-01-01T00:00:00Z", "created": beat + 1, "updated": beat + 1}));
     }
     (json!(issues), json!(prs), json!(comments), json!(beat))
 }
 
 fn assert_read_only(tick: &Tick) {
-    assert!(!tick.calls.is_empty(), "the fake gh saw no call");
+    assert_eq!(tick.calls.len(), tick.answered.len(), "{:?}", tick.calls);
+    for argv in &tick.answered {
+        let made = tick.calls.iter().filter(|c| json!(c) == *argv).count();
+        assert_eq!(made, 1, "read {argv} made {made} times");
+    }
     for call in &tick.calls {
-        assert!(tick.answered.contains(&json!(call)), "unanswered gh call: {call:?}");
-        assert!(!call.iter().any(|w| WRITE_WORDS.contains(&w.as_str())), "write-shaped gh call: {call:?}");
+        assert!(
+            !call.iter().any(|w| WRITE_WORDS.contains(&w.as_str())),
+            "write-shaped gh call: {call:?}"
+        );
     }
 }
 
 #[test]
 fn k1_tick_previews_fresh_expired_bot_and_expired_human_leases_end_to_end() {
-    // catches: lease records not reaching the tick's JSON, a human pull request offered for
-    // reaping, a fresh lease reaped, a stranger's comment read as a lease, or any gh write.
     let (issues, prs, comments, beat) = lease_world(true);
     let tick = tick_with("k1-leases", issues, prs, comments);
     assert_read_only(&tick);
     let doc: Value = serde_json::from_slice(&tick.stdout).expect("valid JSON");
-    let lease = |t: u64, pr: u64, login: &str, kind: &str, until: &str| {
-        json!({"ticket": t, "pr": pr, "builder_login": login, "kind": kind, "last_beat_at": beat, "expires_at": ms(until)})
-    };
+    let lease = |t: u64, pr: u64, login: &str, kind: &str, until: &str| json!({"ticket": t, "pr": pr, "builder_login": login, "kind": kind, "last_beat_at": beat, "expires_at": ms(until)});
     assert_eq!(
         doc["leases"],
         json!([
@@ -134,21 +193,31 @@ fn k1_tick_previews_fresh_expired_bot_and_expired_human_leases_end_to_end() {
             lease(963, 1963, "syn-human", "human", "2026-01-01T00:00:00Z"),
         ])
     );
-    assert_eq!(doc["reap"], json!([{"pr": 1962, "reason": "lease expired", "action": "comment-close"}]));
-    assert_eq!(crate::schema::validate(&tick_schema(), &doc), Vec::<String>::new(), "{doc}");
+    assert_eq!(
+        doc["reap"],
+        json!([{"pr": 1962, "reason": "lease expired", "action": "comment-close"}])
+    );
+    assert_eq!(
+        crate::schema::validate(&tick_schema(), &doc),
+        Vec::<String>::new(),
+        "{doc}"
+    );
 
-    // Without lease records the same world prints main's output: no leases or reap keys, and
-    // every other byte as above.
     let (issues, prs, comments, _) = lease_world(false);
     let bare = tick_with("k1-leases-none", issues, prs, comments);
     assert_read_only(&bare);
     let mut without = doc.clone();
+    let bare_doc: Value = serde_json::from_slice(&bare.stdout).expect("valid JSON");
     let obj = without.as_object_mut().unwrap();
     obj.remove("leases");
     obj.remove("reap");
+    obj.insert("planned_at".into(), bare_doc["planned_at"].clone());
     let mut expected = serde_json::to_vec_pretty(&without).unwrap();
     expected.push(b'\n');
-    assert_eq!(String::from_utf8_lossy(&bare.stdout), String::from_utf8_lossy(&expected));
+    assert_eq!(
+        String::from_utf8_lossy(&bare.stdout),
+        String::from_utf8_lossy(&expected)
+    );
 }
 
 #[test]
@@ -302,4 +371,15 @@ fn k1_tick_cli_output_omits_empty_preview_fields_byte_for_byte() {
     let mut expected = serde_json::to_vec_pretty(&doc).unwrap();
     expected.push(b'\n');
     assert_eq!(out.stdout, expected);
+}
+
+#[test]
+#[should_panic(expected = "write-shaped gh call")]
+fn k1_read_only_check_refuses_a_planted_gh_write() {
+    let close = vec!["pr".to_owned(), "close".to_owned(), "1962".to_owned()];
+    assert_read_only(&Tick {
+        stdout: vec![],
+        answered: vec![json!(close)],
+        calls: vec![close],
+    });
 }
