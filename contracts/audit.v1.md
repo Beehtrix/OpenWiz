@@ -166,7 +166,7 @@ reads them.
 | `value` | Number `>= 0`: the sum of `credits` over metered rows |
 | `unit`, `method`, `source` | `credits`, `metered-cost-sum`, `fleet-cost-records` |
 | `metered_count`, `unmetered_count` | How many rows are metered (at least 1) and unmetered |
-| `tickets` | One row per `repository` and `ticket`: `state` `metered` with `credits` (number `>= 0`) and `reason` `null`, or `state` `unmetered` with `credits` `null` and a non-empty `reason` |
+| `tickets` | One row per `repository` (compared without case) and `ticket`: `state` `metered` with `credits` (number `>= 0`) and `reason` `null`, or `state` `unmetered` with `credits` `null` and a non-empty `reason` |
 
 Unmetered stays unmetered: an unmetered row adds nothing to `value`, is never
 written as `0` credits, and a rendering says how many tickets were left out.
@@ -191,7 +191,9 @@ the footer.
 The invalid cases are built in memory from `complete.json`, one change each:
 a number without its method or source, an unknown without a reason or with a
 value, a total that disagrees with its rows, a sent report, comparison
-wording, and the rest listed in the test.
+wording, and the rest listed in the test. Boundary values the contract allows
+(100 percent, a measured `0`, a reading at either edge of the window) are
+checked to pass.
 
 ```sh
 python3 -I contracts/fixtures/audit/test_fixtures.py

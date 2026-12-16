@@ -233,6 +233,15 @@ INVALID_BY_CATCH = {
          "spend: matches 0 of oneOf"),
         ("measured null value", put(None, *SEC, "waste_avoided", "value"), "waste_avoided: matches 0 of oneOf"),
     ],
+    "a measured section with no rows behind its number.": [
+        ("context no rows", put([], *SEC, "context_trimmed", "applied"), "context_trimmed: matches 0 of oneOf"),
+        ("usage no lanes", put([], *SEC, "usage", "lanes"), "usage: matches 0 of oneOf"),
+        ("waste no receipts", put(0, *SEC, "waste_avoided", "receipts"), "waste_avoided: matches 0 of oneOf"),
+        ("usage reading after window", put("2026-12-15T12:00:01Z", *SEC, "usage", "lanes", 0, "last_checked_at"),
+         "usage: a reading outside the window"),
+        ("context applied after measured", put("2026-12-15T12:00:01Z", *SEC, "context_trimmed", "applied", 0, "applied_at"),
+         "context_trimmed: applied after measured_at"),
+    ],
     "a missing or extra section, or a fifth claim slipped in.": [
         ("missing section", drop(*SEC, "spend"), "$.sections: missing spend"),
         ("extra section", put({"state": "unknown", "reason": "no-records"}, *SEC, "saved"), "unexpected saved"),
@@ -270,11 +279,24 @@ INVALID_BY_CATCH = {
          "comparison wording"),
     ],
 }
+VALID_EDGES = [
+    ("percent at 100", put(100, *SEC, "usage", "lanes", 0, "max_used_percent")),
+    ("reading at window start", put("2026-12-01T12:00:00Z", *SEC, "usage", "lanes", 0, "last_checked_at")),
+    ("reading at window end", put("2026-12-15T12:00:00Z", *SEC, "usage", "lanes", 0, "last_checked_at")),
+    ("applied at measured_at", put("2026-12-15T12:00:00Z", *SEC, "context_trimmed", "applied", 0, "applied_at")),
+    ("measured zero events", lambda d: d["sections"]["waste_avoided"].update(
+        value=0, counts=dict.fromkeys(d["sections"]["waste_avoided"]["counts"], 0))),
+    ("zero trim", lambda d: d["sections"]["context_trimmed"].update(
+        value=0, applied=[dict(d["sections"]["context_trimmed"]["applied"][0], after=9000)])),
+    ("metered zero credits", lambda d: d["sections"]["spend"].update(
+        value=0, metered_count=1, unmetered_count=0, tickets=[dict(d["sections"]["spend"]["tickets"][0], credits=0)])),
+]
 INVALID = [case for cases in INVALID_BY_CATCH.values() for case in cases]
 
 
 CATCHES = {
     "test_valid_fixtures_pass": "a schema so strict the contract's own examples fail, or a fixture that drifted from it.",
+    "test_boundary_values_pass": "an edge value the contract allows (100 percent, a measured 0, a window edge) refused.",
     "test_fixtures_cover_every_section_both_ways": 'a "complete" fixture with an unknown section, or an "all unknown" one with a number.',
     "test_invalid_documents_fail": "a forbidden document accepted; each case's own catch is its INVALID_BY_CATCH key.",
     "test_parser_refusals": 'a repeated key silently replaced, or NaN read as a number.',
@@ -304,6 +326,13 @@ class AuditFixtures(unittest.TestCase):
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(check(load(VALID / name), self.schema, self.phrases), [])
+
+    def test_boundary_values_pass(self):
+        for name, edit in VALID_EDGES:
+            with self.subTest(name=name):
+                doc = copy.deepcopy(self.complete)
+                edit(doc)
+                self.assertEqual(check(doc, self.schema, self.phrases), [])
 
     def test_fixtures_cover_every_section_both_ways(self):
         unknown = load(VALID / "all-unknown.json")
@@ -371,6 +400,10 @@ class AuditFixtures(unittest.TestCase):
         jsonschema.Draft202012Validator.check_schema(self.schema)
         ref = jsonschema.Draft202012Validator(self.schema)
         docs = [load(p) for p in sorted(VALID.glob("*.json"))]
+        for _, edit in VALID_EDGES:
+            doc = copy.deepcopy(self.complete)
+            edit(doc)
+            docs.append(doc)
         for _, edit, _ in INVALID:
             doc = copy.deepcopy(self.complete)
             edit(doc)
