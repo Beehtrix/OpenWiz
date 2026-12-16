@@ -1,0 +1,38 @@
+{
+  "actions": [],
+  "default_branch": "main",
+  "mode": "dry_run",
+  "planned_at": 0,
+  "rules": {
+    "builder": {
+      "effort": "xhigh",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "builder_small": {
+      "effort": "high",
+      "harness": "codex",
+      "model": "gpt-6.1-sol"
+    },
+    "ci_checks": [
+      {
+        "name": "rust",
+        "required_on": [
+          "main"
+        ]
+      }
+    ],
+    "merge": "adr_0008",
+    "reviewer_claude": {
+      "effort": "high",
+      "harness": "codex",
+      "model": "gpt-6.1-sol"
+    },
+    "reviewer_gpt": {
+      "effort": "high",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5"
+    }
+  },
+  "schema": "openwiz.fleet-tick.v1"
+}

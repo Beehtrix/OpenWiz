@@ -21,9 +21,132 @@ fn fixture(rel: &str) -> Value {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("fixture {rel} JSON: {e}"))
 }
 
+fn scenario(name: &str) -> (std::process::Command, std::path::PathBuf, Value) {
+    let (dir, path) = crate::support::fakes_on_path(name);
+    let fixtures = Path::new(crate::support::FIXTURES);
+    let width = fixtures.join("width");
+    fs::copy(width.join("scenario.json"), dir.join("scenario.json")).unwrap();
+    fs::write(
+        dir.join("fake-gh.scenario"),
+        dir.join("scenario.json").to_str().unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("fake-room-cli.scenario"),
+        fixtures
+            .join("../room-cli-0.43.1/normal/scenario.json")
+            .to_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let mut cmd = std::process::Command::new(crate::support::openwiz_release());
+    cmd.current_dir(&dir)
+        .env("PATH", path)
+        .env(
+            "OPENWIZ_STATE_DIR",
+            std::env::temp_dir()
+                .join(format!("openwiz-{name}-{}", std::process::id()))
+                .join("state"),
+        )
+        .env_remove("OPENWIZ_FLEET_TICK_WIDTH")
+        .args(["fleet", "tick", "--json", "--dry-run"]);
+    let rows = serde_json::from_slice(&fs::read(width.join("issues.json")).unwrap()).unwrap();
+    (cmd, dir.join("issues.json"), rows)
+}
+
+fn tick(cmd: &mut std::process::Command, path: &Path, rows: &Value) -> Value {
+    fs::write(path, serde_json::to_vec(rows).unwrap()).unwrap();
+    let out = cmd.output().unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(
+        crate::schema::validate(&tick_schema(), &doc),
+        Vec::<String>::new()
+    );
+    doc["width"].clone()
+}
+
 #[test]
-#[ignore = "placeholder for v0.1.5 K2 plan-width preview"]
-fn k2_width_preview_placeholder() {}
+fn k2_live_blockers_and_pairwise_path_collisions() {
+    let (mut cmd, path, mut rows) = scenario("k2-live");
+    assert_eq!(
+        tick(&mut cmd, &path, &rows),
+        json!({"startable":1,"total":3,"share":0.3333,"collisions":[]})
+    );
+    rows[1]["state"] = json!("CLOSED");
+    assert_eq!(
+        tick(&mut cmd, &path, &rows),
+        json!({"startable":1,"total":2,"share":0.5,"collisions":[]})
+    );
+    rows[1]["state"] = json!("OPEN");
+    for i in [2, 3] {
+        rows[i]["blockedBy"] = rows[1]["blockedBy"].clone();
+    }
+    assert_eq!(
+        tick(&mut cmd, &path, &rows),
+        json!({"startable":3,"total":3,"share":1.0,"collisions":[]})
+    );
+    for i in [1, 2, 3] {
+        rows[i]["body"] =
+            json!("## Owned paths\n- `src/hub.rs`\n- `src/hub.rs`\n## Examples\n- `ignored`");
+    }
+    assert_eq!(
+        tick(&mut cmd, &path, &rows)["collisions"],
+        json!([
+            {"path":"src/hub.rs","tickets":[10,11]},
+            {"path":"src/hub.rs","tickets":[10,12]},
+            {"path":"src/hub.rs","tickets":[11,12]}
+        ])
+    );
+    rows[1]["body"] =
+        json!("## Owned paths\n- `src/` (shared: exports)\n- `other` in `synthetic/elsewhere`");
+    rows[2]["body"] = json!("## Owned paths\n- `src/hub.rs` (shared)\n- `other`");
+    assert_eq!(
+        tick(&mut cmd, &path, &rows)["collisions"],
+        json!([
+            {"path":"src/hub.rs","tickets":[10,12]},
+            {"path":"src/hub.rs","tickets":[11,12]}
+        ])
+    );
+    rows[3]["state"] = json!("CLOSED");
+    assert_eq!(
+        tick(&mut cmd, &path, &rows),
+        json!({"startable":2,"total":2,"share":1.0,"collisions":[]})
+    );
+}
+
+#[test]
+fn k2_failed_inventory_retries_without_changes_and_off_matches_main() {
+    let (mut cmd, path, rows) = scenario("k2-retry");
+    let keep = path.with_file_name("keep.txt");
+    fs::write(&keep, "unchanged").unwrap();
+    let mut duplicate = rows.clone();
+    duplicate.as_array_mut().unwrap().push(rows[1].clone());
+    for bad in [None, Some(duplicate)] {
+        if let Some(bad) = bad {
+            fs::write(&path, bad.to_string()).unwrap();
+        }
+        let out = cmd.output().unwrap();
+        assert!(
+            out.status.code() == Some(1) && !out.stderr.is_empty(),
+            "{out:?}"
+        );
+        let error: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(error["error"]["kind"], "read_failed");
+        assert!(error.get("width").is_none());
+    }
+    assert_eq!(tick(&mut cmd, &path, &rows)["startable"], 1);
+    let out = cmd.env("OPENWIZ_FLEET_TICK_WIDTH", "0").output().unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let expected = include_str!("../fixtures/github/width/off.json").replace(
+        "\"planned_at\": 0",
+        &format!("\"planned_at\": {}", doc["planned_at"].as_u64().unwrap()),
+    );
+    assert_eq!(out.stdout, expected.as_bytes());
+    assert_eq!(fs::read_to_string(keep).unwrap(), "unchanged");
+    assert_eq!(fs::read(path).unwrap(), serde_json::to_vec(&rows).unwrap());
+}
 
 #[test]
 fn k2_fleet_tick_schema_validates_width_fixtures_and_refuses_bad_shapes() {

@@ -1,0 +1,108 @@
+[
+  {
+    "number": 9,
+    "title": "Synthetic 9",
+    "body": "Synthetic plan",
+    "state": "OPEN",
+    "id": "syn-9",
+    "labels": [],
+    "milestone": null,
+    "subIssues": {
+      "totalCount": 3,
+      "nodes": [
+        {
+          "id": "syn-12",
+          "number": 12,
+          "state": "OPEN",
+          "title": "Synthetic",
+          "url": "https://example.invalid/issues/12"
+        },
+        {
+          "id": "syn-10",
+          "number": 10,
+          "state": "OPEN",
+          "title": "Synthetic",
+          "url": "https://example.invalid/issues/10"
+        },
+        {
+          "id": "syn-11",
+          "number": 11,
+          "state": "OPEN",
+          "title": "Synthetic",
+          "url": "https://example.invalid/issues/11"
+        }
+      ]
+    },
+    "blockedBy": {
+      "totalCount": 0,
+      "nodes": []
+    }
+  },
+  {
+    "number": 10,
+    "title": "Synthetic 10",
+    "body": "## Owned paths\n\n- `src/10.rs`\n\n**Relies on:** nothing",
+    "state": "OPEN",
+    "id": "syn-10",
+    "labels": [],
+    "milestone": null,
+    "subIssues": {
+      "totalCount": 0,
+      "nodes": []
+    },
+    "blockedBy": {
+      "totalCount": 0,
+      "nodes": []
+    }
+  },
+  {
+    "number": 11,
+    "title": "Synthetic 11",
+    "body": "## Owned paths\n\n- `src/11.rs`\n\n**Relies on:** nothing",
+    "state": "OPEN",
+    "id": "syn-11",
+    "labels": [],
+    "milestone": null,
+    "subIssues": {
+      "totalCount": 0,
+      "nodes": []
+    },
+    "blockedBy": {
+      "totalCount": 1,
+      "nodes": [
+        {
+          "id": "syn-10",
+          "number": 10,
+          "state": "OPEN",
+          "title": "Synthetic",
+          "url": "https://example.invalid/issues/10"
+        }
+      ]
+    }
+  },
+  {
+    "number": 12,
+    "title": "Synthetic 12",
+    "body": "## Owned paths\n\n- `src/12.rs`\n\n**Relies on:** nothing",
+    "state": "OPEN",
+    "id": "syn-12",
+    "labels": [],
+    "milestone": null,
+    "subIssues": {
+      "totalCount": 0,
+      "nodes": []
+    },
+    "blockedBy": {
+      "totalCount": 1,
+      "nodes": [
+        {
+          "id": "syn-11",
+          "number": 11,
+          "state": "OPEN",
+          "title": "Synthetic",
+          "url": "https://example.invalid/issues/11"
+        }
+      ]
+    }
+  }
+]

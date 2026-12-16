@@ -1,0 +1,33 @@
+{
+  "synthetic_assumptions": ["Synthetic serial plan with three tickets in unsorted membership order."],
+  "responses": [
+    {
+      "argv": ["repo", "view", "--json", "defaultBranchRef,nameWithOwner,url"],
+      "stdout": "{\"defaultBranchRef\":{\"name\":\"main\"},\"nameWithOwner\":\"synthetic/example\",\"url\":\"https://example.invalid/synthetic/example\"}"
+    },
+    {
+      "argv": ["issue", "list", "--state", "all", "--limit", "1000", "--json", "blockedBy,body,id,labels,milestone,number,state,subIssues,title"],
+      "stdout_file": "issues.json"
+    },
+    {
+      "argv": ["pr", "list", "--state", "all", "--limit", "1000", "--json", "baseRefName,closingIssuesReferences,headRefName,headRefOid,isDraft,mergeCommit,mergedAt,number,state,title"],
+      "stdout": "[]"
+    },
+    {
+      "argv": ["api", "repos/{owner}/{repo}/git/ref/heads/main", "--jq", "{sha: .object.sha}"],
+      "stdout": "{\"sha\":\"0000000000000000000000000000000000000001\"}"
+    },
+    {
+      "argv": ["api", "repos/{owner}/{repo}/contents/docs/agents/fleet.md?ref=0000000000000000000000000000000000000001", "--header", "Accept: application/vnd.github.raw+json"],
+      "stdout": "## Builder\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Claude Code | `--provider claude-code` |\n| Model | Opus | `--model claude-opus-5-5` |\n| Effort | XHigh | `--reasoning-level xhigh` |\n## Reviewer\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Codex | `--provider codex` |\n| Model | Sol | `--model gpt-6.1-sol` |\n| Effort | High | `--reasoning-level high` |\n## CI checks\n| Check | Runs | Required on |\n| --- | --- | --- |\n| `rust` | tests | `main` |\n## Standing merge rules\n| Pull request | Review | Merged by, and when |\n| --- | --- | --- |\n| A ticket in an approved plan graph | its reviewer | The loop, as soon as the reviewer's APPROVE names that exact commit and CI is green |\n\n## Builder for small tickets\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Codex | `--provider codex` |\n| Model | Sol | `--model gpt-6.1-sol` |\n| Effort | High | `--reasoning-level high` |\n## Reviewer for Claude-built\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Codex | `--provider codex` |\n| Model | Sol | `--model gpt-6.1-sol` |\n| Effort | High | `--reasoning-level high` |\n## Reviewer for GPT-built\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Claude | `--provider claude-code` |\n| Model | Opus | `--model claude-opus-5-5` |\n| Effort | High | `--reasoning-level high` |\n## GitHub identity\n| Setting | Value |\n| --- | --- |\n| Record authors | `openwiz[bot]`, `syn-owner` |\n"
+    },
+    {
+      "argv": ["api", "repos/{owner}/{repo}/issues/comments?per_page=100&page=1", "--jq", "map({issue_url,id,author: (.user.login // null),body,created: (.created_at | fromdateiso8601 * 1000),updated: (.updated_at | fromdateiso8601 * 1000)})"],
+      "stdout": "[{\"issue_url\": \"https://example.invalid/api/v3/repos/synthetic/example/issues/9\", \"id\": 100, \"author\": \"syn-owner\", \"created\": 1793400000000, \"updated\": 1793400000000, \"body\": \"**Plan graph approved by Jake, 2026-10-30, revision 1:** \\\"approved\\\"\\n\\n| Ticket | Title | Blocked by | Label |\\n| --- | --- | --- | --- |\\n| #10 | Synthetic 10 | none | ready-for-agent |\\n| #11 | Synthetic 11 | #10 | ready-for-agent |\\n| #12 | Synthetic 12 | #11 | ready-for-agent |\\n\\nFingerprint: `217b9085697a72f9db0ef1a9e5eec91f91ae890d73d63d3f774bdb0f72405955`\\n\\n```text\\nplan-graph revision v2\\nspec #9 body sha256 f4279a56b475c816dd898074a251925d6423ee796eb774081536c88eb7fdf9df\\nticket #10 blocked-by none body sha256 84223fd83b4da3ac8fbf3bd6de3251e51bea70d46831f67a692dfaac0cc55b9e title Synthetic 10\\nticket #11 blocked-by #10 body sha256 cd17abe36e870bd3affa7f4a366ce6ac0881c3d258b9ea62dcc129475d57eef5 title Synthetic 11\\nticket #12 blocked-by #11 body sha256 cda3739193563db0fa8d9831e7df0a4a8ae5c6beeeceb2a311eaf96d4ab3a50f title Synthetic 12\\n```\\n\"}]"
+    },
+    {
+      "argv": ["repo", "view", "--json", "nameWithOwner,isPrivate"],
+      "stdout": "{\"nameWithOwner\": \"synthetic/example\", \"isPrivate\": true}"
+    }
+  ]
+}
