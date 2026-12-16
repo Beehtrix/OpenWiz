@@ -391,8 +391,6 @@ def check_source(repo, body, scratch):
 
 
 def check_cargo_version(work, body):
-    # The workspace version is the release version (#5947): the source commit's Cargo.toml and Cargo.lock must
-    # name exactly release_version, as tools/release/version.py checks. Only a source with no Cargo.toml has none.
     commit, version = body['source']['commit'], body.get('release_version')
     try:
         if not remote_git(work, 'ls-tree', '--name-only', commit, '--', 'Cargo.toml').strip():

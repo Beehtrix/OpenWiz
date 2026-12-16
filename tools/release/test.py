@@ -1462,7 +1462,6 @@ class ReleaseRunner(unittest.TestCase):
 
 
 class VersionCheck(unittest.TestCase):
-    """#5947: the workspace version is the release version."""
     TOOL = ROOT / "tools/release/version.py"
     TOML = '[workspace]\nmembers = ["a"]\n\n[workspace.package]\nversion = "{v}"\nedition = "2024"\n'
     LOCK = ('version = 4\n\n[[package]]\nname = "openwiz-a"\nversion = "{a}"\n\n'
@@ -1484,7 +1483,6 @@ class VersionCheck(unittest.TestCase):
         return root
 
     def test_5947_this_checkout_is_0_1_4_and_refuses_0_1_5(self):
-        # catches: Cargo still on a dev version, so a source build is not the release.
         good = self.check("0.1.4")
         self.assertEqual((good.returncode, good.stdout, good.stderr), (0, "version: ok 0.1.4\n", ""))
         bad = self.check("0.1.5")
@@ -1493,7 +1491,6 @@ class VersionCheck(unittest.TestCase):
         self.assertIn("version: refused: cargo_lock_mismatch: openwiz-cli has 0.1.4, not 0.1.5\n", bad.stderr)
 
     def test_5947_every_workspace_crate_in_the_lock_must_match_and_registry_crates_are_ignored(self):
-        # catches: a lock left behind the manifest, or a registry crate's own version refusing.
         root = self.workspace(self.TOML.format(v="0.2.0"), self.LOCK.format(a="0.2.0", b="0.2.0"))
         ok = self.check("0.2.0", "--root", root)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, "version: ok 0.2.0\n", ""))
@@ -1503,7 +1500,6 @@ class VersionCheck(unittest.TestCase):
         self.assertEqual(stale.stderr, "version: refused: cargo_lock_mismatch: openwiz-b has 0.0.1-dev, not 0.2.0\n")
 
     def test_5947_missing_empty_or_malformed_inputs_and_bad_versions_refuse(self):
-        # catches: a missing or unreadable file, or a non-release version, read as a pass.
         good_toml, good_lock = self.TOML.format(v="0.2.0"), self.LOCK.format(a="0.2.0", b="0.2.0")
         cases = {
             "no Cargo.toml": (None, good_lock, "cargo_toml_unreadable"),
@@ -1532,7 +1528,6 @@ class VersionCheck(unittest.TestCase):
         self.assertEqual((flag.returncode, flag.stdout), (2, ""))
 
     def test_5947_packages_checks_the_version_instead_of_rewriting_it_and_marks_a_release_build(self):
-        # catches: the Packages run still rewriting Cargo at build time, or not setting the release-build flag.
         text = (ROOT / ".github/workflows/packages.yml").read_text()
         job = text[text.index("\n  package:\n"):text.index("\n  rehearse-linux:\n")]
         env = job[job.index("    env:\n"):job.index("    steps:\n")]
@@ -1547,7 +1542,6 @@ class VersionCheck(unittest.TestCase):
         self.assertNotIn("0.0.1-dev", text)
 
     def test_5947_a_candidate_refuses_a_source_whose_cargo_version_is_not_the_release_version(self):
-        # catches: a candidate whose source commit builds a different version from the one it releases.
         import candidate
         tmp = tempfile.TemporaryDirectory(prefix="release-version-candidate-")
         self.addCleanup(tmp.cleanup)

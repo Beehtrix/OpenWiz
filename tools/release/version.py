@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""The workspace version is the release version.
-
-`version.py check VERSION [--root DIR]` passes, exit 0, only when the root
-`Cargo.toml`'s `[workspace.package]` version and every workspace crate in
-`Cargo.lock` (a package with no `source`) equal VERSION, a `0.minor.patch`
-release version. Anything else refuses with exit 1 and one reason per line on
-stderr; a usage error exits 2. It reads and never writes. The Packages run
-and `release candidate` use it, so neither rewrites nor trusts a mismatch.
-"""
 import argparse
 from pathlib import Path
 import re
@@ -16,10 +7,17 @@ import tomllib
 
 RELEASE = re.compile(r'0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)')
 ROOT = Path(__file__).resolve().parents[2]
+SUMMARY = 'The workspace version is the release version.'
+DETAILS = (
+    "'version.py check VERSION [--root DIR]' passes, exit 0, only when the root Cargo.toml's "
+    "[workspace.package] version and every workspace crate in Cargo.lock (a package with no source) "
+    "equal VERSION, a 0.minor.patch release version. Anything else refuses with exit 1 and one reason "
+    "per line on stderr; a usage error exits 2. It reads and never writes. The Packages run and "
+    "'release candidate' use it, so neither rewrites nor trusts a mismatch."
+)
 
 
 def problems(toml_bytes, lock_bytes, version):
-    """Every reason VERSION is not the workspace version; empty when it is."""
     if not isinstance(version, str) or RELEASE.fullmatch(version) is None:
         return ['invalid_version: the release version must be 0.minor.patch']
     reasons = []
@@ -54,7 +52,7 @@ def read(path):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog='version.py', description=__doc__.split('\n\n')[0])
+    parser = argparse.ArgumentParser(prog='version.py', description=SUMMARY, epilog=DETAILS)
     commands = parser.add_subparsers(dest='command', required=True)
     check = commands.add_parser('check', help='refuse unless VERSION is the workspace version')
     check.add_argument('version', help='the release version, 0.minor.patch')
