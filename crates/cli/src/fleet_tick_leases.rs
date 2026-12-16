@@ -530,6 +530,106 @@ mod tests {
         assert_eq!(closed, Preview::default());
     }
 
+    // catches: the preview re-filtering record authors case-sensitively, so a
+    // record author's capitalised login loses its leases and reap records (R3).
+    #[test]
+    fn a_record_author_with_a_capitalised_login_still_counts() {
+        let expired = format!("launch-fleet: lease syn-bot[bot] until {PAST}");
+        let mut lease = record(2, &expired, BEAT_2026_10_29_2200Z, BEAT_2026_10_29_2200Z);
+        lease.author = Some("Syn-Owner".into());
+        let p = run(
+            &[962],
+            &[(1962, &[962])],
+            vec![(962, vec![lease.clone()])],
+            NOW_2026_10_30_0000Z,
+        );
+        assert_eq!(p.leases.len(), 1);
+        assert_eq!(
+            p.reap.iter().map(|r| r.pr.get()).collect::<Vec<_>>(),
+            vec![1962]
+        );
+
+        let mut reap = record(
+            5,
+            "launch-fleet: reap lease expired",
+            BEAT_2026_10_29_2200Z + 1,
+            BEAT_2026_10_29_2200Z + 1,
+        );
+        reap.author = Some("SYN-OWNER".into());
+        let p = run(
+            &[962],
+            &[(1962, &[962])],
+            vec![(962, vec![lease]), (1962, vec![reap])],
+            NOW_2026_10_30_0000Z,
+        );
+        assert_eq!(p.leases.len(), 1);
+        assert!(p.reap.is_empty());
+    }
+
+    // catches: a lease whose ticket has several open pull requests (pr: null), or
+    // whose newest record is unreadable, leaving a shared pull request
+    // unprotected, so another ticket's expired bot lease lists it for closing (R4).
+    #[test]
+    fn a_pr_shared_with_an_ambiguous_or_unresolved_lease_is_not_reaped() {
+        let expired_bot = format!("launch-fleet: lease syn-bot[bot] until {PAST}");
+        let holders = [
+            format!("launch-fleet: lease syn-human until {PAST}"),
+            format!("launch-fleet: lease syn-human until {FUTURE}"),
+            format!("launch-fleet: lease syn-bot[bot] until {FUTURE}"),
+            expired_bot.clone(),
+            "launch-fleet: lease syn-human until 2026-02-30T00:00:00Z".to_owned(),
+        ];
+        for other in holders {
+            let p = run(
+                &[962, 963],
+                &[(1962, &[962, 963]), (1963, &[963])],
+                vec![
+                    (
+                        962,
+                        vec![record(
+                            2,
+                            &expired_bot,
+                            BEAT_2026_10_29_2200Z,
+                            BEAT_2026_10_29_2200Z,
+                        )],
+                    ),
+                    (
+                        963,
+                        vec![record(
+                            3,
+                            &other,
+                            BEAT_2026_10_29_2200Z,
+                            BEAT_2026_10_29_2200Z,
+                        )],
+                    ),
+                ],
+                NOW_2026_10_30_0000Z,
+            );
+            assert_eq!(p.leases[0].pr, Some(n(1962)), "{other}");
+            assert!(p.leases.get(1).is_none_or(|l| l.pr.is_none()), "{other}");
+            assert!(p.reap.is_empty(), "reaped beside: {other}");
+        }
+
+        let p = run(
+            &[962, 963],
+            &[(1962, &[962, 963])],
+            vec![(
+                962,
+                vec![record(
+                    2,
+                    &expired_bot,
+                    BEAT_2026_10_29_2200Z,
+                    BEAT_2026_10_29_2200Z,
+                )],
+            )],
+            NOW_2026_10_30_0000Z,
+        );
+        assert_eq!(
+            p.reap.iter().map(|r| r.pr.get()).collect::<Vec<_>>(),
+            vec![1962]
+        );
+    }
+
     #[test]
     fn empty_lease_preview_leaves_envelope_unchanged() {
         let before = json!({"schema": "openwiz.fleet-tick.v1", "actions": []});

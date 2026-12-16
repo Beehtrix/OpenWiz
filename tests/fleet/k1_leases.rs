@@ -383,3 +383,30 @@ fn k1_read_only_check_refuses_a_planted_gh_write() {
         calls: vec![close],
     });
 }
+
+// catches: the preview re-filtering record authors case-sensitively after the
+// graph's case-insensitive check, so a record author whose login GitHub returns
+// with capitals loses its leases and its reap candidate end to end (R3).
+#[test]
+fn k1_tick_keeps_leases_from_a_capitalised_record_author_login() {
+    let (issues, prs, mut comments, _) = lease_world(true);
+    for c in comments.as_array_mut().unwrap() {
+        if c["author"] == "openwiz[bot]" {
+            c["author"] = json!("OpenWiz[bot]");
+        }
+    }
+    let tick = tick_with("k1-leases-case", issues, prs, comments);
+    assert_read_only(&tick);
+    let doc: Value = serde_json::from_slice(&tick.stdout).expect("valid JSON");
+    let tickets: Vec<_> = doc["leases"]
+        .as_array()
+        .expect("leases[] present")
+        .iter()
+        .map(|l| l["ticket"].as_u64().unwrap())
+        .collect();
+    assert_eq!(tickets, vec![961, 962, 963]);
+    assert_eq!(
+        doc["reap"],
+        json!([{"pr": 1962, "reason": "lease expired", "action": "comment-close"}])
+    );
+}
