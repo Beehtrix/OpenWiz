@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Proof for contracts/audit.v1.md: the fixtures, valid and invalid, against the schema and the contract's rules."""
 import copy
 from datetime import datetime, timedelta
 import json
@@ -52,12 +51,11 @@ def is_type(value, kind):
     }[kind]
 
 
-def validate(value, schema, root, path="$"):
-    """The schema keywords audit.v1.schema.json uses, applied as JSON Schema 2020-12 applies them."""
+def validate_2020_12_subset(value, schema, root, path="$"):
     if "$ref" in schema:
-        return validate(value, root["$defs"][schema["$ref"].rsplit("/", 1)[-1]], root, path)
+        return validate_2020_12_subset(value, root["$defs"][schema["$ref"].rsplit("/", 1)[-1]], root, path)
     if "oneOf" in schema:
-        hits = sum(not validate(value, branch, root, path) for branch in schema["oneOf"])
+        hits = sum(not validate_2020_12_subset(value, branch, root, path) for branch in schema["oneOf"])
         return [] if hits == 1 else [f"{path}: matches {hits} of oneOf"]
     kinds = schema.get("type")
     if kinds is not None:
@@ -83,7 +81,7 @@ def validate(value, schema, root, path="$"):
         if len(value) < schema.get("minItems", 0):
             errors.append(f"{path}: too few items")
         for i, item in enumerate(value):
-            errors += validate(item, schema.get("items", {}), root, f"{path}[{i}]")
+            errors += validate_2020_12_subset(item, schema.get("items", {}), root, f"{path}[{i}]")
     if isinstance(value, dict):
         props = schema.get("properties", {})
         errors += [f"{path}: missing {key}" for key in schema.get("required", []) if key not in value]
@@ -91,7 +89,7 @@ def validate(value, schema, root, path="$"):
             errors += [f"{path}: unexpected {key}" for key in value if key not in props]
         for key, sub in props.items():
             if key in value:
-                errors += validate(value[key], sub, root, f"{path}.{key}")
+                errors += validate_2020_12_subset(value[key], sub, root, f"{path}.{key}")
     return errors
 
 
@@ -116,8 +114,7 @@ def banned_in(text, phrases):
     return [p for p in phrases if re.search(r"(?<![a-z0-9])" + re.escape(p) + r"(?![a-z0-9])", low)]
 
 
-def rules(doc, phrases):
-    """The contract's rules a schema cannot see. Run only on a document the schema accepts."""
+def rules_beyond_schema(doc, phrases):
     errors = []
     measured_at = utc(doc["measured_at"])
     s = doc["sections"]
@@ -179,8 +176,8 @@ def at(node, *keys):
 
 
 def check(doc, schema, phrases):
-    errors = validate(doc, schema, schema)
-    return errors or rules(doc, phrases)
+    errors = validate_2020_12_subset(doc, schema, schema)
+    return errors or rules_beyond_schema(doc, phrases)
 
 
 def drop(*path):
@@ -202,67 +199,90 @@ def put(value, *path):
 
 
 SEC = ("sections",)
-# (name, edit to complete.json, a text the first error must contain). Each line says what it catches.
-INVALID = [
-    # catches: a measured number accepted without its method.
-    ("number without method", drop(*SEC, "context_trimmed", "method"), "context_trimmed: matches 0 of oneOf"),
-    ("usage without method", drop(*SEC, "usage", "method"), "usage: matches 0 of oneOf"),
-    ("waste without method", drop(*SEC, "waste_avoided", "method"), "waste_avoided: matches 0 of oneOf"),
-    ("spend without method", drop(*SEC, "spend", "method"), "spend: matches 0 of oneOf"),
-    # catches: a measured number accepted without its source.
-    ("number without source", drop(*SEC, "context_trimmed", "source"), "context_trimmed: matches 0 of oneOf"),
-    ("usage without source", drop(*SEC, "usage", "source"), "usage: matches 0 of oneOf"),
-    ("waste without source", drop(*SEC, "waste_avoided", "source"), "waste_avoided: matches 0 of oneOf"),
-    ("spend without source", drop(*SEC, "spend", "source"), "spend: matches 0 of oneOf"),
-    # catches: a section labelled with another section's method or source.
-    ("wrong method", put("usage-history-14d", *SEC, "context_trimmed", "method"), "context_trimmed: matches 0"),
-    ("wrong source", put("usage-history", *SEC, "spend", "source"), "spend: matches 0 of oneOf"),
-    ("empty method", put("", *SEC, "waste_avoided", "method"), "waste_avoided: matches 0 of oneOf"),
-    # catches: the context figure shown without its estimate label.
-    ("context without label", drop(*SEC, "context_trimmed", "label"), "context_trimmed: matches 0 of oneOf"),
-    ("measured without unit", drop(*SEC, "spend", "unit"), "spend: matches 0 of oneOf"),
-    # catches: unknown accepted with no reason, an empty one, or one outside the list.
-    ("unknown without reason", put({"state": "unknown"}, *SEC, "usage"), "usage: matches 0 of oneOf"),
-    ("unknown empty reason", put({"state": "unknown", "reason": ""}, *SEC, "usage"), "usage: matches 0"),
-    ("unknown null reason", put({"state": "unknown", "reason": None}, *SEC, "spend"), "spend: matches 0"),
-    ("reason for another section", put({"state": "unknown", "reason": "unmetered"}, *SEC, "usage"),
-     "usage: matches 0 of oneOf"),
-    # catches: unknown shown as 0 (an unknown section carrying a value).
-    ("unknown with zero", put({"state": "unknown", "reason": "no-records", "value": 0}, *SEC, "spend"),
-     "spend: matches 0 of oneOf"),
-    ("measured null value", put(None, *SEC, "waste_avoided", "value"), "waste_avoided: matches 0 of oneOf"),
-    # catches: a missing or extra section, or a fifth claim slipped in.
-    ("missing section", drop(*SEC, "spend"), "$.sections: missing spend"),
-    ("extra section", put({"state": "unknown", "reason": "no-records"}, *SEC, "saved"), "unexpected saved"),
-    # catches: a report that says it was sent, or drops the footer's exact words.
-    ("sent true", put(True, "sent"), "$.sent: not false"),
-    ("footer changed", put("Measured on this machine.", "footer"), "$.footer: not"),
-    ("other scope", put("fleet", "scope"), "$.scope: not"),
-    # catches: unmetered spend stored as zero credits.
-    ("unmetered as zero", put(0, *SEC, "spend", "tickets", 2, "credits"), "spend: matches 0 of oneOf"),
-    ("all unmetered measured", lambda d: d["sections"]["spend"].update(
-        value=0, metered_count=0, unmetered_count=1, tickets=[d["sections"]["spend"]["tickets"][2]]),
-     "spend: matches 0 of oneOf"),
-    # catches: totals that disagree with the rows they are made of.
-    ("context sum", put(9999, *SEC, "context_trimmed", "value"), "context_trimmed: value is not the sum"),
-    ("after above before", put(9500, *SEC, "context_trimmed", "applied", 0, "after"), "not a trim"),
-    ("usage count", put(10, *SEC, "usage", "value"), "usage: value is not the number of readings"),
-    ("usage 7 days", put("2026-12-08T12:00:00Z", *SEC, "usage", "window", "from"), "not the 14 days"),
-    ("usage days 7", put(7, *SEC, "usage", "window", "days"), "usage: matches 0 of oneOf"),
-    ("usage latest above max", put(90, *SEC, "usage", "lanes", 0, "latest_used_percent"), "latest reading"),
-    ("usage over 100", put(101, *SEC, "usage", "lanes", 0, "max_used_percent"), "usage: matches 0 of oneOf"),
-    ("usage duplicate lane", lambda d: d["sections"]["usage"]["lanes"][1].update(lane="local:claude:demo", window="5h"),
-     "usage: a lane window is listed twice"),
-    ("waste sum", put(5, *SEC, "waste_avoided", "value"), "waste_avoided: value is not the sum"),
-    ("waste negative", put(-1, *SEC, "waste_avoided", "counts", "left_running"), "waste_avoided: matches 0"),
-    ("spend sum", put(1000, *SEC, "spend", "value"), "spend: value is not the sum of metered credits"),
-    ("spend count", put(3, *SEC, "spend", "metered_count"), "spend: metered_count does not match"),
-    ("spend unmetered count", put(0, *SEC, "spend", "unmetered_count"), "spend: unmetered_count does not"),
-    ("spend duplicate ticket", put(11, *SEC, "spend", "tickets", 1, "ticket"), "spend: a ticket is listed twice"),
-    # catches: comparison wording carried into the report through any text field.
-    ("comparison in reason", put("cheaper vs a single agent", *SEC, "spend", "tickets", 2, "reason"),
-     "comparison wording"),
-]
+INVALID_BY_CATCH = {
+    "a measured number accepted without its method.": [
+        ("number without method", drop(*SEC, "context_trimmed", "method"), "context_trimmed: matches 0 of oneOf"),
+        ("usage without method", drop(*SEC, "usage", "method"), "usage: matches 0 of oneOf"),
+        ("waste without method", drop(*SEC, "waste_avoided", "method"), "waste_avoided: matches 0 of oneOf"),
+        ("spend without method", drop(*SEC, "spend", "method"), "spend: matches 0 of oneOf"),
+    ],
+    "a measured number accepted without its source.": [
+        ("number without source", drop(*SEC, "context_trimmed", "source"), "context_trimmed: matches 0 of oneOf"),
+        ("usage without source", drop(*SEC, "usage", "source"), "usage: matches 0 of oneOf"),
+        ("waste without source", drop(*SEC, "waste_avoided", "source"), "waste_avoided: matches 0 of oneOf"),
+        ("spend without source", drop(*SEC, "spend", "source"), "spend: matches 0 of oneOf"),
+    ],
+    "a section labelled with another section's method or source.": [
+        ("wrong method", put("usage-history-14d", *SEC, "context_trimmed", "method"), "context_trimmed: matches 0"),
+        ("wrong source", put("usage-history", *SEC, "spend", "source"), "spend: matches 0 of oneOf"),
+        ("empty method", put("", *SEC, "waste_avoided", "method"), "waste_avoided: matches 0 of oneOf"),
+    ],
+    "the context figure shown without its estimate label.": [
+        ("context without label", drop(*SEC, "context_trimmed", "label"), "context_trimmed: matches 0 of oneOf"),
+        ("measured without unit", drop(*SEC, "spend", "unit"), "spend: matches 0 of oneOf"),
+    ],
+    "unknown accepted with no reason, an empty one, or one outside the list.": [
+        ("unknown without reason", put({"state": "unknown"}, *SEC, "usage"), "usage: matches 0 of oneOf"),
+        ("unknown empty reason", put({"state": "unknown", "reason": ""}, *SEC, "usage"), "usage: matches 0"),
+        ("unknown null reason", put({"state": "unknown", "reason": None}, *SEC, "spend"), "spend: matches 0"),
+        ("reason for another section", put({"state": "unknown", "reason": "unmetered"}, *SEC, "usage"),
+         "usage: matches 0 of oneOf"),
+    ],
+    "unknown shown as 0 (an unknown section carrying a value).": [
+        ("unknown with zero", put({"state": "unknown", "reason": "no-records", "value": 0}, *SEC, "spend"),
+         "spend: matches 0 of oneOf"),
+        ("measured null value", put(None, *SEC, "waste_avoided", "value"), "waste_avoided: matches 0 of oneOf"),
+    ],
+    "a missing or extra section, or a fifth claim slipped in.": [
+        ("missing section", drop(*SEC, "spend"), "$.sections: missing spend"),
+        ("extra section", put({"state": "unknown", "reason": "no-records"}, *SEC, "saved"), "unexpected saved"),
+    ],
+    "a report that says it was sent, or drops the footer's exact words.": [
+        ("sent true", put(True, "sent"), "$.sent: not false"),
+        ("footer changed", put("Measured on this machine.", "footer"), "$.footer: not"),
+        ("other scope", put("fleet", "scope"), "$.scope: not"),
+    ],
+    "unmetered spend stored as zero credits.": [
+        ("unmetered as zero", put(0, *SEC, "spend", "tickets", 2, "credits"), "spend: matches 0 of oneOf"),
+        ("all unmetered measured", lambda d: d["sections"]["spend"].update(
+            value=0, metered_count=0, unmetered_count=1, tickets=[d["sections"]["spend"]["tickets"][2]]),
+         "spend: matches 0 of oneOf"),
+    ],
+    "totals that disagree with the rows they are made of.": [
+        ("context sum", put(9999, *SEC, "context_trimmed", "value"), "context_trimmed: value is not the sum"),
+        ("after above before", put(9500, *SEC, "context_trimmed", "applied", 0, "after"), "not a trim"),
+        ("usage count", put(10, *SEC, "usage", "value"), "usage: value is not the number of readings"),
+        ("usage 7 days", put("2026-12-08T12:00:00Z", *SEC, "usage", "window", "from"), "not the 14 days"),
+        ("usage days 7", put(7, *SEC, "usage", "window", "days"), "usage: matches 0 of oneOf"),
+        ("usage latest above max", put(90, *SEC, "usage", "lanes", 0, "latest_used_percent"), "latest reading"),
+        ("usage over 100", put(101, *SEC, "usage", "lanes", 0, "max_used_percent"), "usage: matches 0 of oneOf"),
+        ("usage duplicate lane", lambda d: d["sections"]["usage"]["lanes"][1].update(lane="local:claude:demo", window="5h"),
+         "usage: a lane window is listed twice"),
+        ("waste sum", put(5, *SEC, "waste_avoided", "value"), "waste_avoided: value is not the sum"),
+        ("waste negative", put(-1, *SEC, "waste_avoided", "counts", "left_running"), "waste_avoided: matches 0"),
+        ("spend sum", put(1000, *SEC, "spend", "value"), "spend: value is not the sum of metered credits"),
+        ("spend count", put(3, *SEC, "spend", "metered_count"), "spend: metered_count does not match"),
+        ("spend unmetered count", put(0, *SEC, "spend", "unmetered_count"), "spend: unmetered_count does not"),
+        ("spend duplicate ticket", put(11, *SEC, "spend", "tickets", 1, "ticket"), "spend: a ticket is listed twice"),
+    ],
+    "comparison wording carried into the report through any text field.": [
+        ("comparison in reason", put("cheaper vs a single agent", *SEC, "spend", "tickets", 2, "reason"),
+         "comparison wording"),
+    ],
+}
+INVALID = [case for cases in INVALID_BY_CATCH.values() for case in cases]
+
+
+CATCHES = {
+    "test_valid_fixtures_pass": "a schema so strict the contract's own examples fail, or a fixture that drifted from it.",
+    "test_fixtures_cover_every_section_both_ways": 'a "complete" fixture with an unknown section, or an "all unknown" one with a number.',
+    "test_invalid_documents_fail": "a forbidden document accepted; each case's own catch is its INVALID_BY_CATCH key.",
+    "test_parser_refusals": 'a repeated key silently replaced, or NaN read as a number.',
+    "test_contract_pin_matches_schema": 'the prose pin and the schema naming different units, methods, sources, reasons or footer.',
+    "test_contract_has_no_comparison_claim": 'comparison wording against another product or a single agent in the contract prose.',
+    "test_planted_comparison_is_caught": 'a scan that passes clean text but misses a real comparison claim.',
+    "test_agrees_with_a_reference_validator": 'the in-file validator accepting what JSON Schema 2020-12 refuses, or the reverse.',
+}
 
 
 class AuditFixtures(unittest.TestCase):
@@ -273,8 +293,12 @@ class AuditFixtures(unittest.TestCase):
         cls.phrases = cls.pin["banned_phrases"]
         cls.complete = load(VALID / "complete.json")
 
+    def test_every_test_names_its_catch(self):
+        names = sorted(n for n in dir(self) if n.startswith("test_") and n != "test_every_test_names_its_catch")
+        self.assertEqual(names, sorted(CATCHES))
+        self.assertTrue(all(INVALID_BY_CATCH.values()))
+
     def test_valid_fixtures_pass(self):
-        # catches: a schema so strict the contract's own examples fail, or a fixture that drifted from it.
         names = sorted(p.name for p in VALID.glob("*.json"))
         self.assertEqual(names, ["all-unknown.json", "complete.json"])
         for name in names:
@@ -282,7 +306,6 @@ class AuditFixtures(unittest.TestCase):
                 self.assertEqual(check(load(VALID / name), self.schema, self.phrases), [])
 
     def test_fixtures_cover_every_section_both_ways(self):
-        # catches: a "complete" fixture with an unknown section, or an "all unknown" one with a number.
         unknown = load(VALID / "all-unknown.json")
         self.assertEqual([self.complete["sections"][s]["state"] for s in SECTIONS], ["measured"] * 4)
         self.assertEqual([unknown["sections"][s]["state"] for s in SECTIONS], ["unknown"] * 4)
@@ -291,16 +314,16 @@ class AuditFixtures(unittest.TestCase):
             self.assertEqual(sorted(sec), ["reason", "state"], name)
 
     def test_invalid_documents_fail(self):
-        for name, edit, expected in INVALID:
-            with self.subTest(name=name):
-                doc = copy.deepcopy(self.complete)
-                edit(doc)
-                errors = check(doc, self.schema, self.phrases)
-                self.assertNotEqual(errors, [], f"{name} was accepted")
-                self.assertIn(expected, errors[0], f"{name}: {errors}")
+        for catch, cases in INVALID_BY_CATCH.items():
+            for name, edit, expected in cases:
+                with self.subTest(name=name, catches=catch):
+                    doc = copy.deepcopy(self.complete)
+                    edit(doc)
+                    errors = check(doc, self.schema, self.phrases)
+                    self.assertNotEqual(errors, [], f"{name} was accepted")
+                    self.assertIn(expected, errors[0], f"{name}: {errors}")
 
     def test_parser_refusals(self):
-        # catches: a repeated key silently replaced, or NaN read as a number.
         text = (VALID / "all-unknown.json").read_text(encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "repeated key sent"):
             loads(text.replace('"sent": false,', '"sent": false, "sent": false,'))
@@ -310,7 +333,6 @@ class AuditFixtures(unittest.TestCase):
             loads(json.dumps(self.complete).replace('"value": 9,', '"value": Infinity,'))
 
     def test_contract_pin_matches_schema(self):
-        # catches: the prose pin and the schema naming different units, methods, sources, reasons or footer.
         p, defs = self.pin, self.schema.get("$defs", {})
         report = at(defs, "report", "properties")
         self.assertEqual(p["schema"], at(report, "schema", "const"))
@@ -331,20 +353,17 @@ class AuditFixtures(unittest.TestCase):
         self.assertIn("unmetered", p["sections"]["spend"]["unknown_reasons"])
 
     def test_contract_has_no_comparison_claim(self):
-        # catches: comparison wording against another product or a single agent in the contract prose.
         prose = re.sub(r"^```audit-v1\n.*?^```", "", CONTRACT.read_text(encoding="utf-8"), flags=re.M | re.S)
         self.assertEqual(banned_in(prose, self.phrases), [])
         for phrase in ("saved vs", "vs a single agent", "versus", "compared to", "baseline", "single agent"):
             self.assertTrue(banned_in(phrase, self.phrases), phrase)
 
     def test_planted_comparison_is_caught(self):
-        # catches: a scan that passes clean text but misses a real comparison claim.
         planted = "Audit: 3x cheaper vs a single agent, compared to Codex."
         self.assertEqual(banned_in(planted, self.phrases), ["vs", "compared to", "single agent"])
         self.assertEqual(banned_in("Waste avoided: 4 events.", self.phrases), [])
 
     def test_agrees_with_a_reference_validator(self):
-        # catches: the in-file validator accepting what JSON Schema 2020-12 refuses, or the reverse.
         try:
             import jsonschema
         except ImportError:
@@ -357,7 +376,7 @@ class AuditFixtures(unittest.TestCase):
             edit(doc)
             docs.append(doc)
         for doc in docs:
-            self.assertEqual(ref.is_valid(doc), not validate(doc, self.schema, self.schema), json.dumps(doc)[:200])
+            self.assertEqual(ref.is_valid(doc), not validate_2020_12_subset(doc, self.schema, self.schema), json.dumps(doc)[:200])
 
 
 if __name__ == "__main__":
