@@ -1,0 +1,14 @@
+{
+  "schema": "openwiz.audit.v1",
+  "kind": "report",
+  "measured_at": "2026-12-15T12:00:00Z",
+  "scope": "this-machine",
+  "sent": false,
+  "sections": {
+    "context_trimmed": {"state": "unknown", "reason": "no-before-state"},
+    "usage": {"state": "unknown", "reason": "no-records"},
+    "waste_avoided": {"state": "unknown", "reason": "incomplete-read"},
+    "spend": {"state": "unknown", "reason": "unmetered"}
+  },
+  "footer": "Measured on this machine. Nothing was sent."
+}

@@ -1,0 +1,64 @@
+# Red run, before the schema: contracts/audit.v1.schema.json was an empty placeholder that accepts anything.
+# python3 -I contracts/fixtures/audit/test_fixtures.py
+ERROR: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='missing section')
+KeyError: 'spend'
+FAIL: test_contract_pin_matches_schema (__main__.AuditFixtures.test_contract_pin_matches_schema)
+AssertionError: 'openwiz.audit.v1' != {}
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='number without method')
+AssertionError: [] == [] : number without method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='usage without method')
+AssertionError: [] == [] : usage without method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='waste without method')
+AssertionError: [] == [] : waste without method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='spend without method')
+AssertionError: [] == [] : spend without method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='number without source')
+AssertionError: [] == [] : number without source was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='usage without source')
+AssertionError: [] == [] : usage without source was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='waste without source')
+AssertionError: [] == [] : waste without source was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='spend without source')
+AssertionError: [] == [] : spend without source was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='wrong method')
+AssertionError: [] == [] : wrong method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='wrong source')
+AssertionError: [] == [] : wrong source was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='empty method')
+AssertionError: [] == [] : empty method was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='context without label')
+AssertionError: [] == [] : context without label was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='measured without unit')
+AssertionError: [] == [] : measured without unit was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='unknown without reason')
+AssertionError: [] == [] : unknown without reason was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='unknown empty reason')
+AssertionError: [] == [] : unknown empty reason was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='unknown null reason')
+AssertionError: [] == [] : unknown null reason was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='reason for another section')
+AssertionError: [] == [] : reason for another section was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='unknown with zero')
+AssertionError: [] == [] : unknown with zero was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='measured null value')
+AssertionError: 'waste_avoided: matches 0 of oneOf' not found in 'waste_avoided: value is not the sum of the counts' : measured null value: ['waste_avoided: value is not the sum of the counts']
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='extra section')
+AssertionError: [] == [] : extra section was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='sent true')
+AssertionError: [] == [] : sent true was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='footer changed')
+AssertionError: [] == [] : footer changed was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='other scope')
+AssertionError: [] == [] : other scope was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='unmetered as zero')
+AssertionError: [] == [] : unmetered as zero was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='all unmetered measured')
+AssertionError: [] == [] : all unmetered measured was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='usage days 7')
+AssertionError: [] == [] : usage days 7 was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='usage over 100')
+AssertionError: [] == [] : usage over 100 was accepted
+FAIL: test_invalid_documents_fail (__main__.AuditFixtures.test_invalid_documents_fail) (name='waste negative')
+AssertionError: 'waste_avoided: matches 0' not found in 'waste_avoided: value is not the sum of the counts' : waste negative: ['waste_avoided: value is not the sum of the counts']
+Ran 8 tests in 0.184s
+FAILED (failures=29, errors=1)

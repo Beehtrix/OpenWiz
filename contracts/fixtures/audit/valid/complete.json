@@ -1,0 +1,57 @@
+{
+  "schema": "openwiz.audit.v1",
+  "kind": "report",
+  "measured_at": "2026-12-15T12:00:00Z",
+  "scope": "this-machine",
+  "sent": false,
+  "sections": {
+    "context_trimmed": {
+      "state": "measured",
+      "value": 2100,
+      "unit": "tokens",
+      "method": "utf8-bytes-div-4-ceil",
+      "label": "estimate",
+      "source": "context-apply-records",
+      "applied": [
+        {"agent": "claude-code", "applied_at": "2026-12-10T09:30:00Z", "before": 9000, "after": 7400},
+        {"agent": "claude-code", "applied_at": "2026-12-12T16:05:00Z", "before": 7400, "after": 6900}
+      ]
+    },
+    "usage": {
+      "state": "measured",
+      "value": 9,
+      "unit": "readings",
+      "method": "usage-history-14d",
+      "source": "usage-history",
+      "window": {"days": 14, "from": "2026-12-01T12:00:00Z", "to": "2026-12-15T12:00:00Z"},
+      "lanes": [
+        {"lane": "local:claude:demo", "window": "5h", "readings": 6, "latest_used_percent": 12, "max_used_percent": 71, "last_checked_at": "2026-12-15T11:00:00Z"},
+        {"lane": "local:codex:demo", "window": "weekly", "readings": 3, "latest_used_percent": 0, "max_used_percent": 40.5, "last_checked_at": "2026-12-14T08:00:00Z"}
+      ]
+    },
+    "waste_avoided": {
+      "state": "measured",
+      "value": 4,
+      "unit": "events",
+      "method": "receipt-event-count",
+      "source": "fleet-receipts",
+      "receipts": 2,
+      "counts": {"duplicate_starts": 1, "unapproved_agents": 0, "left_running": 0, "caught_before_merge": 3}
+    },
+    "spend": {
+      "state": "measured",
+      "value": 1234.5,
+      "unit": "credits",
+      "method": "metered-cost-sum",
+      "source": "fleet-cost-records",
+      "metered_count": 2,
+      "unmetered_count": 1,
+      "tickets": [
+        {"repository": "example-org/example-repo", "ticket": 11, "state": "metered", "credits": 1000, "reason": null},
+        {"repository": "example-org/example-repo", "ticket": 12, "state": "metered", "credits": 234.5, "reason": null},
+        {"repository": "example-org/example-repo", "ticket": 13, "state": "unmetered", "credits": null, "reason": "no cost record"}
+      ]
+    }
+  },
+  "footer": "Measured on this machine. Nothing was sent."
+}
