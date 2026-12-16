@@ -1,5 +1,202 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:openwiz:schema:audit:v1",
-  "$defs": {}
+  "title": "openwiz.audit.v1",
+  "description": "The openwiz audit report: four sections measured on this machine from existing records, each with value, unit, method and source, or unknown with a reason. See contracts/audit.v1.md. A fixture proves shape, never a live read.",
+  "$ref": "#/$defs/report",
+  "$defs": {
+    "utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "count": {"type": "integer", "minimum": 0},
+    "nonnegative": {"type": "number", "minimum": 0},
+    "percent": {"type": "number", "minimum": 0, "maximum": 100},
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "kind", "measured_at", "scope", "sent", "sections", "footer"],
+      "properties": {
+        "schema": {"const": "openwiz.audit.v1"},
+        "kind": {"const": "report"},
+        "measured_at": {"$ref": "#/$defs/utc"},
+        "scope": {"const": "this-machine"},
+        "sent": {"const": false},
+        "sections": {"$ref": "#/$defs/sections"},
+        "footer": {"const": "Measured on this machine. Nothing was sent."}
+      }
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context_trimmed", "usage", "waste_avoided", "spend"],
+      "properties": {
+        "context_trimmed": {"oneOf": [{"$ref": "#/$defs/context_trimmed_measured"}, {"$ref": "#/$defs/context_trimmed_unknown"}]},
+        "usage": {"oneOf": [{"$ref": "#/$defs/usage_measured"}, {"$ref": "#/$defs/usage_unknown"}]},
+        "waste_avoided": {"oneOf": [{"$ref": "#/$defs/waste_avoided_measured"}, {"$ref": "#/$defs/waste_avoided_unknown"}]},
+        "spend": {"oneOf": [{"$ref": "#/$defs/spend_measured"}, {"$ref": "#/$defs/spend_unknown"}]}
+      }
+    },
+    "context_trimmed_measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value", "unit", "method", "label", "source", "applied"],
+      "properties": {
+        "state": {"const": "measured"},
+        "value": {"$ref": "#/$defs/count"},
+        "unit": {"const": "tokens"},
+        "method": {"const": "utf8-bytes-div-4-ceil"},
+        "label": {"const": "estimate"},
+        "source": {"const": "context-apply-records"},
+        "applied": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["agent", "applied_at", "before", "after"],
+            "properties": {
+              "agent": {"enum": ["claude-code", "codex"]},
+              "applied_at": {"$ref": "#/$defs/utc"},
+              "before": {"$ref": "#/$defs/count"},
+              "after": {"$ref": "#/$defs/count"}
+            }
+          }
+        }
+      }
+    },
+    "context_trimmed_unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {"state": {"const": "unknown"}, "reason": {"enum": ["no-records", "no-before-state", "unreadable"]}}
+    },
+    "usage_measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value", "unit", "method", "source", "window", "lanes"],
+      "properties": {
+        "state": {"const": "measured"},
+        "value": {"type": "integer", "minimum": 1},
+        "unit": {"const": "readings"},
+        "method": {"const": "usage-history-14d"},
+        "source": {"const": "usage-history"},
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["days", "from", "to"],
+          "properties": {"days": {"const": 14}, "from": {"$ref": "#/$defs/utc"}, "to": {"$ref": "#/$defs/utc"}}
+        },
+        "lanes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lane", "window", "readings", "latest_used_percent", "max_used_percent", "last_checked_at"],
+            "properties": {
+              "lane": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*:[A-Za-z0-9._-]+:[A-Za-z0-9_-]{1,32}$"},
+              "window": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}$"},
+              "readings": {"type": "integer", "minimum": 1},
+              "latest_used_percent": {"$ref": "#/$defs/percent"},
+              "max_used_percent": {"$ref": "#/$defs/percent"},
+              "last_checked_at": {"$ref": "#/$defs/utc"}
+            }
+          }
+        }
+      }
+    },
+    "usage_unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {"state": {"const": "unknown"}, "reason": {"enum": ["no-records", "unreadable"]}}
+    },
+    "waste_avoided_measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value", "unit", "method", "source", "receipts", "counts"],
+      "properties": {
+        "state": {"const": "measured"},
+        "value": {"$ref": "#/$defs/count"},
+        "unit": {"const": "events"},
+        "method": {"const": "receipt-event-count"},
+        "source": {"const": "fleet-receipts"},
+        "receipts": {"type": "integer", "minimum": 1},
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["duplicate_starts", "unapproved_agents", "left_running", "caught_before_merge"],
+          "properties": {
+            "duplicate_starts": {"$ref": "#/$defs/count"},
+            "unapproved_agents": {"$ref": "#/$defs/count"},
+            "left_running": {"$ref": "#/$defs/count"},
+            "caught_before_merge": {"$ref": "#/$defs/count"}
+          }
+        }
+      }
+    },
+    "waste_avoided_unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {"state": {"const": "unknown"}, "reason": {"enum": ["no-records", "unreadable", "incomplete-read"]}}
+    },
+    "spend_measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value", "unit", "method", "source", "metered_count", "unmetered_count", "tickets"],
+      "properties": {
+        "state": {"const": "measured"},
+        "value": {"$ref": "#/$defs/nonnegative"},
+        "unit": {"const": "credits"},
+        "method": {"const": "metered-cost-sum"},
+        "source": {"const": "fleet-cost-records"},
+        "metered_count": {"type": "integer", "minimum": 1},
+        "unmetered_count": {"$ref": "#/$defs/count"},
+        "tickets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["repository", "ticket", "state", "credits", "reason"],
+                "properties": {
+                  "repository": {"$ref": "#/$defs/repository"},
+                  "ticket": {"type": "integer", "minimum": 1},
+                  "state": {"const": "metered"},
+                  "credits": {"$ref": "#/$defs/nonnegative"},
+                  "reason": {"type": "null"}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["repository", "ticket", "state", "credits", "reason"],
+                "properties": {
+                  "repository": {"$ref": "#/$defs/repository"},
+                  "ticket": {"type": "integer", "minimum": 1},
+                  "state": {"const": "unmetered"},
+                  "credits": {"type": "null"},
+                  "reason": {"type": "string", "minLength": 1}
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "spend_unknown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {
+        "state": {"const": "unknown"},
+        "reason": {"enum": ["no-records", "unreadable", "incomplete-read", "unmetered"]}
+      }
+    },
+    "repository": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"}
+  }
 }
