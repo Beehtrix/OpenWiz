@@ -506,9 +506,14 @@ function rendezvous(group, key, count, value, pages = false) {
   save(); unlock();
   const prefix = group + '-arrival-';
   fs.writeFileSync(path.join(d, prefix + key), 'arrived');
-  const deadline = Date.now() + 3000;
-  while (fs.readdirSync(d).filter(n => n.startsWith(prefix)).length < count) {
-    if (Date.now() >= deadline) throw new Reply(97);
+  const deadline = performance.now() + 30_000;
+  for (;;) {
+    const arrived = fs.readdirSync(d).filter(n => n.startsWith(prefix)).length;
+    if (arrived >= count) break;
+    if (performance.now() >= deadline) {
+      err = `rendezvous ${group} timed out after 30 s: ${arrived}/${count} arrived\n`;
+      throw new Reply(98);
+    }
     wait(5);
   }
   fs.appendFileSync(path.join(d, group + '-released'), key + '\n');
