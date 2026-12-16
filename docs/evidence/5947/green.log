@@ -1,0 +1,37 @@
+# #5947 green evidence (synthetic paths)
+$ python3 tools/release/test.py VersionCheck
+test_5947_a_candidate_refuses_a_source_whose_cargo_version_is_not_the_release_version (__main__.VersionCheck.test_5947_a_candidate_refuses_a_source_whose_cargo_version_is_not_the_release_version) ... ok
+test_5947_every_workspace_crate_in_the_lock_must_match_and_registry_crates_are_ignored (__main__.VersionCheck.test_5947_every_workspace_crate_in_the_lock_must_match_and_registry_crates_are_ignored) ... ok
+test_5947_missing_empty_or_malformed_inputs_and_bad_versions_refuse (__main__.VersionCheck.test_5947_missing_empty_or_malformed_inputs_and_bad_versions_refuse) ... ok
+test_5947_packages_checks_the_version_instead_of_rewriting_it_and_marks_a_release_build (__main__.VersionCheck.test_5947_packages_checks_the_version_instead_of_rewriting_it_and_marks_a_release_build) ... ok
+test_5947_this_checkout_is_0_1_4_and_refuses_0_1_5 (__main__.VersionCheck.test_5947_this_checkout_is_0_1_4_and_refuses_0_1_5) ... ok
+Ran 5 tests in 0.822s
+OK
+
+$ cargo build --release --locked -p openwiz-cli && target/release/openwiz --version   # OPENWIZ_RELEASE_BUILD unset
+openwiz 0.1.4 (20b5805) source build
+$ OPENWIZ_RELEASE_BUILD=1 cargo build --release --locked -p openwiz-cli && target/release/openwiz --version
+openwiz 0.1.4 (20b5805) release build
+
+# Packages dry run: the build step's check line through bash -e
+$ VERSION='0.1.4' bash -e -c 'python3 -I tools/release/version.py check -- "$VERSION"; echo cargo build runs'
+version: ok 0.1.4
+cargo build runs
+exit 0
+$ VERSION='0.1.5' bash -e -c 'python3 -I tools/release/version.py check -- "$VERSION"; echo cargo build runs'
+version: refused: cargo_toml_mismatch: Cargo.toml has 0.1.4, not 0.1.5
+version: refused: cargo_lock_mismatch: openwiz-adapter-cloudroom has 0.1.4, not 0.1.5
+version: refused: cargo_lock_mismatch: openwiz-adapter-github has 0.1.4, not 0.1.5
+version: refused: cargo_lock_mismatch: openwiz-cli has 0.1.4, not 0.1.5
+version: refused: cargo_lock_mismatch: openwiz-core has 0.1.4, not 0.1.5
+version: refused: cargo_lock_mismatch: openwiz-tests has 0.1.4, not 0.1.5
+exit 1
+$ VERSION='-x' bash -e -c 'python3 -I tools/release/version.py check -- "$VERSION"; echo cargo build runs'
+version: refused: invalid_version: the release version must be 0.minor.patch
+exit 1
+$ VERSION='0.1.4; echo injected' bash -e -c 'python3 -I tools/release/version.py check -- "$VERSION"; echo cargo build runs'
+version: refused: invalid_version: the release version must be 0.minor.patch
+exit 1
+$ VERSION='' bash -e -c 'python3 -I tools/release/version.py check -- "$VERSION"; echo cargo build runs'
+version: refused: invalid_version: the release version must be 0.minor.patch
+exit 1
