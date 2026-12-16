@@ -1,4 +1,4 @@
-import contextlib, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.request
+import contextlib, io, json, os, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -298,6 +298,84 @@ class GuardTests(unittest.TestCase):
                         engine.call("127.0.0.1", redir.server_address[1], TOKEN, "complete",
                                     {"session_id": SESSION, "surface": "t3-code", "prefix": "J1", "seq": 1})
                     self.assertEqual((caught.exception.status, leaked), (status, []))
+
+
+class StartupTests(unittest.TestCase):
+    def run_main(self, args):
+        from unittest import mock
+        out, err, served = io.StringIO(), io.StringIO(), []
+        with mock.patch.object(inject, "serve", side_effect=lambda *a, **k: served.append(a)), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = inject.main(args)
+        return code, out.getvalue(), err.getvalue(), served
+
+    def args(self, token_file, debug_port="9222"):
+        return ["--debug-port", debug_port, "--engine-port", "17417",
+                "--token-file", token_file, "--target-url", "http://127.0.0.1:3773"]
+
+    def test_missing_directory_or_non_utf8_token_file_exits_2_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = os.path.join(tmp, "missing.txt")
+            bad = os.path.join(tmp, "bad.txt")
+            with open(bad, "wb") as handle:
+                handle.write(b"\xff\xfe")
+            for path in (missing, tmp, bad):
+                with self.subTest(path=path):
+                    code, out, err, served = self.run_main(self.args(path))
+                    self.assertEqual(code, 2)
+                    self.assertEqual(out, "")
+                    self.assertIn("cannot read token file", err)
+                    self.assertNotIn("Traceback", err)
+                    self.assertEqual(served, [])
+
+    def test_out_of_range_debug_port_exits_2(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as handle:
+            handle.write("example-token\n")
+            path = handle.name
+        try:
+            for port in ("0", "-1", "65536", "99999"):
+                with self.subTest(port=port):
+                    code, out, err, served = self.run_main(self.args(path, port))
+                    self.assertEqual(code, 2)
+                    self.assertEqual(out, "")
+                    self.assertIn("debug port is out of range", err)
+                    self.assertEqual(served, [])
+        finally:
+            os.unlink(path)
+
+    def test_unreachable_debug_port_does_not_claim_attached(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as handle:
+            handle.write("example-token\n")
+            path = handle.name
+        try:
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            code, out, err, served = self.run_main(self.args(path, str(port)))
+            self.assertEqual(code, 0)
+            self.assertNotIn("attached", out)
+            self.assertIn(f"waiting for the debugging port at 127.0.0.1:{port}", err)
+            self.assertEqual(len(served), 1)
+        finally:
+            os.unlink(path)
+
+    def test_reachable_debug_port_announces_attached(self):
+        class Discovery(BaseHTTPRequestHandler):
+            log_message = lambda self, *a: None
+            def do_GET(self):
+                self.send_response(200); self.end_headers(); self.wfile.write(b"[]")
+        with tempfile.NamedTemporaryFile("w", delete=False) as handle:
+            handle.write("example-token\n")
+            path = handle.name
+        try:
+            with running_server(lambda: ThreadingHTTPServer(("127.0.0.1", 0), Discovery)) as server:
+                code, out, err, served = self.run_main(self.args(path, str(server.server_port)))
+            self.assertEqual(code, 0)
+            self.assertIn("inject: attached to the debugging port", out)
+            self.assertEqual(err, "")
+            self.assertEqual(len(served), 1)
+        finally:
+            os.unlink(path)
 
 
 class BrowserTests(unittest.TestCase):

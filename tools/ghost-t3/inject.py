@@ -357,7 +357,14 @@ def main(argv):
     parser.add_argument("--target-url", required=True)
     parser.add_argument("--session", default="ses-syn-desktop")
     args = parser.parse_args(argv)
-    token = Path(args.token_file).read_text(encoding="utf-8").strip()
+    if not 1 <= args.debug_port <= 65535:
+        print("inject: debug port is out of range", file=sys.stderr)
+        return 2
+    try:
+        token = Path(args.token_file).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError) as error:
+        print(f"inject: cannot read token file: {error}", file=sys.stderr)
+        return 2
     if token == "" or "\n" in token or args.session == "":
         print("inject: token file or session is empty", file=sys.stderr)
         return 2
@@ -371,7 +378,12 @@ def main(argv):
     except ValueError:
         print("inject: target URL is invalid", file=sys.stderr)
         return 2
-    print("inject: attached to the debugging port")
+    try:
+        _targets(args.debug_port, args.target_url)
+    except (OSError, json.JSONDecodeError, RuntimeError, ValueError):
+        print(f"inject: waiting for the debugging port at 127.0.0.1:{args.debug_port}", file=sys.stderr)
+    else:
+        print("inject: attached to the debugging port")
     serve(args.debug_port, args.engine_port, token, args.session, args.target_url)
     return 0
 
