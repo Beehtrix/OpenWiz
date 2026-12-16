@@ -420,6 +420,40 @@ class Check(unittest.TestCase):
             self.assertEqual(bad.returncode, 2)
             self.assertNotIn('owned-paths: ok', bad.stdout)
 
+    def test_unrelated_comment_reaction_page_error_never_blocks_unprotected_or_unrelated_prs(self):
+        fixture = json.loads((FIXTURES / 'reactions.json').read_text())
+        broken_discussion = {
+            'id': 'IC_unrelated_broken',
+            'createdAt': '2026-12-15T09:00:00Z',
+            'lastEditedAt': None,
+            'author': {'__typename': 'User', 'login': 'stranger-two'},
+            'body': 'Unrelated discussion comment with >100 reactions.',
+            'reactions': {'pageInfo': {'hasNextPage': True, 'endCursor': 'bad-cursor'}, 'nodes': []},
+        }
+        unprotected_grant = {
+            'id': 'IC_unprot_grant',
+            'createdAt': '2026-12-15T10:00:00Z',
+            'lastEditedAt': None,
+            'author': {'__typename': 'Bot', 'login': 'fleet-app'},
+            'body': '**F4 supporting edit granted:** `notes/unprotected.md`.',
+            'reactions': {'pageInfo': {'hasNextPage': False, 'endCursor': None}, 'nodes': []},
+        }
+        pr_case = {'name': 'unrelated-pr-rx-error', 'files': ['notes/unprotected.md'],
+                   'ticket_comments': [unprotected_grant], 'pr_comments': [broken_discussion],
+                   'exit': 0, 'admitted': ['notes/unprotected.md'], 'refused': []}
+        self.verdict('unrelated-pr-rx-error', self._reaction_scenario(fixture, pr_case, reaction_page_error=True))
+        ticket_case = {'name': 'unrelated-ticket-rx-error', 'files': ['notes/unprotected.md'],
+                       'ticket_comments': [unprotected_grant, broken_discussion], 'pr_comments': [],
+                       'exit': 0, 'admitted': ['notes/unprotected.md'], 'refused': []}
+        self.verdict('unrelated-ticket-rx-error', self._reaction_scenario(fixture, ticket_case, reaction_page_error=True))
+        valid_protected = fixture['cases'][0]['ticket_comments'][0]
+        mixed_case = {'name': 'unrelated-broken-alongside-valid-protected',
+                      'files': ['tools/egress-audit/allowed.json'],
+                      'ticket_comments': [valid_protected, broken_discussion], 'pr_comments': [],
+                      'exit': 0, 'admitted': ['tools/egress-audit/allowed.json'], 'refused': []}
+        self.verdict('unrelated-broken-alongside-valid-protected',
+                     self._reaction_scenario(fixture, mixed_case, reaction_page_error=True))
+
 
 if __name__ == '__main__':
     unittest.main()
