@@ -135,6 +135,47 @@ class Redirect(unittest.TestCase):
         self.assertEqual(request.full_url, client.URL)
         self.assertEqual(request.get_header('Authorization'), 'Bearer ' + KEY)
 
+    def test_environment_proxies_are_ignored(self):
+        body = b'{"answers": {"q": {"type": "noul", "noul": 0.5}}}'
+        response = addinfourl(io.BytesIO(body), Message(), client.URL, 200)
+        response.msg = 'OK'
+        with mock.patch('urllib.request.getproxies', return_value={'https': 'http://proxy.example:8080'}), \
+                mock.patch('urllib.request.HTTPSHandler.https_open', return_value=response) as https_open:
+            result = client.HttpClient(KEY).system_one('hello', {'q': {'type': 'noul', 'instructions': 'Is it so?'}})
+        self.assertEqual(client.noul(result, 'q'), 0.5)
+        https_open.assert_called_once()
+        request = https_open.call_args.args[0]
+        self.assertEqual(request.host, 'api.typesafe.ai')
+        self.assertEqual(request.selector, '/v1/systemone')
+
+    def test_oversized_response_is_refused_with_bounded_read(self):
+        seen_sizes = []
+
+        class BoundedStream(io.BytesIO):
+            def read(self, size=-1):
+                seen_sizes.append(size)
+                return super().read(size)
+
+        oversized = b'x' * (client.MAX_RESPONSE_BYTES + 10)
+        response = addinfourl(BoundedStream(oversized), Message(), client.URL, 200)
+        response.msg = 'OK'
+        with mock.patch('urllib.request.HTTPSHandler.https_open', return_value=response):
+            with self.assertRaises(client.TypeSafeError) as caught:
+                client.HttpClient(KEY).system_one('hello', {'q': {'type': 'noul', 'instructions': 'Is it so?'}})
+        self.assertEqual(str(caught.exception), 'http')
+        self.assertEqual(seen_sizes, [client.MAX_RESPONSE_BYTES + 1])
+
+    def test_error_page_discard_is_bounded(self):
+        seen_sizes = []
+
+        class BoundedError:
+            def read(self, size=-1):
+                seen_sizes.append(size)
+                return b''
+
+        client._discard_error_page(BoundedError())
+        self.assertEqual(seen_sizes, [client.MAX_ERROR_BYTES])
+
 
 def urllib_error():
     import urllib.error

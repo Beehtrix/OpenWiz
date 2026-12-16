@@ -8,6 +8,8 @@ OPT_IN = 'OPENWIZ_JEV'
 URL = 'https://api.typesafe.ai/v1/systemone'
 MODEL = 'jev-1.14.0'
 MAX_STATE_CHARS = 24000
+MAX_RESPONSE_BYTES = 1024 * 1024
+MAX_ERROR_BYTES = 64 * 1024
 TIMEOUT_S = 10
 
 
@@ -105,10 +107,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _urlopen(url, body, headers, timeout):
     req = urllib.request.Request(url, data=body, headers=headers, method='POST')
-    opener = urllib.request.build_opener(_NoRedirect)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
     try:
         with opener.open(req, timeout=timeout) as resp:
-            return resp.status, resp.read()
+            raw = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise TypeSafeError('http')
+            return resp.status, raw
     except urllib.error.HTTPError as e:
         _discard_error_page(e)
         return e.code, b''
@@ -116,7 +121,7 @@ def _urlopen(url, body, headers, timeout):
 
 def _discard_error_page(error):
     try:
-        error.read()
+        error.read(MAX_ERROR_BYTES)
     except Exception:
         pass
 
