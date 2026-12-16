@@ -1461,8 +1461,135 @@ class ReleaseRunner(unittest.TestCase):
         self.assertEqual(leaked, [])
 
 
+class VersionCheck(unittest.TestCase):
+    """#5947: the workspace version is the release version."""
+    TOOL = ROOT / "tools/release/version.py"
+    TOML = '[workspace]\nmembers = ["a"]\n\n[workspace.package]\nversion = "{v}"\nedition = "2024"\n'
+    LOCK = ('version = 4\n\n[[package]]\nname = "openwiz-a"\nversion = "{a}"\n\n'
+            '[[package]]\nname = "openwiz-b"\nversion = "{b}"\ndependencies = ["serde"]\n\n'
+            '[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n')
+
+    def check(self, *args):
+        return run([sys.executable, "-I", self.TOOL, "check", *args])
+
+    def workspace(self, toml=None, lock=None):
+        tmp = tempfile.TemporaryDirectory(prefix="release-version-")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        if toml is not None:
+            (root / "Cargo.toml").write_text(toml)
+        if lock is not None:
+            (root / "Cargo.lock").write_text(lock)
+        return root
+
+    def test_5947_this_checkout_is_0_1_4_and_refuses_0_1_5(self):
+        # catches: Cargo still on a dev version, so a source build is not the release.
+        good = self.check("0.1.4")
+        self.assertEqual((good.returncode, good.stdout, good.stderr), (0, "version: ok 0.1.4\n", ""))
+        bad = self.check("0.1.5")
+        self.assertEqual((bad.returncode, bad.stdout), (1, ""))
+        self.assertIn("version: refused: cargo_toml_mismatch: Cargo.toml has 0.1.4, not 0.1.5\n", bad.stderr)
+        self.assertIn("version: refused: cargo_lock_mismatch: openwiz-cli has 0.1.4, not 0.1.5\n", bad.stderr)
+
+    def test_5947_every_workspace_crate_in_the_lock_must_match_and_registry_crates_are_ignored(self):
+        # catches: a lock left behind the manifest, or a registry crate's own version refusing.
+        root = self.workspace(self.TOML.format(v="0.2.0"), self.LOCK.format(a="0.2.0", b="0.2.0"))
+        ok = self.check("0.2.0", "--root", root)
+        self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, "version: ok 0.2.0\n", ""))
+        root = self.workspace(self.TOML.format(v="0.2.0"), self.LOCK.format(a="0.2.0", b="0.0.1-dev"))
+        stale = self.check("0.2.0", "--root", root)
+        self.assertEqual((stale.returncode, stale.stdout), (1, ""))
+        self.assertEqual(stale.stderr, "version: refused: cargo_lock_mismatch: openwiz-b has 0.0.1-dev, not 0.2.0\n")
+
+    def test_5947_missing_empty_or_malformed_inputs_and_bad_versions_refuse(self):
+        # catches: a missing or unreadable file, or a non-release version, read as a pass.
+        good_toml, good_lock = self.TOML.format(v="0.2.0"), self.LOCK.format(a="0.2.0", b="0.2.0")
+        cases = {
+            "no Cargo.toml": (None, good_lock, "cargo_toml_unreadable"),
+            "no Cargo.lock": (good_toml, None, "cargo_lock_unreadable"),
+            "empty Cargo.toml": ("", good_lock, "cargo_toml_unreadable"),
+            "empty Cargo.lock": (good_toml, "", "cargo_lock_unreadable"),
+            "invalid TOML": ("[workspace.package\n", good_lock, "cargo_toml_unreadable"),
+            "inherited table": ('[workspace.package]\nversion = { workspace = true }\n', good_lock,
+                                "cargo_toml_unreadable"),
+            "registry crates only": (good_toml, 'version = 4\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\n'
+                                     'source = "registry+https://github.com/rust-lang/crates.io-index"\n',
+                                     "cargo_lock_unreadable"),
+        }
+        for name, (toml, lock, reason) in cases.items():
+            with self.subTest(name):
+                result = self.check("0.2.0", "--root", self.workspace(toml, lock))
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn(f"version: refused: {reason}: ", result.stderr)
+        root = self.workspace(good_toml, good_lock)
+        for version in ("", "0.2", "1.0.0", "0.02.0", "0.2.0-dev", " 0.2.0", "0.2.0\n"):
+            with self.subTest(version=version):
+                result = self.check("--root", root, "--", version)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertEqual(result.stderr, "version: refused: invalid_version: the release version must be 0.minor.patch\n")
+        flag = self.check("--root", root, "-x")
+        self.assertEqual((flag.returncode, flag.stdout), (2, ""))
+
+    def test_5947_packages_checks_the_version_instead_of_rewriting_it_and_marks_a_release_build(self):
+        # catches: the Packages run still rewriting Cargo at build time, or not setting the release-build flag.
+        text = (ROOT / ".github/workflows/packages.yml").read_text()
+        job = text[text.index("\n  package:\n"):text.index("\n  rehearse-linux:\n")]
+        env = job[job.index("    env:\n"):job.index("    steps:\n")]
+        self.assertIn('\n      OPENWIZ_RELEASE_BUILD: "1"\n', env)
+        build = job[job.index("      - name: Build the matching program\n"):job.index("      - name: Check Linux glibc")]
+        check = 'python3 -I tools/release/version.py check -- "$VERSION"\n'
+        self.assertIn(check, build)
+        self.assertLess(build.index(check), build.index("cargo zigbuild"))
+        self.assertLess(build.index(check), build.index("cargo build --release --locked"))
+        for rewrite in ("write_text", "0.0.1-dev", "Cargo.toml", "Cargo.lock"):
+            self.assertNotIn(rewrite, build)
+        self.assertNotIn("0.0.1-dev", text)
+
+    def test_5947_a_candidate_refuses_a_source_whose_cargo_version_is_not_the_release_version(self):
+        # catches: a candidate whose source commit builds a different version from the one it releases.
+        import candidate
+        tmp = tempfile.TemporaryDirectory(prefix="release-version-candidate-")
+        self.addCleanup(tmp.cleanup)
+        repo = Path(tmp.name) / "source"
+        env = dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_AUTHOR_NAME="Synthetic", GIT_COMMITTER_NAME="Synthetic",
+                   GIT_AUTHOR_EMAIL="synthetic@example.com", GIT_COMMITTER_EMAIL="synthetic@example.com")
+
+        def git(*args):
+            result = run(["git", "-C", repo, *args], env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        repo.mkdir()
+        git("init", "-q", "-b", "main")
+        (repo / "README.md").write_text("# Synthetic\n")
+        git("add", "-A")
+        git("commit", "-qm", "no Cargo")
+        bare = git("rev-parse", "HEAD")
+        (repo / "Cargo.toml").write_text(self.TOML.format(v="0.2.0"))
+        (repo / "Cargo.lock").write_text(self.LOCK.format(a="0.2.0", b="0.2.0"))
+        git("add", "-A")
+        git("commit", "-qm", "Cargo 0.2.0")
+        matched = git("rev-parse", "HEAD")
+        (repo / "Cargo.lock").write_text(self.LOCK.format(a="0.2.0", b="0.1.9"))
+        git("add", "-A")
+        git("commit", "-qm", "stale lock")
+        stale = git("rev-parse", "HEAD")
+
+        def body(commit, version):
+            return {"source": {"commit": commit}, "release_version": version}
+        candidate.check_cargo_version(repo, body(matched, "0.2.0"))
+        candidate.check_cargo_version(repo, body(bare, "0.2.0"))
+        for commit, version in ((matched, "0.2.1"), (stale, "0.2.0"), (matched, None), ("0" * 40, "0.2.0")):
+            with self.subTest(commit=commit, version=version):
+                with self.assertRaises(candidate.Blocked) as raised:
+                    candidate.check_cargo_version(repo, body(commit, version))
+                self.assertEqual(raised.exception.reasons, ["cargo_version_mismatch"])
+
+
 def collect_tests():
-    tests = [test for case in (ReleaseCheck, ExportFindings, ReleaseRunner)
+    tests = [test for case in (ReleaseCheck, ExportFindings, ReleaseRunner, VersionCheck)
              for test in unittest.defaultTestLoader.loadTestsFromTestCase(case)]
     import test_backfill, test_candidate, test_entry, test_help, test_publish, test_open, test_review
 
