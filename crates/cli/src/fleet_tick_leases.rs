@@ -85,7 +85,7 @@ fn from_records(
             .get(&n)
             .into_iter()
             .flatten()
-            .filter(|c| c.author.as_ref().is_some_and(|a| authors.contains(a)))
+            .filter(|c| super::records::authored(c, authors))
     };
     let mut leases = Vec::new();
     let mut candidates = BTreeSet::new();
@@ -97,21 +97,29 @@ fn from_records(
         else {
             continue;
         };
+        let closing = open_prs
+            .iter()
+            .filter(|(_, closes)| closes.contains(&ticket))
+            .map(|(pr, _)| *pr);
         let Some(lease) = parse_lease(ticket, newest, open_prs) else {
+            live.extend(closing);
             continue;
         };
-        if let Some(pr) = lease.pr {
-            let reaped = records(pr).any(|c| {
+        let expired_bot = lease.kind == LeaseKind::Bot && now > lease.expires_at;
+        let reaped = |pr: Number| {
+            records(pr).any(|c| {
                 first_line(&c.body)
                     .strip_prefix(REAP)
                     .is_some_and(|r| !r.trim().is_empty())
                     && c.created >= newest.updated
-            });
-            if lease.kind == LeaseKind::Bot && now > lease.expires_at && !reaped {
+            })
+        };
+        match lease.pr {
+            Some(pr) if expired_bot && !reaped(pr) => {
                 candidates.insert(pr);
-            } else {
-                live.insert(pr);
             }
+            None if expired_bot => {}
+            _ => live.extend(closing),
         }
         leases.push(lease);
     }
@@ -576,7 +584,6 @@ mod tests {
             format!("launch-fleet: lease syn-human until {PAST}"),
             format!("launch-fleet: lease syn-human until {FUTURE}"),
             format!("launch-fleet: lease syn-bot[bot] until {FUTURE}"),
-            expired_bot.clone(),
             "launch-fleet: lease syn-human until 2026-02-30T00:00:00Z".to_owned(),
         ];
         for other in holders {
