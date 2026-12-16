@@ -25,7 +25,37 @@ fn scenario(name: &str) -> (std::process::Command, std::path::PathBuf, Value) {
     let (dir, path) = crate::support::fakes_on_path(name);
     let fixtures = Path::new(crate::support::FIXTURES);
     let width = fixtures.join("width");
-    fs::copy(width.join("scenario.json"), dir.join("scenario.json")).unwrap();
+    let codex = "| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Codex | `--provider codex` |\n| Model | Sol | `--model gpt-6.1-sol` |\n| Effort | High | `--reasoning-level high` |\n";
+    let claude = "| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Claude | `--provider claude-code` |\n| Model | Opus | `--model claude-opus-5-5` |\n| Effort | High | `--reasoning-level high` |\n";
+    let fleet_md = format!(
+        "## Builder\n| Setting | Value | `room-cli thread spawn` flag |\n| --- | --- | --- |\n| Harness | Claude Code | `--provider claude-code` |\n| Model | Opus | `--model claude-opus-5-5` |\n| Effort | XHigh | `--reasoning-level xhigh` |\n## Reviewer\n{codex}## CI checks\n| Check | Runs | Required on |\n| --- | --- | --- |\n| `rust` | tests | `main` |\n## Standing merge rules\n| Pull request | Review | Merged by, and when |\n| --- | --- | --- |\n| A ticket in an approved plan graph | its reviewer | The loop, as soon as the reviewer's APPROVE names that exact commit and CI is green |\n\n## Builder for small tickets\n{codex}## Reviewer for Claude-built\n{codex}## Reviewer for GPT-built\n{claude}## GitHub identity\n| Setting | Value |\n| --- | --- |\n| Record authors | `openwiz[bot]`, `syn-owner` |\n"
+    );
+    let approval = r#"**Plan graph approved by Robin, 2026-10-30, revision 1:** "approved"
+
+| Ticket | Title | Blocked by | Label |
+| --- | --- | --- | --- |
+| #10 | Synthetic 10 | none | ready-for-agent |
+| #11 | Synthetic 11 | #10 | ready-for-agent |
+| #12 | Synthetic 12 | #11 | ready-for-agent |
+
+Fingerprint: `2f6d206ae7bc2974a78dacf2838a14c8310c3f16478cccd944e7d1ae263b9fbc`
+
+```text
+plan-graph revision v2
+spec #9 body sha256 f4279a56b475c816dd898074a251925d6423ee796eb774081536c88eb7fdf9df
+ticket #10 blocked-by none body sha256 404147f9a973f6f9a7d15522ea61dac8c1a201e3620e6f99d5e785db953d3aa3 title Synthetic 10
+ticket #11 blocked-by #10 body sha256 4355c3e2ad57a5e88d1bb204034467ebd9df7dbc486061bd0391634cb7398e8d title Synthetic 11
+ticket #12 blocked-by #11 body sha256 e42593bf34c6de632055616b584478cb0142fef45ad6720d974d24ba693e91b1 title Synthetic 12
+```
+"#;
+    let comments = json!([{"issue_url":"https://example.invalid/api/v3/repos/synthetic/example/issues/9",
+        "id":100,"author":"syn-owner","created":1793400000000_u64,"updated":1793400000000_u64,"body":approval}]);
+    let mut scenario: Value =
+        serde_json::from_slice(&fs::read(width.join("scenario.json")).unwrap()).unwrap();
+    let responses = scenario["responses"].as_array_mut().unwrap();
+    responses.push(json!({"argv":["api", "repos/{owner}/{repo}/contents/docs/agents/fleet.md?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--header", "Accept: application/vnd.github.raw+json"],"stdout":fleet_md}));
+    responses.push(json!({"argv":["api", "repos/{owner}/{repo}/issues/comments?per_page=100&page=1", "--jq", "map({issue_url,id,author: (.user.login // null),body,created: (.created_at | fromdateiso8601 * 1000),updated: (.updated_at | fromdateiso8601 * 1000)})"],"stdout":comments.to_string()}));
+    fs::write(dir.join("scenario.json"), scenario.to_string()).unwrap();
     fs::write(
         dir.join("fake-gh.scenario"),
         dir.join("scenario.json").to_str().unwrap(),
@@ -158,7 +188,46 @@ fn k2_failed_inventory_retries_without_changes_and_off_matches_main() {
     let out = cmd.env("OPENWIZ_FLEET_TICK_WIDTH", "0").output().unwrap();
     assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
     let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
-    let expected = include_str!("../fixtures/github/width/off.json").replace(
+    let expected = r#"{
+  "actions": [],
+  "default_branch": "main",
+  "mode": "dry_run",
+  "planned_at": 0,
+  "rules": {
+    "builder": {
+      "effort": "xhigh",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "builder_small": {
+      "effort": "high",
+      "harness": "codex",
+      "model": "gpt-6.1-sol"
+    },
+    "ci_checks": [
+      {
+        "name": "rust",
+        "required_on": [
+          "main"
+        ]
+      }
+    ],
+    "merge": "adr_0008",
+    "reviewer_claude": {
+      "effort": "high",
+      "harness": "codex",
+      "model": "gpt-6.1-sol"
+    },
+    "reviewer_gpt": {
+      "effort": "high",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5"
+    }
+  },
+  "schema": "openwiz.fleet-tick.v1"
+}
+"#
+    .replace(
         "\"planned_at\": 0",
         &format!("\"planned_at\": {}", doc["planned_at"].as_u64().unwrap()),
     );

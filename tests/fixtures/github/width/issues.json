@@ -15,21 +15,21 @@
           "number": 12,
           "state": "OPEN",
           "title": "Synthetic",
-          "url": "https://example.invalid/issues/12"
+          "url": "https://example.invalid/synthetic/issues/12"
         },
         {
           "id": "syn-10",
           "number": 10,
           "state": "OPEN",
           "title": "Synthetic",
-          "url": "https://example.invalid/issues/10"
+          "url": "https://example.invalid/synthetic/issues/10"
         },
         {
           "id": "syn-11",
           "number": 11,
           "state": "OPEN",
           "title": "Synthetic",
-          "url": "https://example.invalid/issues/11"
+          "url": "https://example.invalid/synthetic/issues/11"
         }
       ]
     },
@@ -41,7 +41,7 @@
   {
     "number": 10,
     "title": "Synthetic 10",
-    "body": "## Owned paths\n\n- `src/10.rs`\n\n**Relies on:** nothing",
+    "body": "Synthetic ticket.\n\n## Owned paths\n\n- `src/10.rs`\n\n**Relies on:** nothing",
     "state": "OPEN",
     "id": "syn-10",
     "labels": [],
@@ -58,7 +58,7 @@
   {
     "number": 11,
     "title": "Synthetic 11",
-    "body": "## Owned paths\n\n- `src/11.rs`\n\n**Relies on:** nothing",
+    "body": "Synthetic ticket.\n\n## Owned paths\n\n- `src/11.rs`\n\n**Relies on:** nothing",
     "state": "OPEN",
     "id": "syn-11",
     "labels": [],
@@ -75,7 +75,7 @@
           "number": 10,
           "state": "OPEN",
           "title": "Synthetic",
-          "url": "https://example.invalid/issues/10"
+          "url": "https://example.invalid/synthetic/issues/10"
         }
       ]
     }
@@ -83,7 +83,7 @@
   {
     "number": 12,
     "title": "Synthetic 12",
-    "body": "## Owned paths\n\n- `src/12.rs`\n\n**Relies on:** nothing",
+    "body": "Synthetic ticket.\n\n## Owned paths\n\n- `src/12.rs`\n\n**Relies on:** nothing",
     "state": "OPEN",
     "id": "syn-12",
     "labels": [],
@@ -100,7 +100,7 @@
           "number": 11,
           "state": "OPEN",
           "title": "Synthetic",
-          "url": "https://example.invalid/issues/11"
+          "url": "https://example.invalid/synthetic/issues/11"
         }
       ]
     }
