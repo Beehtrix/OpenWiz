@@ -1,0 +1,12 @@
+{
+  "synthetic_assumptions": [
+    "Synthetic launch-fleet lease records, one per open ticket, each posted by a record author at the synthetic beat 2025-12-31T23:00:00Z",
+    "Synthetic open pull requests, each closing exactly its own ticket"
+  ],
+  "synthetic_beat": "2025-12-31T23:00:00Z",
+  "synthetic_leases": [
+    {"synthetic_ticket": 961, "synthetic_pr": 1961, "synthetic_login": "syn-bot[bot]", "synthetic_until": "2099-01-01T00:00:00Z"},
+    {"synthetic_ticket": 962, "synthetic_pr": 1962, "synthetic_login": "syn-bot[bot]", "synthetic_until": "2026-01-01T00:00:00Z"},
+    {"synthetic_ticket": 963, "synthetic_pr": 1963, "synthetic_login": "syn-human", "synthetic_until": "2026-01-01T00:00:00Z"}
+  ]
+}
